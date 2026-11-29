@@ -1,5 +1,13 @@
 # Changelog
 
+### Features
+
+- Build the NIF for `wasm32-wasip1-threads` so [ampoule](https://github.com/filipecabaco/ampoule) can pack apps that use mdex_native. Pick the highlighter and Lumis languages in `ampoule.toml`, for example `[nifs.mdex_native] features = ["lumis", "lang-elixir"]`.
+
+### Dependencies
+
+- Take Lumis from the [leandrocp/lumis#2123](https://github.com/leandrocp/lumis/pull/2123) commit until it is released.
+
 ## [0.3.5](https://github.com/leandrocp/mdex_native/compare/v0.3.4...v0.3.5) (2026-11-27)
 
 ### Features
