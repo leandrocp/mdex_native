@@ -165,3 +165,23 @@ CPU, use legacy artifacts:
 ```elixir
 config :mdex_native, use_legacy_artifacts: true
 ```
+
+## Single binaries with ampoule
+
+[ampoule](https://github.com/filipecabaco/ampoule) rebuilds the NIF for
+`wasm32-wasip1-threads` when it packs your application. That needs an ampoule
+version that packs Rustler 0.39 NIFs and reads `[nifs.<app>]` from
+`ampoule.toml`, which no ampoule release does yet.
+
+Ampoule can't read `config :mdex_native, syntax_highlighter:`, so name the same
+highlighter in your `ampoule.toml`. With Lumis, also name the languages to link
+in: each grammar adds to the binary's size and memory, and a language left out
+renders as plain text.
+
+```toml
+[nifs.mdex_native]
+features = ["lumis", "lang-elixir", "lang-rust"]    # or ["syntect"]
+```
+
+The `lang-*` features, the `lang-bundle-*` bundles and `all-languages` are the
+ones [Lumis](https://docs.rs/lumis) has. Native builds ignore them.
