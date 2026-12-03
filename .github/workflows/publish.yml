@@ -7,9 +7,13 @@ concurrency:
 on:
   push:
     tags: ["v*"]
+  # On pull requests, build the full NIF matrix only when something that decides
+  # how the NIFs are built changes. The Rust workflow covers source changes.
   pull_request:
     paths:
-      - "native/**"
+      - "native/mdex_native_nif/Cargo.toml"
+      - "native/mdex_native_nif/Cross.toml"
+      - "native/mdex_native_nif/.cargo/config.toml"
       - "test/precompiled_smoke.exs"
       - ".github/workflows/publish.yml"
   workflow_dispatch:
