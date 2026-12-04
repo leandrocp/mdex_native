@@ -1271,7 +1271,6 @@ dependencies = [
  "pretty_assertions",
  "rustler",
  "serde",
- "shlex",
  "two-face",
  "typed-arena",
  "v_htmlescape",
