@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.6](https://github.com/leandrocp/mdex_native/compare/v0.3.5...v0.3.6) (2026-12-04)
+
+### Features
+
+- Read code fence decorators with lumis-core in [\#149](https://github.com/leandrocp/mdex_native/pull/149)
+
+### Dependencies
+
+- Upgrade Comrak to 1.3 in [\#167](https://github.com/leandrocp/mdex_native/pull/167)
+- Update Lumis to lumis-core 6.5.0 in [\#172](https://github.com/leandrocp/mdex_native/pull/172)
+
 ## [0.3.5](https://github.com/leandrocp/mdex_native/compare/v0.3.4...v0.3.5) (2026-11-27)
 
 ### Features
