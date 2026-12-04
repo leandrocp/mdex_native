@@ -24,9 +24,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      # Packaged NIF lockfile from hex-lumis/v0.10.11;
+      # Packaged NIF lockfile from hex-lumis/v0.10.12;
       # update this reference and our lockfile together.
-      LUMIS_REF: 8712ac90d0aeccfd1ef400e71bc9562a65e99961
+      LUMIS_REF: 812bc457267d6005d2aab5766b59314ac5acde99
     steps:
       - uses: actions/checkout@v7.0.1
 
