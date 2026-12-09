@@ -5,7 +5,9 @@ mod sanitize;
 #[cfg(feature = "lumis")]
 pub use budget::ExBudget;
 
-use comrak::options::{AlertStyleType, Extension, ListStyleType, Options, Parse, Render};
+use comrak::options::{
+    AlertStyleType, Extension, GridTableWidthUnit, ListStyleType, Options, Parse, Render,
+};
 #[cfg(feature = "lumis")]
 use lumis_core::elixir::ExFormatterOption;
 use rustler::types::atom::{self, Atom};
@@ -42,6 +44,7 @@ mod atoms {
         github_pre_lang,
         greentext,
         grid_table,
+        grid_table_width_unit,
         grid_table_widths,
         hardbreaks,
         header_attributes,
@@ -432,6 +435,22 @@ impl From<ExAlertStyleType> for AlertStyleType {
     }
 }
 
+#[derive(Clone, Debug, Default, NifUnitEnum)]
+pub enum ExGridTableWidthUnit {
+    #[default]
+    Percent,
+    Ch,
+}
+
+impl From<ExGridTableWidthUnit> for GridTableWidthUnit {
+    fn from(unit: ExGridTableWidthUnit) -> Self {
+        match unit {
+            ExGridTableWidthUnit::Percent => GridTableWidthUnit::Percent,
+            ExGridTableWidthUnit::Ch => GridTableWidthUnit::Ch,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct ExRenderOptions {
     pub hardbreaks: Option<bool>,
@@ -454,6 +473,7 @@ pub struct ExRenderOptions {
     pub compact_html: Option<bool>,
     pub alert_style: Option<ExAlertStyleType>,
     pub grid_table_widths: Option<bool>,
+    pub grid_table_width_unit: Option<ExGridTableWidthUnit>,
 }
 
 impl<'a> Decoder<'a> for ExRenderOptions {
@@ -482,6 +502,7 @@ impl<'a> Decoder<'a> for ExRenderOptions {
             compact_html: optional_field(term, atoms::compact_html())?,
             alert_style: optional_field(term, atoms::alert_style())?,
             grid_table_widths: optional_field(term, atoms::grid_table_widths())?,
+            grid_table_width_unit: optional_field(term, atoms::grid_table_width_unit())?,
         })
     }
 }
@@ -517,6 +538,10 @@ impl ExRenderOptions {
             self.alert_style.map(AlertStyleType::from),
         );
         overwrite(&mut render.grid_table_widths, self.grid_table_widths);
+        overwrite(
+            &mut render.grid_table_width_unit,
+            self.grid_table_width_unit.map(GridTableWidthUnit::from),
+        );
     }
 }
 

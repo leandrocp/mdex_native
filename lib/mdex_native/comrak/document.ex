@@ -369,7 +369,9 @@ defmodule MDExNative.Comrak.GridTable do
 
   Its children are `MDExNative.Comrak.GridTableRow`s. `columns` holds one
   `MDExNative.Comrak.GridTableColumn` per column. `render: [grid_table_widths: true]`
-  writes a `<colgroup>` with each column's share of the total width.
+  writes a `<colgroup>` with each column's share of the total width, as a percentage.
+  `render: [grid_table_width_unit: :ch]` writes each column's source width in `ch`
+  instead.
 
   Spec: https://comrak.ee/extensions/grid-table.html
   """
