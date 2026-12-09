@@ -50,7 +50,9 @@ defmodule MDExNative.Comrak do
   - `extension: [grid_table: true]` parses Pandoc-style grid tables into
     `MDExNative.Comrak.GridTable` nodes, with cells that hold blocks and span
     columns and rows. `render: [grid_table_widths: true]` adds a `<colgroup>`
-    with each column's share of the width.
+    with each column's share of the width, as a percentage by default.
+    `render: [grid_table_width_unit: :ch]` writes each column's width in the
+    source, in `ch`, instead.
   - `extension: [math_dollars: true, math_dollars_block: true]` parses lines
     between `$$` fences as a `MDExNative.Comrak.MathBlock`.
 

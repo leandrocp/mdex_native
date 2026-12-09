@@ -294,6 +294,24 @@ defmodule MDExNative.ComrakTest do
                ~s(<colgroup>\n<col style="width:33.33%" />\n<col style="width:66.67%" />\n</colgroup>)
     end
 
+    test "writes column widths in the grid_table_width_unit" do
+      render = fn render ->
+        MDExNative.Comrak.markdown_to_html!(@grid_table,
+          extension: [grid_table: true],
+          render: render
+        )
+      end
+
+      # `ch` is each column's width between its borders in the source: 3 and 6.
+      assert render.(grid_table_widths: true, grid_table_width_unit: :ch) =~
+               ~s(<colgroup>\n<col style="width:3ch" />\n<col style="width:6ch" />\n</colgroup>)
+
+      assert render.(grid_table_widths: true, grid_table_width_unit: :percent) ==
+               render.(grid_table_widths: true)
+
+      refute render.(grid_table_width_unit: :ch) =~ "<colgroup>"
+    end
+
     test "is opt-in" do
       assert MDExNative.Comrak.markdown_to_html!(@grid_table) =~ "<p>+---+------+\n"
     end
