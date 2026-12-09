@@ -54,6 +54,15 @@ defmodule MDExNative.Comrak do
   - `extension: [math_dollars: true, math_dollars_block: true]` parses lines
     between `$$` fences as a `MDExNative.Comrak.MathBlock`.
 
+  ## Link reference definitions
+
+  `parse: [leave_link_reference_definitions: true]` keeps each definition,
+  such as `[label]: https://example.com "Title"`, in the AST as a
+  `MDExNative.Comrak.LinkReferenceDefinition` instead of consuming it. HTML
+  renders nothing for it, and CommonMark and XML write it out. Links are still
+  resolved while parsing, so CommonMark writes each link inline next to the
+  definition.
+
   ## Attributes
 
   `extension: [header_attributes: true, fenced_code_attributes: true, inline_code_attributes: true, link_attributes: true]`
