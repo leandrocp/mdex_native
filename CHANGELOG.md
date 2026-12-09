@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.7](https://github.com/leandrocp/mdex_native/compare/v0.3.6...v0.3.7) (2026-12-09)
+
+### Features
+
+- Add render grid_table_width_unit option in [\#175](https://github.com/leandrocp/mdex_native/pull/175)
+- Add parse leave_link_reference_definitions option in [\#176](https://github.com/leandrocp/mdex_native/pull/176)
+
+### Dependencies
+
+- Update comrak to 1.4.0 in [\#173](https://github.com/leandrocp/mdex_native/pull/173)
+
 ## [0.3.6](https://github.com/leandrocp/mdex_native/compare/v0.3.5...v0.3.6) (2026-12-04)
 
 ### Features
