@@ -3,9 +3,9 @@ use comrak::nodes::{
     ListType, NodeAlert, NodeBlockDirective, NodeBlockId, NodeCallout, NodeCode, NodeCodeBlock,
     NodeComment, NodeCommentBlock, NodeDescriptionItem, NodeEmph, NodeFootnoteDefinition,
     NodeFootnoteReference, NodeGridTable, NodeGridTableCell, NodeHeading, NodeHeexBlock,
-    NodeHtmlBlock, NodeLink, NodeList, NodeMath, NodeMathBlock, NodeMultilineBlockQuote,
-    NodeShortCode, NodeStrikethrough, NodeStrong, NodeTable, NodeTableRow, NodeTaskItem,
-    NodeThematicBreak, NodeValue, NodeWikiLink, Sourcepos, TableAlignment,
+    NodeHtmlBlock, NodeLink, NodeLinkReferenceDefinition, NodeList, NodeMath, NodeMathBlock,
+    NodeMultilineBlockQuote, NodeShortCode, NodeStrikethrough, NodeStrong, NodeTable, NodeTableRow,
+    NodeTaskItem, NodeThematicBreak, NodeValue, NodeWikiLink, Sourcepos, TableAlignment,
 };
 use typed_arena::Arena as TypedArena;
 
@@ -160,6 +160,7 @@ pub enum NewNode {
     Callout(ExCallout),
     CalloutTitle(ExCalloutTitle),
     BlockId(ExBlockId),
+    LinkReferenceDefinition(ExLinkReferenceDefinition),
     CommentInline(ExCommentInline),
     MultilineComment(ExMultilineComment),
     HeexBlock(ExHeexBlock),
@@ -222,6 +223,7 @@ impl NewNode {
             | Self::Callout(ExCallout { sourcepos, .. })
             | Self::CalloutTitle(ExCalloutTitle { sourcepos, .. })
             | Self::BlockId(ExBlockId { sourcepos, .. })
+            | Self::LinkReferenceDefinition(ExLinkReferenceDefinition { sourcepos, .. })
             | Self::CommentInline(ExCommentInline { sourcepos, .. })
             | Self::MultilineComment(ExMultilineComment { sourcepos, .. })
             | Self::HeexBlock(ExHeexBlock { sourcepos, .. })
@@ -346,6 +348,7 @@ impl From<NewNode> for NodeValue {
             NewNode::Callout(n) => n.into(),
             NewNode::CalloutTitle(n) => n.into(),
             NewNode::BlockId(n) => n.into(),
+            NewNode::LinkReferenceDefinition(n) => n.into(),
             NewNode::CommentInline(n) => n.into(),
             NewNode::MultilineComment(n) => n.into(),
             NewNode::HeexBlock(n) => n.into(),
@@ -1372,6 +1375,25 @@ impl From<ExBlockId> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
+#[module = "MDExNative.Comrak.LinkReferenceDefinition"]
+pub struct ExLinkReferenceDefinition {
+    pub label: String,
+    pub url: String,
+    pub title: String,
+    pub sourcepos: ExSourcepos,
+}
+
+impl From<ExLinkReferenceDefinition> for NodeValue {
+    fn from(node: ExLinkReferenceDefinition) -> Self {
+        NodeValue::LinkReferenceDefinition(Box::new(NodeLinkReferenceDefinition::new(
+            &node.label,
+            node.url,
+            node.title,
+        )))
+    }
+}
+
+#[derive(Clone, Debug, NifStruct, PartialEq)]
 #[module = "MDExNative.Comrak.BlockDirective"]
 pub struct ExBlockDirective {
     pub nodes: Vec<NewNode>,
@@ -1791,6 +1813,15 @@ fn comrak_ast_to_ex_document_with_children<'a>(
             name: attrs.name.clone(),
             sourcepos,
         }),
+
+        NodeValue::LinkReferenceDefinition(ref attrs) => {
+            NewNode::LinkReferenceDefinition(ExLinkReferenceDefinition {
+                label: attrs.label.clone(),
+                url: attrs.url.clone(),
+                title: attrs.title.clone(),
+                sourcepos,
+            })
+        }
 
         NodeValue::CommentInline(ref attrs) => NewNode::CommentInline(ExCommentInline {
             literal: attrs.literal.clone(),

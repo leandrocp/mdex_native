@@ -59,6 +59,7 @@ mod atoms {
         inline_footnotes,
         insert,
         leave_footnote_definitions,
+        leave_link_reference_definitions,
         link_attributes,
         link_url_rewriter,
         list_style,
@@ -361,6 +362,7 @@ pub struct ExParseOptions {
     pub ignore_setext: Option<bool>,
     pub tasklist_in_table: Option<bool>,
     pub leave_footnote_definitions: Option<bool>,
+    pub leave_link_reference_definitions: Option<bool>,
     pub escaped_char_spans: Option<bool>,
     pub sourcepos_chars: Option<bool>,
 }
@@ -375,6 +377,10 @@ impl<'a> Decoder<'a> for ExParseOptions {
             ignore_setext: optional_field(term, atoms::ignore_setext())?,
             tasklist_in_table: optional_field(term, atoms::tasklist_in_table())?,
             leave_footnote_definitions: optional_field(term, atoms::leave_footnote_definitions())?,
+            leave_link_reference_definitions: optional_field(
+                term,
+                atoms::leave_link_reference_definitions(),
+            )?,
             escaped_char_spans: optional_field(term, atoms::escaped_char_spans())?,
             sourcepos_chars: optional_field(term, atoms::sourcepos_chars())?,
         })
@@ -395,6 +401,10 @@ impl ExParseOptions {
         overwrite(
             &mut parse.leave_footnote_definitions,
             self.leave_footnote_definitions,
+        );
+        overwrite(
+            &mut parse.leave_link_reference_definitions,
+            self.leave_link_reference_definitions,
         );
         overwrite(&mut parse.escaped_char_spans, self.escaped_char_spans);
         overwrite(&mut parse.sourcepos_chars, self.sourcepos_chars);

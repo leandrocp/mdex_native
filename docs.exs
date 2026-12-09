@@ -44,6 +44,7 @@
       MDExNative.Comrak.Insert,
       MDExNative.Comrak.LineBreak,
       MDExNative.Comrak.Link,
+      MDExNative.Comrak.LinkReferenceDefinition,
       MDExNative.Comrak.List,
       MDExNative.Comrak.ListItem,
       MDExNative.Comrak.Math,

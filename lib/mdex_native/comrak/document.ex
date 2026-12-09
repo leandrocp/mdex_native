@@ -790,6 +790,37 @@ defmodule MDExNative.Comrak.BlockId do
   defstruct name: "", sourcepos: %MDExNative.Comrak.Sourcepos{}
 end
 
+defmodule MDExNative.Comrak.LinkReferenceDefinition do
+  @moduledoc """
+  A link reference definition such as `[label]: https://example.com "Title"`,
+  kept in the AST with `parse: [leave_link_reference_definitions: true]`.
+
+  Without that option the definition is consumed while parsing and does not
+  appear in the AST. It can sit in any container that holds blocks, such as a
+  block quote or a list item.
+
+  `label` is the text between the brackets as written, with its whitespace
+  trimmed and collapsed. It keeps its case and backslash escapes, so
+  `[a\\]b]: /u` has the label `a\\]b`. `url` and `title` are unescaped.
+
+  HTML renders nothing for it. CommonMark writes it back as
+  `[label]: url "title"`, and XML as a `link_reference_definition` element.
+
+  Links that use the definition are resolved while parsing: each
+  `MDExNative.Comrak.Link` gets its own `url` and `title`. Changing a
+  definition later does not change those links, and CommonMark writes them
+  inline, such as `[text](url "title")`, not as `[text]`.
+  """
+
+  @type t :: %__MODULE__{
+          label: String.t(),
+          url: String.t(),
+          title: String.t(),
+          sourcepos: MDExNative.Comrak.Sourcepos.t()
+        }
+  defstruct label: "", url: "", title: "", sourcepos: %MDExNative.Comrak.Sourcepos{}
+end
+
 defmodule MDExNative.Comrak.CommentInline do
   @moduledoc """
   An Obsidian `%%comment%%` span, enabled with `extension: [ofm_comments: true]`.

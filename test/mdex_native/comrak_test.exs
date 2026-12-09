@@ -3,6 +3,7 @@ defmodule MDExNative.ComrakTest do
 
   alias MDExNative.Comrak.Attributes
   alias MDExNative.Comrak.BlockId
+  alias MDExNative.Comrak.BlockQuote
   alias MDExNative.Comrak.Callout
   alias MDExNative.Comrak.CalloutTitle
   alias MDExNative.Comrak.Code
@@ -18,6 +19,8 @@ defmodule MDExNative.ComrakTest do
   alias MDExNative.Comrak.Heading
   alias MDExNative.Comrak.Image
   alias MDExNative.Comrak.Link
+  alias MDExNative.Comrak.LinkReferenceDefinition
+  alias MDExNative.Comrak.ListItem
   alias MDExNative.Comrak.MathBlock
   alias MDExNative.Comrak.MultilineComment
   alias MDExNative.Comrak.Paragraph
@@ -314,6 +317,76 @@ defmodule MDExNative.ComrakTest do
 
     test "is opt-in" do
       assert MDExNative.Comrak.markdown_to_html!(@grid_table) =~ "<p>+---+------+\n"
+    end
+  end
+
+  describe "link reference definitions" do
+    @markdown "[Foo  Bar]: https://x.com \"T\"\n\n[foo bar]\n"
+
+    test "are consumed by default" do
+      assert %Document{nodes: [%Paragraph{}]} = MDExNative.Comrak.parse_document!(@markdown)
+    end
+
+    test "stay in the AST with leave_link_reference_definitions and round-trip" do
+      options = [parse: [leave_link_reference_definitions: true]]
+      document = MDExNative.Comrak.parse_document!(@markdown, options)
+
+      assert %Document{
+               nodes: [
+                 %LinkReferenceDefinition{
+                   label: "Foo Bar",
+                   url: "https://x.com",
+                   title: "T",
+                   sourcepos: %{start: {1, 1}, end: {1, 29}}
+                 },
+                 %Paragraph{}
+               ]
+             } = document
+
+      assert MDExNative.Comrak.document_to_html!(document, options) ==
+               ~s(<p><a href="https://x.com" title="T">foo bar</a></p>\n)
+
+      assert MDExNative.Comrak.document_to_commonmark!(document, options) ==
+               ~s{[Foo Bar]: https://x.com "T"\n\n[foo bar](https://x.com "T")\n}
+    end
+
+    test "stay in block quotes and list items with the label as written" do
+      markdown = "> [a\\]b]: /u 'q\"t'\n\n- [c]: /v\n"
+      options = [parse: [leave_link_reference_definitions: true]]
+
+      assert %Document{
+               nodes: [
+                 %BlockQuote{
+                   nodes: [%LinkReferenceDefinition{label: "a\\]b", url: "/u", title: "q\"t"}]
+                 },
+                 %MDExNative.Comrak.List{
+                   nodes: [%ListItem{nodes: [%LinkReferenceDefinition{label: "c"}]}]
+                 }
+               ]
+             } = document = MDExNative.Comrak.parse_document!(markdown, options)
+
+      assert MDExNative.Comrak.document_to_commonmark!(document, options) ==
+               ~s(> [a\\]b]: /u "q\\"t"\n\n- [c]: /v\n)
+    end
+
+    test "built in Elixir write a normalized label and leave resolved links alone" do
+      document = %Document{
+        nodes: [
+          %LinkReferenceDefinition{label: "  Foo\n  Bar ", url: "/new", title: "T"},
+          %Paragraph{
+            nodes: [%Link{url: "/old", title: "", nodes: [%Text{literal: "foo bar"}]}]
+          }
+        ]
+      }
+
+      assert MDExNative.Comrak.document_to_html!(document) ==
+               ~s(<p><a href="/old">foo bar</a></p>\n)
+
+      assert MDExNative.Comrak.document_to_commonmark!(document) ==
+               ~s{[Foo Bar]: /new "T"\n\n[foo bar](/old)\n}
+
+      assert MDExNative.Comrak.document_to_xml!(document) =~
+               ~s(<link_reference_definition label="Foo Bar" destination="/new" title="T" />)
     end
   end
 
