@@ -427,6 +427,22 @@ defmodule MDExNative.ComrakTest do
     end
   end
 
+  describe "heading levels" do
+    test "renders levels 1 to 6" do
+      for level <- 1..6 do
+        document = %Document{nodes: [%Heading{nodes: [%Text{literal: "x"}], level: level}]}
+        assert MDExNative.Comrak.document_to_html!(document) == "<h#{level}>x</h#{level}>\n"
+      end
+    end
+
+    test "rejects levels outside 1 to 6 instead of truncating them" do
+      for level <- [0, 7, 300, -1] do
+        document = %Document{nodes: [%Heading{nodes: [%Text{literal: "x"}], level: level}]}
+        assert_raise ErlangError, fn -> MDExNative.Comrak.document_to_html(document) end
+      end
+    end
+  end
+
   describe "parse time limit" do
     # Takes well over a millisecond to parse even in a release build, and every
     # Comrak cancellation checkpoint after the deadline stops it.
