@@ -7,6 +7,7 @@ use comrak::nodes::{
     NodeMultilineBlockQuote, NodeShortCode, NodeStrikethrough, NodeStrong, NodeTable, NodeTableRow,
     NodeTaskItem, NodeThematicBreak, NodeValue, NodeWikiLink, Sourcepos, TableAlignment,
 };
+use rustler::{Decoder, Encoder, Env, NifResult, Term};
 use typed_arena::Arena as TypedArena;
 
 mod atoms {
@@ -615,11 +616,31 @@ impl From<ExParagraph> for NodeValue {
     }
 }
 
+/// A heading level from 1 to 6. Decoding rejects any other integer, which
+/// Rustler's `u8` decoder would otherwise truncate, such as 300 to 44.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HeadingLevel(pub u8);
+
+impl<'a> Decoder<'a> for HeadingLevel {
+    fn decode(term: Term<'a>) -> NifResult<Self> {
+        match term.decode::<i64>()? {
+            level @ 1..=6 => Ok(Self(level as u8)),
+            _ => Err(rustler::Error::BadArg),
+        }
+    }
+}
+
+impl Encoder for HeadingLevel {
+    fn encode<'a>(&self, env: Env<'a>) -> Term<'a> {
+        self.0.encode(env)
+    }
+}
+
 #[derive(Clone, Debug, NifStruct, PartialEq)]
 #[module = "MDExNative.Comrak.Heading"]
 pub struct ExHeading {
     pub nodes: Vec<NewNode>,
-    pub level: u8,
+    pub level: HeadingLevel,
     pub setext: bool,
     pub closed: bool,
     pub attrs: Option<ExAttributes>,
@@ -628,7 +649,7 @@ pub struct ExHeading {
 
 impl From<ExHeading> for NodeValue {
     fn from(node: ExHeading) -> Self {
-        let mut heading = NodeHeading::new(node.level);
+        let mut heading = NodeHeading::new(node.level.0);
         heading.setext = node.setext;
         heading.closed = node.closed;
         NodeValue::Heading(heading)
@@ -1550,7 +1571,7 @@ fn comrak_ast_to_ex_document_with_children<'a>(
 
         NodeValue::Heading(ref attrs) => NewNode::Heading(ExHeading {
             nodes: children,
-            level: attrs.level,
+            level: HeadingLevel(attrs.level),
             setext: attrs.setext,
             closed: attrs.closed,
             attrs: node_data.attrs.as_deref().map(Into::into),
