@@ -50,6 +50,31 @@ defmodule MDExNative.AmmoniaTest do
            ) == ~s|<p style="color:red">Content</p>|
   end
 
+  test "ignores the style property filter when the style tag is kept" do
+    html = ~s|<style>p{position:fixed}</style><p style="position: fixed">x</p>|
+
+    for tags <- [[add_tags: ["style"]], [tags: ["style", "p"]]] do
+      assert MDExNative.Ammonia.safe_html(html,
+               sanitize:
+                 tags ++
+                   [
+                     rm_clean_content_tags: ["style"],
+                     add_generic_attributes: ["style"],
+                     filter_style_properties: ["color"]
+                   ]
+             ) == html
+    end
+
+    assert MDExNative.Ammonia.safe_html(html,
+             sanitize: [
+               add_tags: ["style"],
+               rm_tags: ["style"],
+               add_generic_attributes: ["style"],
+               filter_style_properties: ["color"]
+             ]
+           ) == ~s|<p style="">x</p>|
+  end
+
   test "validates keyword options" do
     assert_raise ArgumentError, ~r/unknown keys \[:unknown\]/, fn ->
       MDExNative.Ammonia.safe_html("<p>ok</p>", unknown: true)

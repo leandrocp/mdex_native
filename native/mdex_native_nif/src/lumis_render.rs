@@ -144,7 +144,9 @@ pub fn render_inline_code(
                 None,
                 &themes,
                 default_theme.as_deref(),
-                css_variable_prefix.as_deref().unwrap_or("--lumis"),
+                css_variable_prefix
+                    .as_deref()
+                    .unwrap_or(lumis_core::formatter::HtmlMultiThemes::DEFAULT_CSS_VARIABLE_PREFIX),
                 &attrs,
             )
         }

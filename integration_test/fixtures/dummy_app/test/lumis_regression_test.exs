@@ -57,6 +57,30 @@ defmodule MDExNativeE2E.LumisRegressionTest do
                Enum.sort(["lumis", "lumis-themes", "catppuccin_latte", "catppuccin_mocha"])
     end
 
+    test "a style property filter keeps the multi-theme CSS variables" do
+      markdown = "```elixir\n:ok\n```\n<span style=\"--other-dark:red; position:fixed\">x</span>"
+
+      html =
+        MDExNative.Comrak.markdown_to_html!(markdown,
+          render: [unsafe: true],
+          syntax_highlight: [
+            engine: :lumis,
+            opts: [
+              formatter:
+                {:html_multi_themes,
+                 themes: [dark: "onedark", "my theme.v1": "catppuccin_latte"],
+                 css_variable_prefix: "--custom"}
+            ]
+          ],
+          sanitize: [add_generic_attributes: ["style"], filter_style_properties: ["color"]]
+        )
+
+      assert html =~ "--custom-dark:"
+      assert html =~ "--custom-dark-bg:"
+      assert html =~ "--custom-my-theme-v1:"
+      assert html =~ ~s(<span style="">x</span>)
+    end
+
     test "word_diff marks changed words only when enabled" do
       source = "@@ -1 +1 @@\n-x = foo(1)\n+x = foo(2)"
       markdown = "```diff\n#{source}\n```"

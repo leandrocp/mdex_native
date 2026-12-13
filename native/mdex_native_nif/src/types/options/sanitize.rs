@@ -342,8 +342,12 @@ impl ExSanitizeCustom {
         if let Some(url_relative) = &self.url_relative {
             builder.url_relative(url_relative.to_ammonia());
         }
+        // Ammonia panics when it keeps `<style>` with a property filter set, and
+        // a kept `<style>` element can set any CSS anyway.
         if let Some(filter_style_properties) = &self.filter_style_properties {
-            builder.filter_style_properties(borrowed_set(filter_style_properties));
+            if !builder.clone_tags().contains("style") {
+                builder.filter_style_properties(borrowed_set(filter_style_properties));
+            }
         }
 
         builder

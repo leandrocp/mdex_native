@@ -471,8 +471,12 @@ fn render_parts(
     Option<ExSanitizeOption>,
 )> {
     let comrak_options = options.comrak_options();
+    #[cfg_attr(not(feature = "lumis"), allow(unused_mut))]
+    let mut sanitize = options.sanitize;
     let (syntax_highlighter, highlighters) = match options.syntax_highlight {
         Some(syntax_highlight) => {
+            #[cfg(feature = "lumis")]
+            allow_lumis_css_variables(&mut sanitize, &syntax_highlight.opts);
             let enabled = syntax_highlight.inline_code;
             let highlighter = syntax_highlighter(syntax_highlight)?;
             let highlighters = highlighter
@@ -484,12 +488,43 @@ fn render_parts(
         None => (None, Highlighters::default()),
     };
 
-    Ok((
-        comrak_options,
-        syntax_highlighter,
-        highlighters,
-        options.sanitize,
-    ))
+    Ok((comrak_options, syntax_highlighter, highlighters, sanitize))
+}
+
+/// Multi-theme output keeps its colors in CSS custom properties, which a
+/// `filter_style_properties` allowlist strips unless it names each one.
+#[cfg(feature = "lumis")]
+fn allow_lumis_css_variables(
+    sanitize: &mut Option<ExSanitizeOption>,
+    engine: &ExSyntaxHighlightEngineOptions,
+) {
+    use lumis_core::elixir::ExFormatterOption;
+
+    let (Some(ExSanitizeOption::Custom(custom)), ExSyntaxHighlightEngineOptions::Lumis(lumis)) =
+        (sanitize, engine)
+    else {
+        return;
+    };
+    let (
+        Some(properties),
+        ExFormatterOption::HtmlMultiThemes {
+            themes,
+            css_variable_prefix,
+            ..
+        },
+    ) = (&mut custom.filter_style_properties, &lumis.formatter)
+    else {
+        return;
+    };
+
+    let prefix = css_variable_prefix
+        .as_deref()
+        .unwrap_or(lumis_core::formatter::HtmlMultiThemes::DEFAULT_CSS_VARIABLE_PREFIX);
+    properties.extend(
+        themes
+            .keys()
+            .flat_map(|name| lumis_core::formatter::html::css_variable_names(prefix, name)),
+    );
 }
 
 fn syntax_highlighter(
