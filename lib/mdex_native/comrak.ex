@@ -17,6 +17,8 @@ defmodule MDExNative.Comrak do
   `parse_document/2`, `markdown_to_html/2`, `markdown_to_xml/2`, and the
   `document_to_*` functions return `{:ok, result}` or `{:error, exception}`.
   A failed or unavailable syntax highlighter is a `MDExNative.SyntaxHighlightError`.
+  Markdown that isn't valid UTF-8, or a document with a node or field the NIF
+  can't decode, is a `MDExNative.InvalidInputError`.
   Each has a bang variant, such as `markdown_to_html!/2`, that returns the result
   or raises the exception. Invalid options raise `ArgumentError` from both.
 
@@ -571,6 +573,9 @@ defmodule MDExNative.Comrak do
 
     """)
   end
+
+  defp native_result({:error, reason}) when reason in [:invalid_utf8, :invalid_document],
+    do: {:error, %MDExNative.InvalidInputError{reason: reason}}
 
   defp native_result(value), do: {:ok, value}
 

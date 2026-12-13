@@ -427,6 +427,24 @@ defmodule MDExNative.ComrakTest do
     end
   end
 
+  describe "invalid input" do
+    test "returns an error for Markdown that isn't valid UTF-8" do
+      for fun <- [:parse_document, :markdown_to_html, :markdown_to_xml] do
+        assert {:error, %MDExNative.InvalidInputError{reason: :invalid_utf8}} =
+                 apply(MDExNative.Comrak, fun, [<<255, ?a>>, []])
+      end
+    end
+
+    test "returns an error for a document it cannot decode" do
+      document = %Document{nodes: [%Heading{nodes: [%Text{literal: "x"}], level: -1}]}
+
+      for fun <- [:document_to_html, :document_to_xml, :document_to_commonmark] do
+        assert {:error, %MDExNative.InvalidInputError{reason: :invalid_document}} =
+                 apply(MDExNative.Comrak, fun, [document, []])
+      end
+    end
+  end
+
   describe "parse time limit" do
     # Takes well over a millisecond to parse even in a release build, and every
     # Comrak cancellation checkpoint after the deadline stops it.
