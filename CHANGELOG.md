@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.8](https://github.com/leandrocp/mdex_native/compare/v0.3.7...v0.3.8) (2026-12-13)
+
+### Features
+
+- Keep Lumis CSS variables through filter_style_properties in [\#183](https://github.com/leandrocp/mdex_native/pull/183)
+
+### Bug Fixes
+
+- Return errors for invalid input in [\#180](https://github.com/leandrocp/mdex_native/pull/180)
+- Reject heading levels outside 1 to 6 in [\#179](https://github.com/leandrocp/mdex_native/pull/179)
+
+### Dependencies
+
+- Update lumis to 6.6.0 in [\#184](https://github.com/leandrocp/mdex_native/pull/184)
+
 ## [0.3.7](https://github.com/leandrocp/mdex_native/compare/v0.3.6...v0.3.7) (2026-12-09)
 
 ### Features
