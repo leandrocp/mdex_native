@@ -1193,8 +1193,7 @@ dependencies = [
 [[package]]
 name = "lumis-core"
 version = "6.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "926bd9f961eada4fecbea87f304e3dffe93c2acffd2048f30e276247e8799856"
+source = "git+https://github.com/leandrocp/lumis?rev=1407a4362173453db28d0f7720d2f6f5260ce6aa#1407a4362173453db28d0f7720d2f6f5260ce6aa"
 dependencies = [
  "derive_builder",
  "glob",
