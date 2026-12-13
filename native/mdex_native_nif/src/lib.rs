@@ -28,7 +28,7 @@ use lol_html::{rewrite_str, text, RewriteStrSettings};
 #[cfg(feature = "lumis")]
 use lumis_adapter::LumisAdapter;
 use rustler::types::list::ListIterator;
-use rustler::{Encoder, Env, NifResult, Term};
+use rustler::{Binary, Encoder, Env, NifResult, Term};
 #[cfg(any(feature = "lumis", feature = "syntect"))]
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -45,6 +45,8 @@ static ALLOCATOR: memory::CountingAllocator = memory::CountingAllocator;
 mod atoms {
     rustler::atoms! {
         nodes,
+        invalid_document,
+        invalid_utf8,
         lumis_error,
         parse_memory_exceeded,
         parse_time_exceeded
@@ -60,6 +62,19 @@ enum TraversalStep<'a> {
 }
 
 fn document_term_to_comrak_ast<'a>(
+    arena: &'a Arena<'a>,
+    document: Term<'_>,
+) -> NifResult<&'a AstNode<'a>> {
+    decode_document_tree(arena, document)
+        .map_err(|_| rustler::Error::Term(Box::new(atoms::invalid_document())))
+}
+
+fn utf8<'a>(md: &'a Binary) -> NifResult<&'a str> {
+    std::str::from_utf8(md.as_slice())
+        .map_err(|_| rustler::Error::Term(Box::new(atoms::invalid_utf8())))
+}
+
+fn decode_document_tree<'a>(
     arena: &'a Arena<'a>,
     document: Term<'_>,
 ) -> NifResult<&'a AstNode<'a>> {
@@ -243,7 +258,8 @@ fn parse<'a>(
 }
 
 #[cfg_attr(not(test), rustler::nif(schedule = "DirtyCpu"))]
-fn parse_document<'a>(env: Env<'a>, md: &str, options: ExOptions) -> NifResult<Term<'a>> {
+fn parse_document<'a>(env: Env<'a>, md: Binary<'a>, options: ExOptions) -> NifResult<Term<'a>> {
+    let md = utf8(&md)?;
     let comrak_options = options.comrak_options();
     let arena = Arena::new();
     let root = parse(
@@ -259,9 +275,10 @@ fn parse_document<'a>(env: Env<'a>, md: &str, options: ExOptions) -> NifResult<T
 #[cfg_attr(not(test), rustler::nif(schedule = "DirtyCpu"))]
 fn markdown_to_html_with_options<'a>(
     env: Env<'a>,
-    md: &str,
+    md: Binary<'a>,
     options: ExOptions,
 ) -> NifResult<Term<'a>> {
+    let md = utf8(&md)?;
     let tagfilter = options.tagfilter();
     let time_limit = options.parse_time_limit();
     let memory_limit = options.parse_memory_limit();
@@ -289,9 +306,10 @@ fn markdown_to_html_with_options<'a>(
 #[cfg_attr(not(test), rustler::nif(schedule = "DirtyCpu"))]
 fn markdown_to_xml_with_options<'a>(
     env: Env<'a>,
-    md: &str,
+    md: Binary<'a>,
     options: ExOptions,
 ) -> NifResult<Term<'a>> {
+    let md = utf8(&md)?;
     let time_limit = options.parse_time_limit();
     let memory_limit = options.parse_memory_limit();
     let (comrak_options, lumis_adapter, _highlighters, _sanitize) = render_parts(options)?;
