@@ -5,12 +5,16 @@ on:
     branches: [main]
     paths:
       - "native/**"
+      - "mix.exs"
+      - "integration_test/fixtures/dummy_app/mix.lock"
       - ".github/scripts/**"
       - ".github/workflows/wasmtime-cache.yml"
       - ".github/workflows/publish.yml"
   pull_request:
     paths:
       - "native/**"
+      - "mix.exs"
+      - "integration_test/fixtures/dummy_app/mix.lock"
       - ".github/scripts/**"
       - ".github/workflows/wasmtime-cache.yml"
       - ".github/workflows/publish.yml"
@@ -32,8 +36,11 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Test the version comparison
+      - name: Test the release checks
         run: python3 -m unittest discover -s .github/scripts -v
+
+      - name: Keep dependency requirements compatible ranges
+        run: python3 .github/scripts/check-dependency-ranges.py native/mdex_native_nif/Cargo.toml mix.exs
 
       - name: Validate the NIF lockfile with Lumis enabled
         run: cargo metadata --manifest-path native/mdex_native_nif/Cargo.toml --features lumis --locked --format-version 1 > /dev/null
@@ -45,3 +52,11 @@ jobs:
             --output "$RUNNER_TEMP/lumis-Cargo.lock"
           python3 .github/scripts/check-wasmtime-cache.py \
             native/mdex_native_nif/Cargo.lock "$RUNNER_TEMP/lumis-Cargo.lock"
+
+      - name: Check the e2e fixture locks the targeted Lumis release
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://raw.githubusercontent.com/leandrocp/lumis/$LUMIS_REF/packages/elixir/lumis/mix.exs" \
+            --output "$RUNNER_TEMP/lumis-mix.exs"
+          python3 .github/scripts/check-lumis-fixture.py \
+            integration_test/fixtures/dummy_app/mix.lock "$RUNNER_TEMP/lumis-mix.exs"

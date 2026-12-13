@@ -1,4 +1,6 @@
 # AGENTS.md
 
-Keep resolved Wasmtime versions aligned for the Lumis/mdex_native release pair targeted by CI; verify alignment in CI and build releases with `--locked`.
-Preserve compatible dependency ranges—do not add exact pins or restrict users' package combinations solely for cache reuse.
+Before finishing, run what CI runs:
+
+- `MDEX_NATIVE_BUILD=1 mix test`, which also runs the NIF's `cargo test`
+- `python3 -m unittest discover -s .github/scripts`, the dependency and release checks
