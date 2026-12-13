@@ -14,7 +14,6 @@
 ### Dependencies
 
 - Update lumis to 6.6.0 in [\#184](https://github.com/leandrocp/mdex_native/pull/184)
-- Update Lumis to lumis-core 6.6.0 in [\#185](https://github.com/leandrocp/mdex_native/pull/185)
 
 ## [0.3.7](https://github.com/leandrocp/mdex_native/compare/v0.3.6...v0.3.7) (2026-12-09)
 
