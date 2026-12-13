@@ -1192,8 +1192,9 @@ dependencies = [
 
 [[package]]
 name = "lumis-core"
-version = "6.5.0"
-source = "git+https://github.com/leandrocp/lumis?rev=1407a4362173453db28d0f7720d2f6f5260ce6aa#1407a4362173453db28d0f7720d2f6f5260ce6aa"
+version = "6.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0a36656b3077959e90e850d0a10264786044f59ed02f890963a5165b54bee27c"
 dependencies = [
  "derive_builder",
  "glob",
@@ -1210,9 +1211,9 @@ dependencies = [
 
 [[package]]
 name = "lumis-wasm-runtime"
-version = "0.6.7"
+version = "0.6.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8b6293c800ba4c1297d1dce39afe7072e122025e93ba59893c3950d55a58e9f"
+checksum = "4e9cb57ae4df5f06a5f9026091fb85cd4ae6cef3185ed2fecc7a41e0aefe4ea4"
 dependencies = [
  "etcetera",
  "lumis-core",
@@ -1227,7 +1228,7 @@ dependencies = [
  "tree-sitter",
  "typed-arena",
  "ureq",
- "wasmparser 0.263.0",
+ "wasmparser 0.264.0",
  "wasmtime",
 ]
 
@@ -2510,9 +2511,9 @@ dependencies = [
 
 [[package]]
 name = "wasmparser"
-version = "0.263.0"
+version = "0.264.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f5fa0a054ae153606df820eb0a84213e28cda41bbe04ba2628e71b6ba100fcb"
+checksum = "fef67d509e777f18cd3854c71b8ed194dec928860e306f620077d9b7c9b32224"
 dependencies = [
  "bitflags",
  "hashbrown 0.17.1",
