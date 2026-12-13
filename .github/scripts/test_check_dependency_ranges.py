@@ -44,11 +44,18 @@ class DependencyRangesTest(unittest.TestCase):
             ('{:rustler, "~> 0.32", optional: true}', True),
             ('{:rustler_precompiled, ">= 0.8.0"}', True),
             ('{:rustler, "== 0.32.1"}', False),
+            ('{:rustler, "0.32.1"}', False),
             ('{:rustler, ">= 0.30.0 and < 0.33.0"}', False),
+            ('{:rustler, "~> 0.30 or 0.32.1"}', False),
+            ('{:rustler, @rustler}', True),
+            ('{:rustler, @pinned}', False),
+            ('{:rustler, @unknown}', False),
+            ('\n  # {:rustler, "== 0.32.1"},\n  {:rustler, "~> 0.32"}', True),
         ]
+        attributes = '@rustler "~> 0.32"\n@pinned "0.32.1"\n'
         for dependency, succeeds in cases:
             with self.subTest(dependency=dependency):
-                result = self.check("mix.exs", f"defp deps, do: [{dependency}]\n")
+                result = self.check("mix.exs", f"{attributes}defp deps, do: [{dependency}]\n")
                 self.assertEqual(result.returncode, 0 if succeeds else 1, result.stderr)
 
 
