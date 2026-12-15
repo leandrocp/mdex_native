@@ -8,9 +8,10 @@ defmodule MDExNative.Comrak do
 
   Elixir bindings for Comrak's parser and renderers.
 
-  Options follow Rust [`comrak::Options`](https://docs.rs/comrak/latest/comrak/struct.Options.html)
-  and use keyword lists. MDExNative also accepts `:sanitize`,
-  `:syntax_highlight`, and `:budget`.
+  Options follow Rust [`comrak::Options`](https://docs.rs/comrak/latest/comrak/struct.Options.html),
+  plus `:sanitize`, `:syntax_highlight`, and `:budget`. `MDExNative.Options` documents
+  them. Every function takes a keyword list, a map, or the `%MDExNative.Options{}`
+  that `MDExNative.Options.validate/1` returns, which it uses without checking again.
 
   ## Return values
 
@@ -20,7 +21,8 @@ defmodule MDExNative.Comrak do
   Markdown that isn't valid UTF-8, or a document with a node or field the NIF
   can't decode, is a `MDExNative.InvalidInputError`.
   Each has a bang variant, such as `markdown_to_html!/2`, that returns the result
-  or raises the exception. Invalid options raise `ArgumentError` from both.
+  or raises the exception. Invalid options are a `NimbleOptions.ValidationError`;
+  see `MDExNative.Options`.
 
   The `:tagfilter` extension is deprecated but retains its existing behavior
   for compatibility. Use `:sanitize` to clean rendered HTML instead.
@@ -155,9 +157,11 @@ defmodule MDExNative.Comrak do
   @spec parse_document(markdown(), options()) ::
           {:ok, MDExNative.Comrak.Document.t()} | {:error, Exception.t()}
   def parse_document(markdown, options \\ []) when is_binary(markdown) do
-    markdown
-    |> MDExNative.Native.parse_document(options!(options))
-    |> native_result()
+    with {:ok, options} <- native_options(options) do
+      markdown
+      |> MDExNative.Native.parse_document(options)
+      |> native_result()
+    end
   end
 
   @doc """
@@ -230,9 +234,11 @@ defmodule MDExNative.Comrak do
   """
   @spec markdown_to_html(markdown(), options()) :: {:ok, html()} | {:error, Exception.t()}
   def markdown_to_html(markdown, options \\ []) when is_binary(markdown) do
-    markdown
-    |> MDExNative.Native.markdown_to_html_with_options(options!(options))
-    |> native_result()
+    with {:ok, options} <- native_options(options) do
+      markdown
+      |> MDExNative.Native.markdown_to_html_with_options(options)
+      |> native_result()
+    end
   end
 
   @doc """
@@ -249,9 +255,11 @@ defmodule MDExNative.Comrak do
   @spec document_to_html(MDExNative.Comrak.Document.t(), options()) ::
           {:ok, html()} | {:error, Exception.t()}
   def document_to_html(%MDExNative.Comrak.Document{} = document, options \\ []) do
-    document
-    |> MDExNative.Native.document_to_html_with_options(options!(options))
-    |> native_result()
+    with {:ok, options} <- native_options(options) do
+      document
+      |> MDExNative.Native.document_to_html_with_options(options)
+      |> native_result()
+    end
   end
 
   @doc """
@@ -275,9 +283,11 @@ defmodule MDExNative.Comrak do
   """
   @spec markdown_to_xml(markdown(), options()) :: {:ok, xml()} | {:error, Exception.t()}
   def markdown_to_xml(markdown, options \\ []) when is_binary(markdown) do
-    markdown
-    |> MDExNative.Native.markdown_to_xml_with_options(options!(options))
-    |> native_result()
+    with {:ok, options} <- native_options(options) do
+      markdown
+      |> MDExNative.Native.markdown_to_xml_with_options(options)
+      |> native_result()
+    end
   end
 
   @doc """
@@ -294,9 +304,11 @@ defmodule MDExNative.Comrak do
   @spec document_to_xml(MDExNative.Comrak.Document.t(), options()) ::
           {:ok, xml()} | {:error, Exception.t()}
   def document_to_xml(%MDExNative.Comrak.Document{} = document, options \\ []) do
-    document
-    |> MDExNative.Native.document_to_xml_with_options(options!(options))
-    |> native_result()
+    with {:ok, options} <- native_options(options) do
+      document
+      |> MDExNative.Native.document_to_xml_with_options(options)
+      |> native_result()
+    end
   end
 
   @doc """
@@ -313,9 +325,11 @@ defmodule MDExNative.Comrak do
   @spec document_to_commonmark(MDExNative.Comrak.Document.t(), options()) ::
           {:ok, markdown()} | {:error, Exception.t()}
   def document_to_commonmark(%MDExNative.Comrak.Document{} = document, options \\ []) do
-    document
-    |> MDExNative.Native.document_to_commonmark_with_options(options!(options))
-    |> native_result()
+    with {:ok, options} <- native_options(options) do
+      document
+      |> MDExNative.Native.document_to_commonmark_with_options(options)
+      |> native_result()
+    end
   end
 
   @doc """
@@ -414,26 +428,16 @@ defmodule MDExNative.Comrak do
     end)
   end
 
-  defp options!(options) do
+  defp native_options(options) do
     MDExNative.Application.configure_lumis_store()
-
-    Map.new(options, fn
-      {key, value} when key in [:extension, :parse, :render, :budget] and is_list(value) ->
-        {key, Map.new(value)}
-
-      {:syntax_highlight, value} when is_list(value) ->
-        {:syntax_highlight, syntax_highlight_options(value)}
-
-      {:syntax_highlight, value} when is_map(value) ->
-        {:syntax_highlight, legacy_syntax_highlight(value)}
-
-      {:sanitize, value} ->
-        {:sanitize, MDExNative.Sanitize.normalize(value)}
-
-      {key, value} ->
-        {key, value}
-    end)
+    MDExNative.Options.native(options)
   end
+
+  # The shape the NIF reads `:syntax_highlight` in, from a keyword list or a
+  # legacy map that `MDExNative.Options` already checked.
+  @doc false
+  def native_syntax_highlight(value) when is_list(value), do: syntax_highlight_options(value)
+  def native_syntax_highlight(value) when is_map(value), do: legacy_syntax_highlight(value)
 
   defp syntax_highlight_options(options) do
     engine = Keyword.get(options, :engine, :lumis)

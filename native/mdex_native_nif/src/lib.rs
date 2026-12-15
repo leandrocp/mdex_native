@@ -272,6 +272,11 @@ fn parse_document<'a>(env: Env<'a>, md: Binary<'a>, options: ExOptions) -> NifRe
     comrak_ast_to_document_term(env, root)
 }
 
+#[cfg_attr(not(test), rustler::nif)]
+fn default_options(env: Env<'_>) -> NifResult<Term<'_>> {
+    types::options::default_options(env)
+}
+
 #[cfg_attr(not(test), rustler::nif(schedule = "DirtyCpu"))]
 fn markdown_to_html_with_options<'a>(
     env: Env<'a>,

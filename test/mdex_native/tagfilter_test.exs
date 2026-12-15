@@ -26,10 +26,10 @@ defmodule MDExNative.TagfilterTest do
              "<div>é&lt;script src=\"x\"/><scripture>x</scripture><b>ok</b></div>\n"
   end
 
-  test "remains disabled by default and when false or nil" do
+  test "remains disabled by default and when false" do
     markdown = "<script>alert(1)</script>"
 
-    for extension <- [[], [tagfilter: false], [tagfilter: nil]] do
+    for extension <- [[], [tagfilter: false]] do
       assert Comrak.markdown_to_html!(markdown, extension: extension, render: [unsafe: true]) ==
                markdown <> "\n"
     end

@@ -30,6 +30,33 @@ jobs:
       credo: true
       credo_args: '--strict'
 
+  options:
+    if: ${{ github.event_name != 'pull_request' || github.head_ref != 'release/elixir' }}
+    name: options
+    runs-on: ubuntu-latest
+
+    env:
+      MDEX_NATIVE_BUILD: "1"
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: erlef/setup-beam@v1.24.1
+        with:
+          otp-version: "29"
+          elixir-version: "1.20"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: native/mdex_native_nif
+
+      - name: Check priv/options.exs against MDEx
+        run: |
+          mix deps.get
+          mix mdex_native.options --check
+
   e2e:
     if: ${{ github.event_name != 'pull_request' || github.head_ref != 'release/elixir' }}
     name: e2e
