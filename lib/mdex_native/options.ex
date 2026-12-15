@@ -167,6 +167,10 @@ defmodule MDExNative.Options do
   Validates `options` and returns them as a struct with comrak's default for every option left out.
 
   A `%MDExNative.Options{}` is returned as it is.
+
+  The inside of `sanitize:` and `syntax_highlight:` is not checked here, only their shape: a `{:custom, map}`
+  whose allowlists are not maps, or `:opts` that are not a keyword list, raise while they are converted to what
+  the NIF reads, and a Lumis option the NIF cannot decode raises `ArgumentError` when a code block is rendered.
   """
   @spec validate(t() | input()) :: {:ok, t()} | {:error, NimbleOptions.ValidationError.t()}
   def validate(%__MODULE__{} = options), do: {:ok, options}
@@ -200,7 +204,10 @@ defmodule MDExNative.Options do
   def native(options) do
     with {:ok, validated} <- validate(options) do
       {:ok,
-       Map.new(pairs(options), fn {key, value} -> {key, native_value(key, value, validated)} end)}
+       options
+       |> pairs()
+       |> Map.new()
+       |> Map.new(fn {key, value} -> {key, native_value(key, value, validated)} end)}
     end
   end
 
@@ -251,7 +258,7 @@ defmodule MDExNative.Options do
   defp put(:syntax_highlight, value, acc) when is_list(value) or is_map(value) do
     case syntax_highlight(value) do
       {:ok, value} ->
-        {:ok, %{acc | syntax_highlight: MDExNative.Comrak.native_syntax_highlight(value)}}
+        {:ok, %{acc | syntax_highlight: native_syntax_highlight(value)}}
 
       {:error, _message} ->
         :error
@@ -310,6 +317,14 @@ defmodule MDExNative.Options do
 
   defp valid?(_group, _key, _value), do: false
 
+  defp native_syntax_highlight(value) when is_list(value),
+    do: MDExNative.Comrak.native_syntax_highlight(last_occurrences(value))
+
+  defp native_syntax_highlight(value), do: MDExNative.Comrak.native_syntax_highlight(value)
+
+  defp last_occurrences(keyword),
+    do: keyword |> Enum.reverse() |> Enum.uniq_by(&elem(&1, 0)) |> Enum.reverse()
+
   defp sanitize_value(false), do: nil
   defp sanitize_value(value), do: MDExNative.Sanitize.normalize(value)
 
@@ -324,7 +339,7 @@ defmodule MDExNative.Options do
   end
 
   defp top_level(options) do
-    case to_keyword(options) do
+    case if(is_nil(options), do: :error, else: to_keyword(options)) do
       {:ok, options} ->
         {:ok, options}
 
@@ -361,7 +376,7 @@ defmodule MDExNative.Options do
     syntax_highlight =
       case Keyword.fetch!(validated, :syntax_highlight) do
         value when value in [nil, false] -> value
-        value -> MDExNative.Comrak.native_syntax_highlight(value)
+        value -> native_syntax_highlight(value)
       end
 
     %__MODULE__{

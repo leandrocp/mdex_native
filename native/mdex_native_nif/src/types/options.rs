@@ -7,6 +7,7 @@ pub use budget::ExBudget;
 
 use comrak::options::{
     AlertStyleType, Extension, GridTableWidthUnit, ListStyleType, Options, Parse, Render,
+    URLRewriter,
 };
 #[cfg(feature = "lumis")]
 use lumis_core::elixir::ExFormatterOption;
@@ -642,14 +643,18 @@ impl ExOptions {
     }
 }
 
-/// Comrak's default for every option the decoders above read, keyed as
-/// Elixir sends them, so a test can compare them with `MDExNative.Options`.
-pub fn default_options(env: Env<'_>) -> NifResult<Term<'_>> {
-    let options = Options::default();
+/// The comrak options `ex` turns into, after decoding and `apply`, keyed as
+/// Elixir sends them. `%{}` gives comrak's defaults, so a test can compare
+/// them with `MDExNative.Options`, and options with every value changed show
+/// that each one is decoded and applied.
+pub fn decoded_options<'a>(env: Env<'a>, ex: &ExOptions) -> NifResult<Term<'a>> {
+    let options = ex.comrak_options();
     let extension = &options.extension;
     let parse = &options.parse;
     let render = &options.render;
-    let rewriter = |set: bool| if set { Some("") } else { None };
+    let template = |rewriter: &Option<Arc<dyn URLRewriter + 'static>>| {
+        rewriter.as_ref().map(|rewriter| rewriter.to_html("{@url}"))
+    };
 
     let extension = Term::map_from_pairs(
         env,
@@ -741,14 +746,14 @@ pub fn default_options(env: Env<'_>) -> NifResult<Term<'_>> {
                 atoms::link_attributes(),
                 extension.link_attributes.encode(env),
             ),
-            (atoms::tagfilter(), false.encode(env)),
+            (atoms::tagfilter(), ex.tagfilter().encode(env)),
             (
                 atoms::image_url_rewriter(),
-                rewriter(extension.image_url_rewriter.is_some()).encode(env),
+                template(&extension.image_url_rewriter).encode(env),
             ),
             (
                 atoms::link_url_rewriter(),
-                rewriter(extension.link_url_rewriter.is_some()).encode(env),
+                template(&extension.link_url_rewriter).encode(env),
             ),
         ],
     )?;
@@ -841,12 +846,18 @@ pub fn default_options(env: Env<'_>) -> NifResult<Term<'_>> {
         ],
     )?;
 
-    let budget = ExParseBudget::default();
+    let budget = ex.budget.as_ref();
     let budget = Term::map_from_pairs(
         env,
         &[
-            (atoms::parse_time(), budget.parse_time.encode(env)),
-            (atoms::parse_memory(), budget.parse_memory.encode(env)),
+            (
+                atoms::parse_time(),
+                budget.and_then(|budget| budget.parse_time).encode(env),
+            ),
+            (
+                atoms::parse_memory(),
+                budget.and_then(|budget| budget.parse_memory).encode(env),
+            ),
         ],
     )?;
 

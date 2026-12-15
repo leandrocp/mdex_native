@@ -273,8 +273,8 @@ fn parse_document<'a>(env: Env<'a>, md: Binary<'a>, options: ExOptions) -> NifRe
 }
 
 #[cfg_attr(not(test), rustler::nif)]
-fn default_options(env: Env<'_>) -> NifResult<Term<'_>> {
-    types::options::default_options(env)
+fn decoded_options<'a>(env: Env<'a>, options: Term<'a>) -> NifResult<Term<'a>> {
+    types::options::decoded_options(env, &options.decode()?)
 }
 
 #[cfg_attr(not(test), rustler::nif(schedule = "DirtyCpu"))]

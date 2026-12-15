@@ -122,16 +122,16 @@ defmodule MDExNative.Comrak do
   @type ast_node :: struct()
 
   @typedoc "Comrak [`Extension`](https://docs.rs/comrak/latest/comrak/options/struct.Extension.html) options."
-  @type extension_options :: keyword()
+  @type extension_options :: keyword() | map()
 
   @typedoc "Comrak [`Parse`](https://docs.rs/comrak/latest/comrak/options/struct.Parse.html) options."
-  @type parse_options :: keyword()
+  @type parse_options :: keyword() | map()
 
   @typedoc "Comrak [`Render`](https://docs.rs/comrak/latest/comrak/options/struct.Render.html) options."
-  @type render_options :: keyword()
+  @type render_options :: keyword() | map()
 
-  @typedoc "Comrak [`Options`](https://docs.rs/comrak/latest/comrak/options/struct.Options.html), plus `:syntax_highlight`, `:sanitize`, and `:budget`."
-  @type options :: keyword()
+  @typedoc "A `%MDExNative.Options{}`, used as it is, or the options it is built from, checked on each call. See `MDExNative.Options`."
+  @type options :: MDExNative.Options.t() | MDExNative.Options.input()
 
   @doc ~S"""
   Parses Markdown into a generic MDExNative.Comrak AST.

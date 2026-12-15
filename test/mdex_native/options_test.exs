@@ -90,8 +90,38 @@ defmodule MDExNative.OptionsTest do
     end
   end
 
-  test "the defaults are comrak's, for every option the NIF reads" do
-    assert Map.take(Options.validate!([]), @groups) == MDExNative.Native.default_options()
+  test "the defaults are comrak's, and the NIF decodes and applies every option" do
+    assert Map.take(Options.validate!([]), @groups) == MDExNative.Native.decoded_options(%{})
+
+    changed =
+      Map.new(@groups, fn group ->
+        {group,
+         Map.new(Map.fetch!(@contract, group), fn {key, spec} ->
+           value =
+             case spec[:type] do
+               :boolean -> not spec[:default]
+               :string -> "#{key} {@url}"
+               {:enum, atoms} -> List.last(atoms -- [spec[:default]])
+               {:integer, _range} -> 7
+             end
+
+           {key, value}
+         end)}
+      end)
+
+    options = struct!(Options, changed)
+    assert Map.take(options, @groups) == MDExNative.Native.decoded_options(options)
+  end
+
+  property "every function returns the same result for accepted options as for the struct validate!/1 builds" do
+    markdown = "# a *b*\n\n| c |\n|-|\n"
+
+    check all(options <- options(true), max_runs: 1_500) do
+      with {:ok, struct} <- Options.validate(options) do
+        assert {options, MDExNative.Comrak.markdown_to_html(markdown, options)} ==
+                 {options, MDExNative.Comrak.markdown_to_html(markdown, struct)}
+      end
+    end
   end
 
   test "the bang functions raise the error the others return" do
