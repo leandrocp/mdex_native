@@ -70,7 +70,7 @@ Markdown parsing and rendering.
 html = MDExNative.Comrak.markdown_to_html!("# Hello")
 ```
 
-Comrak options are accepted as keyword lists. See [`comrak::Options`](https://docs.rs/comrak/latest/comrak/struct.Options.html). MDExNative also accepts `:sanitize` and `:syntax_highlight`.
+Comrak options are accepted as a keyword list, a map or an `%MDExNative.Options{}` struct from `MDExNative.Options.validate/1`, which skips checking them again on each call. See [`comrak::Options`](https://docs.rs/comrak/latest/comrak/struct.Options.html). MDExNative also accepts `:sanitize` and `:syntax_highlight`.
 
 ```elixir
 html = MDExNative.Comrak.markdown_to_html!("- [x] done", extension: [tasklist: true])
