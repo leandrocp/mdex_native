@@ -168,9 +168,10 @@ defmodule MDExNative.Options do
 
   A `%MDExNative.Options{}` is returned as it is.
 
-  The inside of `sanitize:` and `syntax_highlight:` is not checked here, only their shape: a `{:custom, map}`
+  The inside of `sanitize:` and `syntax_highlight:` is not checked here, only their shape. A `{:custom, map}`
   whose allowlists are not maps, or `:opts` that are not a keyword list, raise while they are converted to what
-  the NIF reads, and a Lumis option the NIF cannot decode raises `ArgumentError` when a code block is rendered.
+  the NIF reads. A keyword list of allowlist changes with a value of the wrong type, such as `sanitize: [tags: 1]`,
+  or a Lumis option the NIF cannot decode, raises from the NIF when the options are used.
   """
   @spec validate(t() | input()) :: {:ok, t()} | {:error, NimbleOptions.ValidationError.t()}
   def validate(%__MODULE__{} = options), do: {:ok, options}
