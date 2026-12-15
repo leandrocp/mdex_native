@@ -130,9 +130,6 @@ defmodule MDExNative.Comrak do
   @typedoc "Comrak [`Render`](https://docs.rs/comrak/latest/comrak/options/struct.Render.html) options."
   @type render_options :: keyword() | map()
 
-  @typedoc "A `%MDExNative.Options{}`, used as it is, or the options it is built from, checked on each call. See `MDExNative.Options`."
-  @type options :: MDExNative.Options.t() | MDExNative.Options.input()
-
   @doc ~S"""
   Parses Markdown into a generic MDExNative.Comrak AST.
 
@@ -154,7 +151,7 @@ defmodule MDExNative.Comrak do
          sourcepos: %MDExNative.Comrak.Sourcepos{start: {1, 1}, end: {1, 7}}
        }}
   """
-  @spec parse_document(markdown(), options()) ::
+  @spec parse_document(markdown(), MDExNative.options()) ::
           {:ok, MDExNative.Comrak.Document.t()} | {:error, Exception.t()}
   def parse_document(markdown, options \\ []) when is_binary(markdown) do
     with {:ok, options} <- native_options(options) do
@@ -167,7 +164,8 @@ defmodule MDExNative.Comrak do
   @doc """
   Same as `parse_document/2` but raises the error instead of returning it.
   """
-  @spec parse_document!(markdown(), options()) :: MDExNative.Comrak.Document.t()
+  @spec parse_document!(markdown(), MDExNative.options()) ::
+          MDExNative.Comrak.Document.t()
   def parse_document!(markdown, options \\ []) when is_binary(markdown) do
     markdown |> parse_document(options) |> unwrap!()
   end
@@ -232,7 +230,8 @@ defmodule MDExNative.Comrak do
       {:ok, "<pre><code class=\"language-rust\">fn main() {}\n</code></pre>\n"}
 
   """
-  @spec markdown_to_html(markdown(), options()) :: {:ok, html()} | {:error, Exception.t()}
+  @spec markdown_to_html(markdown(), MDExNative.options()) ::
+          {:ok, html()} | {:error, Exception.t()}
   def markdown_to_html(markdown, options \\ []) when is_binary(markdown) do
     with {:ok, options} <- native_options(options) do
       markdown
@@ -244,7 +243,7 @@ defmodule MDExNative.Comrak do
   @doc """
   Same as `markdown_to_html/2` but raises the error instead of returning it.
   """
-  @spec markdown_to_html!(markdown(), options()) :: html()
+  @spec markdown_to_html!(markdown(), MDExNative.options()) :: html()
   def markdown_to_html!(markdown, options \\ []) when is_binary(markdown) do
     markdown |> markdown_to_html(options) |> unwrap!()
   end
@@ -252,7 +251,7 @@ defmodule MDExNative.Comrak do
   @doc ~S"""
   Converts a generic MDExNative.Comrak document to HTML.
   """
-  @spec document_to_html(MDExNative.Comrak.Document.t(), options()) ::
+  @spec document_to_html(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
           {:ok, html()} | {:error, Exception.t()}
   def document_to_html(%MDExNative.Comrak.Document{} = document, options \\ []) do
     with {:ok, options} <- native_options(options) do
@@ -265,7 +264,7 @@ defmodule MDExNative.Comrak do
   @doc """
   Same as `document_to_html/2` but raises the error instead of returning it.
   """
-  @spec document_to_html!(MDExNative.Comrak.Document.t(), options()) :: html()
+  @spec document_to_html!(MDExNative.Comrak.Document.t(), MDExNative.options()) :: html()
   def document_to_html!(%MDExNative.Comrak.Document{} = document, options \\ []) do
     document |> document_to_html(options) |> unwrap!()
   end
@@ -281,7 +280,8 @@ defmodule MDExNative.Comrak do
       iex> MDExNative.Comrak.markdown_to_xml("# Hello", render: [sourcepos: true])
       {:ok, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-1:7\" level=\"1\">\n    <text sourcepos=\"1:3-1:7\" xml:space=\"preserve\">Hello</text>\n  </heading>\n</document>\n"}
   """
-  @spec markdown_to_xml(markdown(), options()) :: {:ok, xml()} | {:error, Exception.t()}
+  @spec markdown_to_xml(markdown(), MDExNative.options()) ::
+          {:ok, xml()} | {:error, Exception.t()}
   def markdown_to_xml(markdown, options \\ []) when is_binary(markdown) do
     with {:ok, options} <- native_options(options) do
       markdown
@@ -293,7 +293,7 @@ defmodule MDExNative.Comrak do
   @doc """
   Same as `markdown_to_xml/2` but raises the error instead of returning it.
   """
-  @spec markdown_to_xml!(markdown(), options()) :: xml()
+  @spec markdown_to_xml!(markdown(), MDExNative.options()) :: xml()
   def markdown_to_xml!(markdown, options \\ []) when is_binary(markdown) do
     markdown |> markdown_to_xml(options) |> unwrap!()
   end
@@ -301,7 +301,7 @@ defmodule MDExNative.Comrak do
   @doc ~S"""
   Converts a generic MDExNative.Comrak document to XML.
   """
-  @spec document_to_xml(MDExNative.Comrak.Document.t(), options()) ::
+  @spec document_to_xml(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
           {:ok, xml()} | {:error, Exception.t()}
   def document_to_xml(%MDExNative.Comrak.Document{} = document, options \\ []) do
     with {:ok, options} <- native_options(options) do
@@ -314,7 +314,7 @@ defmodule MDExNative.Comrak do
   @doc """
   Same as `document_to_xml/2` but raises the error instead of returning it.
   """
-  @spec document_to_xml!(MDExNative.Comrak.Document.t(), options()) :: xml()
+  @spec document_to_xml!(MDExNative.Comrak.Document.t(), MDExNative.options()) :: xml()
   def document_to_xml!(%MDExNative.Comrak.Document{} = document, options \\ []) do
     document |> document_to_xml(options) |> unwrap!()
   end
@@ -322,7 +322,7 @@ defmodule MDExNative.Comrak do
   @doc ~S"""
   Converts a generic MDExNative.Comrak document to CommonMark.
   """
-  @spec document_to_commonmark(MDExNative.Comrak.Document.t(), options()) ::
+  @spec document_to_commonmark(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
           {:ok, markdown()} | {:error, Exception.t()}
   def document_to_commonmark(%MDExNative.Comrak.Document{} = document, options \\ []) do
     with {:ok, options} <- native_options(options) do
@@ -335,7 +335,8 @@ defmodule MDExNative.Comrak do
   @doc """
   Same as `document_to_commonmark/2` but raises the error instead of returning it.
   """
-  @spec document_to_commonmark!(MDExNative.Comrak.Document.t(), options()) :: markdown()
+  @spec document_to_commonmark!(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
+          markdown()
   def document_to_commonmark!(%MDExNative.Comrak.Document{} = document, options \\ []) do
     document |> document_to_commonmark(options) |> unwrap!()
   end

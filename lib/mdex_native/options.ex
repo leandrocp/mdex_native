@@ -136,8 +136,12 @@ defmodule MDExNative.Options do
           budget: budget()
         }
 
-  @typedoc "The options of the schema above, as a keyword list or a map, with each group a keyword list, a map or `nil`."
-  @type input :: [unquote(NimbleOptions.option_typespec(@schema))] | map()
+  @typedoc "A value that is neither a list nor a map, which `validate/1` refuses with a `NimbleOptions.ValidationError`."
+  @type not_options ::
+          atom() | number() | bitstring() | tuple() | pid() | port() | reference() | fun()
+
+  @typedoc "One option, such as `extension: [table: true]`."
+  @type option :: unquote(NimbleOptions.option_typespec(@schema))
 
   defaults =
     Map.new(@groups, fn group ->
@@ -173,7 +177,8 @@ defmodule MDExNative.Options do
   the NIF reads. A keyword list of allowlist changes with a value of the wrong type, such as `sanitize: [tags: 1]`,
   or a Lumis option the NIF cannot decode, raises from the NIF when the options are used.
   """
-  @spec validate(t() | input()) :: {:ok, t()} | {:error, NimbleOptions.ValidationError.t()}
+  @spec validate(MDExNative.options() | not_options()) ::
+          {:ok, t()} | {:error, NimbleOptions.ValidationError.t()}
   def validate(%__MODULE__{} = options), do: {:ok, options}
 
   def validate(options) when is_list(options) or is_map(options) do
@@ -188,7 +193,7 @@ defmodule MDExNative.Options do
   @doc """
   Same as `validate/1`, but raises `NimbleOptions.ValidationError`.
   """
-  @spec validate!(t() | input()) :: t()
+  @spec validate!(MDExNative.options() | not_options()) :: t()
   def validate!(options) do
     case validate(options) do
       {:ok, validated} -> validated
@@ -199,7 +204,8 @@ defmodule MDExNative.Options do
   # A struct goes to the NIF as it is. Other options are checked, and only the
   # keys given are sent, so the NIF leaves the rest at comrak's defaults.
   @doc false
-  @spec native(t() | input()) :: {:ok, t() | map()} | {:error, NimbleOptions.ValidationError.t()}
+  @spec native(MDExNative.options() | not_options()) ::
+          {:ok, t() | map()} | {:error, NimbleOptions.ValidationError.t()}
   def native(%__MODULE__{} = options), do: {:ok, options}
 
   def native(options) do
@@ -330,7 +336,8 @@ defmodule MDExNative.Options do
   defp sanitize_value(value), do: MDExNative.Sanitize.normalize(value)
 
   @doc false
-  @spec validate_with_schema(term()) :: {:ok, t()} | {:error, NimbleOptions.ValidationError.t()}
+  @spec validate_with_schema([option()] | map() | not_options()) ::
+          {:ok, t()} | {:error, NimbleOptions.ValidationError.t()}
   def validate_with_schema(options) do
     with {:ok, options} <- top_level(options),
          {:ok, grouped} <- proper_groups(Enum.map(options, &group/1)),
