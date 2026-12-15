@@ -184,7 +184,13 @@ defmodule MDExNative.OptionsTest do
         )
 
       junk = if shapes?, do: member_of([nil, "x", 1]), else: member_of(["x", 1])
-      {constant(group), frequency([{20, shape.(pairs)}, {1, junk}])}
+
+      full =
+        if shapes?,
+          do: [{4, map(pairs, &Map.merge(Map.fetch!(Options.validate!([]), group), Map.new(&1)))}],
+          else: []
+
+      {constant(group), frequency([{20, shape.(pairs)}, {1, junk} | full])}
     end
 
     sanitize = [
