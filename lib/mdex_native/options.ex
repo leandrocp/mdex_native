@@ -28,21 +28,21 @@ defmodule MDExNative.Options do
               keys: group_schema.(:extension),
               default: [],
               doc:
-                "Extensions. See comrak's [Extension](https://docs.rs/comrak/latest/comrak/options/struct.Extension.html)."
+                "Extensions, as a keyword list, a map or `nil`. See comrak's [Extension](https://docs.rs/comrak/latest/comrak/options/struct.Extension.html)."
             ],
             parse: [
               type: :keyword_list,
               keys: group_schema.(:parse),
               default: [],
               doc:
-                "Parsing behavior. See comrak's [Parse](https://docs.rs/comrak/latest/comrak/options/struct.Parse.html)."
+                "Parsing behavior, as a keyword list, a map or `nil`. See comrak's [Parse](https://docs.rs/comrak/latest/comrak/options/struct.Parse.html)."
             ],
             render: [
               type: :keyword_list,
               keys: group_schema.(:render),
               default: [],
               doc:
-                "Rendering behavior. See comrak's [Render](https://docs.rs/comrak/latest/comrak/options/struct.Render.html)."
+                "Rendering behavior, as a keyword list, a map or `nil`. See comrak's [Render](https://docs.rs/comrak/latest/comrak/options/struct.Render.html)."
             ],
             syntax_highlight: [
               type: {:or, [{:custom, __MODULE__, :syntax_highlight, []}, nil, {:in, [false]}]},
@@ -61,7 +61,7 @@ defmodule MDExNative.Options do
                  ]},
               default: nil,
               doc:
-                "Sanitizes the HTML with ammonia: `:default` or `:clean` with the default allowlists, a keyword list of allowlist changes, or `{:custom, map}`. `nil` and `false` turn it off."
+                "Sanitizes the HTML with ammonia: `:default` or `:clean` with the default allowlists, a keyword list of allowlist changes, or `{:custom, map}`. `nil` and `false` turn it off. Only its shape is checked: a wrong allowlist raises, from `validate/1` or when the options are used."
             ],
             budget: [
               type: :keyword_list,
