@@ -17,7 +17,7 @@ defmodule Mix.Tasks.MdexNative.Options do
 
   @contract_path "priv/options.exs"
   @sha_path "priv/options.sha"
-  @url "https://raw.githubusercontent.com/leandrocp/mdex/~s/priv/options.exs"
+  @host "https://raw.githubusercontent.com"
 
   @impl Mix.Task
   @spec run([String.t()]) :: :ok
@@ -56,7 +56,7 @@ defmodule Mix.Tasks.MdexNative.Options do
     {:ok, _started} = Application.ensure_all_started(:inets)
     {:ok, _started} = Application.ensure_all_started(:ssl)
 
-    url = :io_lib.format(@url, [sha])
+    url = ~c"#{@host}/leandrocp/mdex/#{sha}/priv/options.exs"
 
     ssl = [
       verify: :verify_peer,
