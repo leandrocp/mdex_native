@@ -2,7 +2,7 @@
 
 ### Breaking Changes
 
-- Invalid options return `{:error, %NimbleOptions.ValidationError{}}`, and bang functions raise it. To migrate, fix the option the error names.
+- Invalid options now return `{:error, %NimbleOptions.ValidationError{}}`. To migrate, fix the option based on the error message.
 - `nil` is refused except for string options and `budget` limits. To migrate, leave the option out.
 - `MDExNative.Comrak.options/0` is removed. To migrate, use `MDExNative.options()`.
 
