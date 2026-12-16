@@ -96,6 +96,9 @@ defmodule MDExNative.MixProject do
     opts =
       ~w[--main MDExNative --source-ref v#{@version} --source-url #{@source_url} --config docs.exs]
 
-    System.cmd(ex_doc, args ++ opts)
+    case System.cmd(ex_doc, args ++ opts, into: IO.stream()) do
+      {_, 0} -> :ok
+      {_, status} -> Mix.raise("ex_doc failed with exit status #{status}")
+    end
   end
 end
