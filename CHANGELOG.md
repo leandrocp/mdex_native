@@ -2,8 +2,8 @@
 
 ### Breaking Changes
 
-- The `MDExNative.Comrak` functions validate their options in [\#186](https://github.com/leandrocp/mdex_native/pull/186). An unknown option, a string key or a value of the wrong type returns `{:error, %NimbleOptions.ValidationError{}}`, and the bang functions raise it, where it was ignored or raised `ArgumentError`. To migrate, remove unknown keys and fix the value the error names.
-- `nil` for a boolean option is refused. To migrate, leave the option out.
+- The `MDExNative.Comrak` functions validate their options in [\#186](https://github.com/leandrocp/mdex_native/pull/186). An unknown option, a string key or a value of the wrong type returns `{:error, %NimbleOptions.ValidationError{}}`, and the bang functions raise it, where it was ignored or raised `ArgumentError` or `ErlangError`. To migrate, remove unknown keys and fix the value the error names.
+- `nil` is refused for every option except the string options and the `budget` limits. To migrate, leave the option out.
 - The type `MDExNative.Comrak.options/0` is removed. To migrate, use `MDExNative.options()`.
 
 ### Features
