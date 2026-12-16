@@ -39,7 +39,9 @@ defmodule MDExNative.MixProject do
         GitHub: @source_url
       },
       files: ~w[
-        lib
+        lib/mdex_native.ex
+        lib/mdex_native
+        priv/options.exs
         examples
         guides
         native/mdex_native_nif/src
@@ -60,7 +62,9 @@ defmodule MDExNative.MixProject do
     [
       {:rustler, "~> 0.32", optional: not @force_build?},
       {:rustler_precompiled, "~> 0.8"},
-      {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
+      {:nimble_options, "~> 1.0"},
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
+      {:stream_data, "~> 1.0", only: :test}
     ]
   end
 

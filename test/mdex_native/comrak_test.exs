@@ -496,17 +496,15 @@ defmodule MDExNative.ComrakTest do
 
     test "rejects a parse time that is not a non-negative integer" do
       for parse_time <- [-1, 1.5, "1000"] do
-        assert_raise ArgumentError, fn ->
-          MDExNative.Comrak.markdown_to_html("# Hi", budget: [parse_time: parse_time])
-        end
+        assert {:error, %NimbleOptions.ValidationError{keys_path: [:budget], key: :parse_time}} =
+                 MDExNative.Comrak.markdown_to_html("# Hi", budget: [parse_time: parse_time])
       end
     end
 
     test "rejects a budget that is not a keyword list" do
       for budget <- [1_000, "1000", :fast] do
-        assert_raise ArgumentError, fn ->
-          MDExNative.Comrak.markdown_to_html("# Hi", budget: budget)
-        end
+        assert {:error, %NimbleOptions.ValidationError{key: :budget}} =
+                 MDExNative.Comrak.markdown_to_html("# Hi", budget: budget)
       end
     end
   end
@@ -565,9 +563,8 @@ defmodule MDExNative.ComrakTest do
 
     test "rejects a memory limit that is not a non-negative integer" do
       for parse_memory <- [-1, 1.5, "1000"] do
-        assert_raise ArgumentError, fn ->
-          MDExNative.Comrak.markdown_to_html("# Hi", budget: [parse_memory: parse_memory])
-        end
+        assert {:error, %NimbleOptions.ValidationError{keys_path: [:budget], key: :parse_memory}} =
+                 MDExNative.Comrak.markdown_to_html("# Hi", budget: [parse_memory: parse_memory])
       end
     end
   end
