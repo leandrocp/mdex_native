@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.4.0](https://github.com/leandrocp/mdex_native/compare/v0.3.8...v0.4.0) (2026-12-16)
+
 ### Breaking Changes
 
 - Invalid options now return `{:error, %NimbleOptions.ValidationError{}}`. To migrate, fix the option based on the error message.
@@ -9,6 +11,10 @@
 ### Features
 
 - `MDExNative.Options.validate!/1` returns a struct that every `MDExNative.Comrak` function takes without validating it again.
+
+### Features
+
+- **Breaking:** Introduce MDExNative.Options in [\#186](https://github.com/leandrocp/mdex_native/pull/186)
 
 ## [0.3.8](https://github.com/leandrocp/mdex_native/compare/v0.3.7...v0.3.8) (2026-12-13)
 
