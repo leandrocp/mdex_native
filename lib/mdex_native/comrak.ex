@@ -19,7 +19,7 @@ defmodule MDExNative.Comrak do
   `document_to_*` functions return `{:ok, result}` or `{:error, exception}`.
   A failed or unavailable syntax highlighter is a `MDEx.SyntaxHighlightError`.
   Markdown that isn't valid UTF-8 is a `MDEx.InvalidInputError`, and a document
-  with a node or field the NIF can't decode is a `MDEx.DecodeError`.
+  with a node or field that the NIF can't decode is a `MDEx.DecodeError`.
   Each has a bang variant, such as `markdown_to_html!/2`, that returns the result
   or raises the exception. Invalid options are a `NimbleOptions.ValidationError`;
   see `MDExNative.Options`.
@@ -253,7 +253,7 @@ defmodule MDExNative.Comrak do
   """
   @spec document_to_html(MDEx.Parser.document(), MDExNative.options()) ::
           {:ok, html()} | {:error, Exception.t()}
-  def document_to_html(%{nodes: _, sourcepos: _} = document, options \\ []) do
+  def document_to_html(document, options \\ []) when is_map(document) do
     with {:ok, options} <- native_options(options) do
       document
       |> MDExNative.Native.document_to_html_with_options(options)
@@ -265,7 +265,7 @@ defmodule MDExNative.Comrak do
   Same as `document_to_html/2` but raises the error instead of returning it.
   """
   @spec document_to_html!(MDEx.Parser.document(), MDExNative.options()) :: html()
-  def document_to_html!(%{nodes: _, sourcepos: _} = document, options \\ []) do
+  def document_to_html!(document, options \\ []) when is_map(document) do
     document |> document_to_html(options) |> unwrap!()
   end
 
@@ -303,7 +303,7 @@ defmodule MDExNative.Comrak do
   """
   @spec document_to_xml(MDEx.Parser.document(), MDExNative.options()) ::
           {:ok, xml()} | {:error, Exception.t()}
-  def document_to_xml(%{nodes: _, sourcepos: _} = document, options \\ []) do
+  def document_to_xml(document, options \\ []) when is_map(document) do
     with {:ok, options} <- native_options(options) do
       document
       |> MDExNative.Native.document_to_xml_with_options(options)
@@ -315,7 +315,7 @@ defmodule MDExNative.Comrak do
   Same as `document_to_xml/2` but raises the error instead of returning it.
   """
   @spec document_to_xml!(MDEx.Parser.document(), MDExNative.options()) :: xml()
-  def document_to_xml!(%{nodes: _, sourcepos: _} = document, options \\ []) do
+  def document_to_xml!(document, options \\ []) when is_map(document) do
     document |> document_to_xml(options) |> unwrap!()
   end
 
@@ -324,7 +324,7 @@ defmodule MDExNative.Comrak do
   """
   @spec document_to_commonmark(MDEx.Parser.document(), MDExNative.options()) ::
           {:ok, markdown()} | {:error, Exception.t()}
-  def document_to_commonmark(%{nodes: _, sourcepos: _} = document, options \\ []) do
+  def document_to_commonmark(document, options \\ []) when is_map(document) do
     with {:ok, options} <- native_options(options) do
       document
       |> MDExNative.Native.document_to_commonmark_with_options(options)
@@ -337,7 +337,7 @@ defmodule MDExNative.Comrak do
   """
   @spec document_to_commonmark!(MDEx.Parser.document(), MDExNative.options()) ::
           markdown()
-  def document_to_commonmark!(%{nodes: _, sourcepos: _} = document, options \\ []) do
+  def document_to_commonmark!(document, options \\ []) when is_map(document) do
     document |> document_to_commonmark(options) |> unwrap!()
   end
 

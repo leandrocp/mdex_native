@@ -441,9 +441,10 @@ defmodule MDExNative.ComrakTest do
         nodes: [%Heading{nodes: [%Text{literal: "x"}], level: -1}]
       }
 
-      for fun <- [:document_to_html, :document_to_xml, :document_to_commonmark] do
+      for fun <- [:document_to_html, :document_to_xml, :document_to_commonmark],
+          root <- [document, %{nodes: [%Paragraph{nodes: [%Text{literal: "x"}]}]}] do
         assert {:error, %MDEx.DecodeError{}} =
-                 apply(MDExNative.Comrak, fun, [document, []])
+                 apply(MDExNative.Comrak, fun, [root, []])
       end
     end
   end
