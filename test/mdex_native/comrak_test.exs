@@ -427,6 +427,25 @@ defmodule MDExNative.ComrakTest do
     end
   end
 
+  test "a nested MDEx.Document renders in place of it, and a nested bare map returns DecodeError" do
+    paragraph = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "inner"}]}
+    heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "t"}]}
+    nested = %{__struct__: MDEx.Document, nodes: [paragraph], sourcepos: %MDEx.Sourcepos{}}
+    document = %{nodes: [heading, nested], sourcepos: %MDEx.Sourcepos{}}
+    bare = %{document | nodes: [heading, %{nodes: [paragraph], sourcepos: %MDEx.Sourcepos{}}]}
+
+    assert MDExNative.Comrak.document_to_html(document, []) == {:ok, "<h1>t</h1>\n<p>inner</p>\n"}
+    assert MDExNative.Comrak.document_to_commonmark(document, []) == {:ok, "# t\n\ninner\n"}
+
+    assert MDExNative.Comrak.document_to_xml(document, []) ==
+             {:ok,
+              "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">t</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <text xml:space=\"preserve\">inner</text>\n    </paragraph>\n  </document>\n</document>\n"}
+
+    for function <- [:document_to_html, :document_to_xml, :document_to_commonmark] do
+      assert {:error, %MDEx.DecodeError{}} = apply(MDExNative.Comrak, function, [bare, []])
+    end
+  end
+
   describe "invalid input" do
     test "returns an error for Markdown that isn't valid UTF-8" do
       for fun <- [:parse_document, :markdown_to_html, :markdown_to_xml] do
