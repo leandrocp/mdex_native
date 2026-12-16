@@ -41,7 +41,6 @@ defmodule MDExNative.MixProject do
       files: ~w[
         lib/mdex_native.ex
         lib/mdex_native
-        priv/options.exs
         examples
         guides
         native/mdex_native_nif/src
@@ -63,9 +62,18 @@ defmodule MDExNative.MixProject do
       {:rustler, "~> 0.32", optional: not @force_build?},
       {:rustler_precompiled, "~> 0.8"},
       {:nimble_options, "~> 1.0"},
+      mdex_core_dep(),
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:stream_data, "~> 1.0", only: :test}
     ]
+  end
+
+  defp mdex_core_dep do
+    if path = System.get_env("MDEX_CORE_PATH") do
+      {:mdex_core, path: path}
+    else
+      {:mdex_core, "~> 0.1.0"}
+    end
   end
 
   defp aliases do

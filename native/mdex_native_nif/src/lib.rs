@@ -84,7 +84,7 @@ fn decode_document_tree<'a>(
     stack.push((document, None));
 
     while let Some((term, parent)) = stack.pop() {
-        let (node, children) = decode_document_node(term)?;
+        let (node, children) = decode_document_node(term, parent.is_none())?;
         let node = ex_document_to_comrak_ast(arena, node);
 
         if let Some(parent) = parent {
@@ -107,7 +107,7 @@ fn decode_document_tree<'a>(
     root.ok_or(rustler::Error::BadArg)
 }
 
-fn decode_document_node(term: Term) -> NifResult<(NewNode, Vec<Term>)> {
+fn decode_document_node(term: Term, root: bool) -> NifResult<(NewNode, Vec<Term>)> {
     let children = document_children_terms(term)?;
     let term = if children.is_empty() {
         term
@@ -115,7 +115,16 @@ fn decode_document_node(term: Term) -> NifResult<(NewNode, Vec<Term>)> {
         document_term_with_empty_children(term)?
     };
 
-    Ok((term.decode()?, children))
+    let node = if root {
+        NewNode::Document(term.decode()?)
+    } else {
+        match term.decode()? {
+            NewNode::Document(_) => return Err(rustler::Error::BadArg),
+            node => node,
+        }
+    };
+
+    Ok((node, children))
 }
 
 fn document_children_terms(term: Term) -> NifResult<Vec<Term>> {

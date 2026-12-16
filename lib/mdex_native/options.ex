@@ -1,5 +1,5 @@
 defmodule MDExNative.Options do
-  @contract_path Path.expand("../../priv/options.exs", __DIR__)
+  @contract_path Application.app_dir(:mdex_core, "priv/options.exs")
   @external_resource @contract_path
   {contract, _binding} = Code.eval_file(@contract_path)
 
@@ -17,8 +17,7 @@ defmodule MDExNative.Options do
           {{:integer, range}, _default} -> {:in, range}
         end
 
-      doc = String.replace(spec[:doc], "`MDEx.", "`MDExNative.Comrak.")
-      {key, [type: type, default: spec[:default], doc: doc]}
+      {key, [type: type, default: spec[:default], doc: spec[:doc]]}
     end
   end
 

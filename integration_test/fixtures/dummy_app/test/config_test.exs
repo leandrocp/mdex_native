@@ -9,7 +9,7 @@ defmodule MDExNativeE2E.ConfigTest do
                  "<pre><code class=\"language-rust\">fn main() {}\n</code></pre>\n"
 
         lumis_error =
-          assert_raise MDExNative.SyntaxHighlightError, fn ->
+          assert_raise MDEx.SyntaxHighlightError, fn ->
             lumis_html(@rust)
           end
 
@@ -17,7 +17,7 @@ defmodule MDExNativeE2E.ConfigTest do
                  "Lumis is not enabled.\n\nComrak tried to syntax highlight a code block with Lumis, but this NIF was not compiled with Lumis support.\n\nEnable it in your config:\n\n    config :mdex_native, syntax_highlighter: :lumis\n\nAnd add a parser package to your deps for every language you highlight:\n\n    {:lumis_wasm_elixir, \"~> 0.26\"}\n\n"
 
         syntect_error =
-          assert_raise MDExNative.SyntaxHighlightError, fn ->
+          assert_raise MDEx.SyntaxHighlightError, fn ->
             syntect_html(@rust)
           end
 
@@ -49,7 +49,7 @@ defmodule MDExNativeE2E.ConfigTest do
         assert legacy =~ "background-color: #282a36"
 
         error =
-          assert_raise MDExNative.SyntaxHighlightError, fn ->
+          assert_raise MDEx.SyntaxHighlightError, fn ->
             MDExNative.Comrak.markdown_to_html!(@rust, syntax_highlight: [engine: :syntect])
           end
 
@@ -61,7 +61,7 @@ defmodule MDExNativeE2E.ConfigTest do
                  "<pre class=\"syntax-highlighting\"><code class=\"language-rust\"><span class=\"source rust\"><span class=\"meta function rust\"><span class=\"meta function rust\"><span class=\"storage type function rust\">fn</span> </span><span class=\"entity name function rust\">main</span></span><span class=\"meta function rust\"><span class=\"meta function parameters rust\"><span class=\"punctuation section parameters begin rust\">(</span></span><span class=\"meta function rust\"><span class=\"meta function parameters rust\"><span class=\"punctuation section parameters end rust\">)</span></span></span></span><span class=\"meta function rust\"> </span><span class=\"meta function rust\"><span class=\"meta block rust\"><span class=\"punctuation section block begin rust\">{</span></span><span class=\"meta block rust\"><span class=\"punctuation section block end rust\">}</span></span></span>\n</span></code></pre>\n"
 
         error =
-          assert_raise MDExNative.SyntaxHighlightError, fn ->
+          assert_raise MDEx.SyntaxHighlightError, fn ->
             MDExNative.Comrak.markdown_to_html!(@rust, syntax_highlight: [engine: :lumis])
           end
 
