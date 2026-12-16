@@ -45,6 +45,8 @@ static ALLOCATOR: memory::CountingAllocator = memory::CountingAllocator;
 mod atoms {
     rustler::atoms! {
         nodes,
+        __struct__,
+        mdex_document = "Elixir.MDEx.Document",
         invalid_document,
         invalid_utf8,
         lumis_error,
@@ -115,7 +117,7 @@ fn decode_document_node(term: Term, root: bool) -> NifResult<(NewNode, Vec<Term>
         document_term_with_empty_children(term)?
     };
 
-    let node = if root {
+    let node = if root || nested_document(term) {
         NewNode::Document(term.decode()?)
     } else {
         match term.decode()? {
@@ -125,6 +127,11 @@ fn decode_document_node(term: Term, root: bool) -> NifResult<(NewNode, Vec<Term>
     };
 
     Ok((node, children))
+}
+
+fn nested_document(term: Term) -> bool {
+    term.map_get(atoms::__struct__())
+        .is_ok_and(|module| atoms::mdex_document() == module)
 }
 
 fn document_children_terms(term: Term) -> NifResult<Vec<Term>> {
