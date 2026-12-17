@@ -595,7 +595,7 @@ defmodule MDExNative.Comrak do
   end
 
   defp native_result({:error, :invalid_utf8}, markdown),
-    do: {:error, %MDEx.InvalidInputError{found: markdown}}
+    do: {:error, MDEx.InvalidInputError.exception(reason: :invalid_utf8, found: markdown)}
 
   defp native_result({:error, :invalid_document}, document),
     do: {:error, %MDEx.DecodeError{document: document}}
