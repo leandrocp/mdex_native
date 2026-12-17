@@ -1,4 +1,5 @@
 defmodule MDExNative.InvalidInputError do
+  @moduledoc deprecated: "Use MDEx.InvalidInputError instead."
   @moduledoc """
   The NIF couldn't read its input.
 

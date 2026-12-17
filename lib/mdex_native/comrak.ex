@@ -1,12 +1,12 @@
 defmodule MDExNative.Comrak do
-  # `:lumis` is brought by the application that highlights, not by this
-  # project, so the module is legitimately absent on most builds.
-  @compile {:no_warn_undefined, Lumis}
+  @moduledoc deprecated: "Use MDExNative instead."
 
   @moduledoc ~S"""
   Markdown parsing and rendering powered by the Rust `comrak` crate.
 
   Elixir bindings for Comrak's parser and renderers.
+
+  Deprecated: use `MDExNative` instead.
 
   Options follow Rust [`comrak::Options`](https://docs.rs/comrak/latest/comrak/struct.Options.html),
   plus `:sanitize`, `:syntax_highlight`, and `:budget`. `MDExNative.Options` documents
@@ -102,6 +102,8 @@ defmodule MDExNative.Comrak do
       {:ok, "<p>Visible  text</p>\n"}
   """
 
+  alias MDExNative.ComrakConverter
+
   @typedoc "Markdown source text."
   @type markdown :: String.t()
 
@@ -151,19 +153,17 @@ defmodule MDExNative.Comrak do
          sourcepos: %MDExNative.Comrak.Sourcepos{start: {1, 1}, end: {1, 7}}
        }}
   """
+  @doc deprecated: "Use MDExNative.parse_document/2 instead."
   @spec parse_document(markdown(), MDExNative.options()) ::
           {:ok, MDExNative.Comrak.Document.t()} | {:error, Exception.t()}
   def parse_document(markdown, options \\ []) when is_binary(markdown) do
-    with {:ok, options} <- native_options(options) do
-      markdown
-      |> MDExNative.Native.parse_document(options)
-      |> native_result()
-    end
+    markdown |> MDExNative.parse_document(options) |> comrak_result()
   end
 
   @doc """
   Same as `parse_document/2` but raises the error instead of returning it.
   """
+  @doc deprecated: "Use MDExNative.parse_document!/2 instead."
   @spec parse_document!(markdown(), MDExNative.options()) ::
           MDExNative.Comrak.Document.t()
   def parse_document!(markdown, options \\ []) when is_binary(markdown) do
@@ -230,19 +230,17 @@ defmodule MDExNative.Comrak do
       {:ok, "<pre><code class=\"language-rust\">fn main() {}\n</code></pre>\n"}
 
   """
+  @doc deprecated: "Use MDExNative.markdown_to_html/2 instead."
   @spec markdown_to_html(markdown(), MDExNative.options()) ::
           {:ok, html()} | {:error, Exception.t()}
   def markdown_to_html(markdown, options \\ []) when is_binary(markdown) do
-    with {:ok, options} <- native_options(options) do
-      markdown
-      |> MDExNative.Native.markdown_to_html_with_options(options)
-      |> native_result()
-    end
+    markdown |> MDExNative.markdown_to_html(options) |> comrak_result()
   end
 
   @doc """
   Same as `markdown_to_html/2` but raises the error instead of returning it.
   """
+  @doc deprecated: "Use MDExNative.markdown_to_html!/2 instead."
   @spec markdown_to_html!(markdown(), MDExNative.options()) :: html()
   def markdown_to_html!(markdown, options \\ []) when is_binary(markdown) do
     markdown |> markdown_to_html(options) |> unwrap!()
@@ -251,19 +249,20 @@ defmodule MDExNative.Comrak do
   @doc ~S"""
   Converts a generic MDExNative.Comrak document to HTML.
   """
+  @doc deprecated: "Use MDExNative.document_to_html/2 instead."
   @spec document_to_html(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
           {:ok, html()} | {:error, Exception.t()}
   def document_to_html(%MDExNative.Comrak.Document{} = document, options \\ []) do
-    with {:ok, options} <- native_options(options) do
-      document
-      |> MDExNative.Native.document_to_html_with_options(options)
-      |> native_result()
-    end
+    document
+    |> ComrakConverter.from_comrak()
+    |> MDExNative.document_to_html(options)
+    |> comrak_result()
   end
 
   @doc """
   Same as `document_to_html/2` but raises the error instead of returning it.
   """
+  @doc deprecated: "Use MDExNative.document_to_html!/2 instead."
   @spec document_to_html!(MDExNative.Comrak.Document.t(), MDExNative.options()) :: html()
   def document_to_html!(%MDExNative.Comrak.Document{} = document, options \\ []) do
     document |> document_to_html(options) |> unwrap!()
@@ -280,19 +279,17 @@ defmodule MDExNative.Comrak do
       iex> MDExNative.Comrak.markdown_to_xml("# Hello", render: [sourcepos: true])
       {:ok, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-1:7\" level=\"1\">\n    <text sourcepos=\"1:3-1:7\" xml:space=\"preserve\">Hello</text>\n  </heading>\n</document>\n"}
   """
+  @doc deprecated: "Use MDExNative.markdown_to_xml/2 instead."
   @spec markdown_to_xml(markdown(), MDExNative.options()) ::
           {:ok, xml()} | {:error, Exception.t()}
   def markdown_to_xml(markdown, options \\ []) when is_binary(markdown) do
-    with {:ok, options} <- native_options(options) do
-      markdown
-      |> MDExNative.Native.markdown_to_xml_with_options(options)
-      |> native_result()
-    end
+    markdown |> MDExNative.markdown_to_xml(options) |> comrak_result()
   end
 
   @doc """
   Same as `markdown_to_xml/2` but raises the error instead of returning it.
   """
+  @doc deprecated: "Use MDExNative.markdown_to_xml!/2 instead."
   @spec markdown_to_xml!(markdown(), MDExNative.options()) :: xml()
   def markdown_to_xml!(markdown, options \\ []) when is_binary(markdown) do
     markdown |> markdown_to_xml(options) |> unwrap!()
@@ -301,19 +298,20 @@ defmodule MDExNative.Comrak do
   @doc ~S"""
   Converts a generic MDExNative.Comrak document to XML.
   """
+  @doc deprecated: "Use MDExNative.document_to_xml/2 instead."
   @spec document_to_xml(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
           {:ok, xml()} | {:error, Exception.t()}
   def document_to_xml(%MDExNative.Comrak.Document{} = document, options \\ []) do
-    with {:ok, options} <- native_options(options) do
-      document
-      |> MDExNative.Native.document_to_xml_with_options(options)
-      |> native_result()
-    end
+    document
+    |> ComrakConverter.from_comrak()
+    |> MDExNative.document_to_xml(options)
+    |> comrak_result()
   end
 
   @doc """
   Same as `document_to_xml/2` but raises the error instead of returning it.
   """
+  @doc deprecated: "Use MDExNative.document_to_xml!/2 instead."
   @spec document_to_xml!(MDExNative.Comrak.Document.t(), MDExNative.options()) :: xml()
   def document_to_xml!(%MDExNative.Comrak.Document{} = document, options \\ []) do
     document |> document_to_xml(options) |> unwrap!()
@@ -322,19 +320,20 @@ defmodule MDExNative.Comrak do
   @doc ~S"""
   Converts a generic MDExNative.Comrak document to CommonMark.
   """
+  @doc deprecated: "Use MDExNative.document_to_commonmark/2 instead."
   @spec document_to_commonmark(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
           {:ok, markdown()} | {:error, Exception.t()}
   def document_to_commonmark(%MDExNative.Comrak.Document{} = document, options \\ []) do
-    with {:ok, options} <- native_options(options) do
-      document
-      |> MDExNative.Native.document_to_commonmark_with_options(options)
-      |> native_result()
-    end
+    document
+    |> ComrakConverter.from_comrak()
+    |> MDExNative.document_to_commonmark(options)
+    |> comrak_result()
   end
 
   @doc """
   Same as `document_to_commonmark/2` but raises the error instead of returning it.
   """
+  @doc deprecated: "Use MDExNative.document_to_commonmark!/2 instead."
   @spec document_to_commonmark!(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
           markdown()
   def document_to_commonmark!(%MDExNative.Comrak.Document{} = document, options \\ []) do
@@ -349,9 +348,10 @@ defmodule MDExNative.Comrak do
       iex> MDExNative.Comrak.anchorize("Hello World")
       "hello-world"
   """
+  @doc deprecated: "Use MDExNative.anchorize/1 instead."
   @spec anchorize(String.t()) :: String.t()
   def anchorize(text) when is_binary(text) do
-    MDExNative.Native.text_to_anchor(text)
+    MDExNative.anchorize(text)
   end
 
   @doc ~S"""
@@ -371,9 +371,10 @@ defmodule MDExNative.Comrak do
       false
 
   """
+  @doc deprecated: "Use MDExNative.dangerous_url?/1 instead."
   @spec dangerous_url?(String.t()) :: boolean()
   def dangerous_url?(url) when is_binary(url) do
-    MDExNative.Native.dangerous_url(url)
+    MDExNative.dangerous_url?(url)
   end
 
   @doc ~S"""
@@ -399,210 +400,54 @@ defmodule MDExNative.Comrak do
       %{language: "", metadata: "", attributes: %{}}
 
   """
+  @doc deprecated: "Use MDExNative.parse_code_fence_info/1 instead."
   @spec parse_code_fence_info(String.t() | nil) :: code_fence_info()
   def parse_code_fence_info(info) when is_binary(info) or is_nil(info) do
-    {language, metadata} = split_code_fence_info(info || "")
-
-    %{
-      language: language,
-      metadata: metadata,
-      attributes: code_fence_attributes(metadata)
-    }
+    MDExNative.parse_code_fence_info(info)
   end
 
-  defp split_code_fence_info(info) do
-    case String.split(info, ~r/\s+/, parts: 2, trim: true) do
-      [language, metadata] -> {language, metadata}
-      [language] -> {language, ""}
-      [] -> {"", ""}
-    end
-  end
-
-  defp code_fence_attributes(metadata) do
-    metadata
-    |> OptionParser.split()
-    |> Map.new(fn token ->
-      case String.split(token, "=", parts: 2) do
-        [key, value] -> {key, value}
-        [key] -> {key, true}
-      end
-    end)
-  end
-
-  defp native_options(options) do
-    MDExNative.Application.configure_lumis_store()
-    MDExNative.Options.native(options)
-  end
-
-  # The shape the NIF reads `:syntax_highlight` in, from a keyword list or a
-  # legacy map that `MDExNative.Options` already checked.
   @doc false
-  def native_syntax_highlight(value) when is_list(value), do: syntax_highlight_options(value)
-  def native_syntax_highlight(value) when is_map(value), do: legacy_syntax_highlight(value)
+  @spec native_syntax_highlight(keyword() | map()) :: keyword() | map()
+  defdelegate native_syntax_highlight(value), to: MDExNative.SyntaxHighlight, as: :native
 
-  defp syntax_highlight_options(options) do
-    engine = Keyword.get(options, :engine, :lumis)
-
-    cond do
-      Keyword.has_key?(options, :opts) ->
-        # An engine defaulted here has to be written down: without the key the
-        # NIF reads the legacy shape instead and ignores `:opts` entirely.
-        options
-        |> Map.new(fn
-          {:opts, opts} when is_list(opts) -> {:opts, normalize_opts(engine, opts)}
-          {:opts, %{} = opts} -> {:opts, legacy_opts(opts)}
-          option -> syntax_highlight_option(option)
-        end)
-        |> Map.put(:engine, engine)
-
-      # Legacy `syntax_highlight: [formatter: ...]` or `[inline_code: false]`:
-      # the Lumis options themselves, except `:inline_code`, which is ours.
-      Keyword.has_key?(options, :formatter) or Keyword.has_key?(options, :inline_code) ->
-        {inline_code, opts} =
-          options |> Keyword.delete(:engine) |> Keyword.pop(:inline_code, true)
-
-        %{engine: engine, opts: normalize_opts(engine, opts), inline_code: inline_code}
-
-      true ->
-        Map.new(options, &syntax_highlight_option/1)
-    end
-  end
-
-  # Lumis options cross as written, `[formatter: {:html_inline, theme: "onedark"}]`.
-  # The NIF decodes them with the decoder the `:lumis` NIF uses, so it accepts
-  # the same options, fills in the same defaults and raises the same
-  # `ArgumentError` for a bad one.
-  defp normalize_opts(:lumis, opts) do
-    if Keyword.keyword?(opts),
-      do: opts,
-      else: Map.new(opts, &syntax_highlight_option/1)
-  end
-
-  defp normalize_opts(_engine, opts), do: Map.new(opts, &syntax_highlight_option/1)
-
-  # MDEx 0.14.1 and earlier convert Lumis options with `Lumis.rust_options!/1`
-  # before calling here and send the map it returns, with the formatter in the
-  # wire format `lumis_nif` decoded through Lumis 0.10. So do projects that
-  # copied that, as `syntax_highlight: [engine: :lumis, opts: rust_options]`.
-  # Those versions and projects accept this release of mdex_native, so the
-  # formatter is read back into the shape a caller writes, which is the only
-  # one the NIF decodes now.
   @doc false
-  def legacy_syntax_highlight(%{opts: %{} = opts} = options),
-    do: %{options | opts: legacy_opts(opts)}
+  @spec legacy_syntax_highlight(map()) :: map()
+  defdelegate legacy_syntax_highlight(options), to: MDExNative.SyntaxHighlight, as: :legacy
 
-  def legacy_syntax_highlight(%{formatter: _} = options), do: legacy_opts(options)
-  def legacy_syntax_highlight(options), do: options
+  @spec comrak_result({:ok, String.t() | MDEx.Parser.document()} | {:error, Exception.t()}) ::
+          {:ok, String.t() | MDExNative.Comrak.Document.t()}
+          | {:error,
+             NimbleOptions.ValidationError.t()
+             | MDExNative.InvalidInputError.t()
+             | MDExNative.ParseTimeExceededError.t()
+             | MDExNative.ParseMemoryExceededError.t()
+             | MDExNative.SyntaxHighlightError.t()}
+  defp comrak_result({:ok, %{nodes: _nodes} = document}),
+    do: {:ok, ComrakConverter.to_comrak(document)}
 
-  defp legacy_opts(%{formatter: formatter} = opts),
-    do: %{opts | formatter: legacy_formatter(formatter)}
+  defp comrak_result({:ok, value}), do: {:ok, value}
+  defp comrak_result({:error, error}), do: {:error, comrak_error(error)}
 
-  defp legacy_opts(opts), do: opts
+  @spec comrak_error(Exception.t()) :: Exception.t()
+  defp comrak_error(%MDEx.InvalidInputError{reason: :invalid_utf8}),
+    do: %MDExNative.InvalidInputError{reason: :invalid_utf8}
 
-  defp legacy_formatter({name, %{} = opts}) when is_atom(name),
-    do: {name, Enum.map(opts, &legacy_formatter_option/1)}
+  defp comrak_error(%MDEx.DecodeError{}),
+    do: %MDExNative.InvalidInputError{reason: :invalid_document}
 
-  defp legacy_formatter(formatter), do: formatter
+  defp comrak_error(%MDEx.ParseTimeExceededError{parse_time: time}),
+    do: %MDExNative.ParseTimeExceededError{parse_time: time}
 
-  defp legacy_formatter_option({key, {:string, value}}) when key in [:theme, :background],
-    do: {key, value}
+  defp comrak_error(%MDEx.ParseMemoryExceededError{parse_memory: memory}),
+    do: %MDExNative.ParseMemoryExceededError{parse_memory: memory}
 
-  defp legacy_formatter_option({:theme, {:theme, theme}}), do: {:theme, theme}
+  defp comrak_error(%MDEx.SyntaxHighlightError{message: message}),
+    do: %MDExNative.SyntaxHighlightError{message: message}
 
-  defp legacy_formatter_option({:themes, %{} = themes}),
-    do: {:themes, Enum.map(themes, fn {id, theme} -> {legacy_key(id), theme} end)}
+  defp comrak_error(error), do: error
 
-  defp legacy_formatter_option({:header, %{open_tag: open_tag, close_tag: close_tag}}),
-    do: {:header, %{open_tag: open_tag, close_tag: close_tag}}
-
-  defp legacy_formatter_option({:highlight_lines, %{lines: lines} = highlight_lines}) do
-    highlight_lines =
-      highlight_lines
-      |> Map.delete(:__struct__)
-      |> Map.put(:lines, Enum.map(lines, &legacy_line/1))
-      |> Map.replace_lazy(:style, &legacy_line_style/1)
-
-    {:highlight_lines, highlight_lines}
-  end
-
-  defp legacy_formatter_option(option), do: option
-
-  # Atoms in the caller's options before Lumis turned them into strings.
-  defp legacy_key(key) when is_binary(key), do: String.to_existing_atom(key)
-  defp legacy_key(key), do: key
-
-  defp legacy_line({:single, line}), do: line
-
-  defp legacy_line({:range, %{start: first, end: last, step: step}}),
-    do: Range.new(first, last, step)
-
-  defp legacy_line(line), do: line
-
-  defp legacy_line_style({:style, %{style: style}}), do: style
-  defp legacy_line_style(style), do: style
-
-  defp syntax_highlight_option({:formatter, {formatter, opts}}) when is_list(opts) do
-    {:formatter, {formatter, Map.new(opts)}}
-  end
-
-  defp syntax_highlight_option(option), do: option
-
-  # The NIF returns its value directly and reports failures as `{:error, term}`
-  # or a bare atom; this turns them into the public `{:ok, _} | {:error, _}`.
-  defp native_result({:error, {:lumis_error, reason}}) do
-    highlight_error("""
-    Lumis failed to highlight a code block.
-
-    #{reason}
-
-    """)
-  end
-
-  defp native_result({:error, {:parse_time_exceeded, parse_time}}),
-    do: {:error, %MDExNative.ParseTimeExceededError{parse_time: parse_time}}
-
-  defp native_result({:error, {:parse_memory_exceeded, parse_memory}}),
-    do: {:error, %MDExNative.ParseMemoryExceededError{parse_memory: parse_memory}}
-
-  defp native_result(:lumis_not_enabled), do: highlight_error(lumis_not_enabled_message())
-
-  defp native_result(:syntect_not_enabled) do
-    highlight_error("""
-    Syntect is not enabled.
-
-    Comrak tried to syntax highlight a code block with Syntect, but this NIF was not compiled with Syntect support.
-
-    Enable it in your config:
-
-        config :mdex_native, syntax_highlighter: :syntect
-
-    """)
-  end
-
-  defp native_result({:error, reason}) when reason in [:invalid_utf8, :invalid_document],
-    do: {:error, %MDExNative.InvalidInputError{reason: reason}}
-
-  defp native_result(value), do: {:ok, value}
-
-  defp highlight_error(message), do: {:error, %MDExNative.SyntaxHighlightError{message: message}}
-
+  @spec unwrap!({:ok, value} | {:error, Exception.t()}) :: value
+        when value: String.t() | MDExNative.Comrak.Document.t()
   defp unwrap!({:ok, value}), do: value
   defp unwrap!({:error, error}), do: raise(error)
-
-  defp lumis_not_enabled_message do
-    """
-    Lumis is not enabled.
-
-    Comrak tried to syntax highlight a code block with Lumis, but this NIF was not compiled with Lumis support.
-
-    Enable it in your config:
-
-        config :mdex_native, syntax_highlighter: :lumis
-
-    And add a parser package to your deps for every language you highlight:
-
-        {:lumis_wasm_elixir, "~> 0.26"}
-
-    """
-  end
 end

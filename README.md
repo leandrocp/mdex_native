@@ -28,6 +28,8 @@ def deps do
 end
 ```
 
+mdex_native 0.4.1 and later need MDEx 0.16.0 or later. With MDEx 0.15, keep `{:mdex_native, "0.4.0"}`, or run `mix deps.update mdex` to get MDEx 0.15.3, which keeps it.
+
 ## Quickstart
 
 See all [examples](https://github.com/leandrocp/mdex_native/tree/main/examples).
@@ -62,21 +64,23 @@ artifacts support OTP 22 and newer.
 
 ## Packages
 
-### [MDExNative.Comrak](https://mdex-native.hexdocs.pm/MDExNative.Comrak.html)
+### [MDExNative](https://mdex-native.hexdocs.pm/MDExNative.html)
 
 Markdown parsing and rendering.
 
 ```elixir
-html = MDExNative.Comrak.markdown_to_html!("# Hello")
+html = MDExNative.markdown_to_html!("# Hello")
 ```
 
 Comrak options are accepted as a keyword list, a map or an `%MDExNative.Options{}` struct from `MDExNative.Options.validate/1`, which skips checking them again on each call. See [`comrak::Options`](https://docs.rs/comrak/latest/comrak/struct.Options.html). MDExNative also accepts `:sanitize` and `:syntax_highlight`.
 
 ```elixir
-html = MDExNative.Comrak.markdown_to_html!("- [x] done", extension: [tasklist: true])
+html = MDExNative.markdown_to_html!("- [x] done", extension: [tasklist: true])
 ```
 
-It also exposes XML, CommonMark, AST parsing, and heading anchor helpers. See the moduledoc.
+It also exposes XML, CommonMark, AST parsing, and heading anchor helpers, and returns the node structs and exceptions of `MDEx`. See the moduledoc.
+
+`MDExNative.Comrak`, its `MDExNative.Comrak.*` node structs and the `MDExNative.*Error` exceptions are deprecated.
 
 ### [MDExNative.Ammonia](https://mdex-native.hexdocs.pm/MDExNative.Ammonia.html)
 
