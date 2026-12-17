@@ -80,7 +80,7 @@ html = MDExNative.markdown_to_html!("- [x] done", extension: [tasklist: true])
 
 It also exposes XML, CommonMark, AST parsing, and heading anchor helpers, and returns the node structs and exceptions of `MDEx`. See the moduledoc.
 
-`MDExNative.Comrak`, its `MDExNative.Comrak.*` node structs and the `MDExNative.*Error` exceptions are deprecated and are removed in 0.5.0.
+`MDExNative.Comrak`, its `MDExNative.Comrak.*` node structs and the `MDExNative.*Error` exceptions are deprecated.
 
 ### [MDExNative.Ammonia](https://mdex-native.hexdocs.pm/MDExNative.Ammonia.html)
 

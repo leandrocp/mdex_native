@@ -1,15 +1,12 @@
 defmodule MDExNative.Comrak do
-  @moduledoc deprecated:
-               "Use MDExNative, which returns the MDEx node structs and exceptions. MDExNative.Comrak is removed in 0.5.0."
+  @moduledoc deprecated: "Use MDExNative instead."
 
   @moduledoc ~S"""
   Markdown parsing and rendering powered by the Rust `comrak` crate.
 
   Elixir bindings for Comrak's parser and renderers.
 
-  Deprecated: use `MDExNative`, which returns the `MDEx` node structs and
-  exceptions. This module, its `MDExNative.Comrak.*` node structs and the
-  `MDExNative.*Error` exceptions are removed in 0.5.0.
+  Deprecated: use `MDExNative` instead.
 
   Options follow Rust [`comrak::Options`](https://docs.rs/comrak/latest/comrak/struct.Options.html),
   plus `:sanitize`, `:syntax_highlight`, and `:budget`. `MDExNative.Options` documents
@@ -156,7 +153,7 @@ defmodule MDExNative.Comrak do
          sourcepos: %MDExNative.Comrak.Sourcepos{start: {1, 1}, end: {1, 7}}
        }}
   """
-  @doc deprecated: "Use MDExNative.parse_document/2"
+  @doc deprecated: "Use MDExNative.parse_document/2 instead."
   @spec parse_document(markdown(), MDExNative.options()) ::
           {:ok, MDExNative.Comrak.Document.t()} | {:error, Exception.t()}
   def parse_document(markdown, options \\ []) when is_binary(markdown) do
@@ -166,7 +163,7 @@ defmodule MDExNative.Comrak do
   @doc """
   Same as `parse_document/2` but raises the error instead of returning it.
   """
-  @doc deprecated: "Use MDExNative.parse_document!/2"
+  @doc deprecated: "Use MDExNative.parse_document!/2 instead."
   @spec parse_document!(markdown(), MDExNative.options()) ::
           MDExNative.Comrak.Document.t()
   def parse_document!(markdown, options \\ []) when is_binary(markdown) do
@@ -233,7 +230,7 @@ defmodule MDExNative.Comrak do
       {:ok, "<pre><code class=\"language-rust\">fn main() {}\n</code></pre>\n"}
 
   """
-  @doc deprecated: "Use MDExNative.markdown_to_html/2"
+  @doc deprecated: "Use MDExNative.markdown_to_html/2 instead."
   @spec markdown_to_html(markdown(), MDExNative.options()) ::
           {:ok, html()} | {:error, Exception.t()}
   def markdown_to_html(markdown, options \\ []) when is_binary(markdown) do
@@ -243,7 +240,7 @@ defmodule MDExNative.Comrak do
   @doc """
   Same as `markdown_to_html/2` but raises the error instead of returning it.
   """
-  @doc deprecated: "Use MDExNative.markdown_to_html!/2"
+  @doc deprecated: "Use MDExNative.markdown_to_html!/2 instead."
   @spec markdown_to_html!(markdown(), MDExNative.options()) :: html()
   def markdown_to_html!(markdown, options \\ []) when is_binary(markdown) do
     markdown |> markdown_to_html(options) |> unwrap!()
@@ -252,7 +249,7 @@ defmodule MDExNative.Comrak do
   @doc ~S"""
   Converts a generic MDExNative.Comrak document to HTML.
   """
-  @doc deprecated: "Use MDExNative.document_to_html/2"
+  @doc deprecated: "Use MDExNative.document_to_html/2 instead."
   @spec document_to_html(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
           {:ok, html()} | {:error, Exception.t()}
   def document_to_html(%MDExNative.Comrak.Document{} = document, options \\ []) do
@@ -265,7 +262,7 @@ defmodule MDExNative.Comrak do
   @doc """
   Same as `document_to_html/2` but raises the error instead of returning it.
   """
-  @doc deprecated: "Use MDExNative.document_to_html!/2"
+  @doc deprecated: "Use MDExNative.document_to_html!/2 instead."
   @spec document_to_html!(MDExNative.Comrak.Document.t(), MDExNative.options()) :: html()
   def document_to_html!(%MDExNative.Comrak.Document{} = document, options \\ []) do
     document |> document_to_html(options) |> unwrap!()
@@ -282,7 +279,7 @@ defmodule MDExNative.Comrak do
       iex> MDExNative.Comrak.markdown_to_xml("# Hello", render: [sourcepos: true])
       {:ok, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-1:7\" level=\"1\">\n    <text sourcepos=\"1:3-1:7\" xml:space=\"preserve\">Hello</text>\n  </heading>\n</document>\n"}
   """
-  @doc deprecated: "Use MDExNative.markdown_to_xml/2"
+  @doc deprecated: "Use MDExNative.markdown_to_xml/2 instead."
   @spec markdown_to_xml(markdown(), MDExNative.options()) ::
           {:ok, xml()} | {:error, Exception.t()}
   def markdown_to_xml(markdown, options \\ []) when is_binary(markdown) do
@@ -292,7 +289,7 @@ defmodule MDExNative.Comrak do
   @doc """
   Same as `markdown_to_xml/2` but raises the error instead of returning it.
   """
-  @doc deprecated: "Use MDExNative.markdown_to_xml!/2"
+  @doc deprecated: "Use MDExNative.markdown_to_xml!/2 instead."
   @spec markdown_to_xml!(markdown(), MDExNative.options()) :: xml()
   def markdown_to_xml!(markdown, options \\ []) when is_binary(markdown) do
     markdown |> markdown_to_xml(options) |> unwrap!()
@@ -301,7 +298,7 @@ defmodule MDExNative.Comrak do
   @doc ~S"""
   Converts a generic MDExNative.Comrak document to XML.
   """
-  @doc deprecated: "Use MDExNative.document_to_xml/2"
+  @doc deprecated: "Use MDExNative.document_to_xml/2 instead."
   @spec document_to_xml(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
           {:ok, xml()} | {:error, Exception.t()}
   def document_to_xml(%MDExNative.Comrak.Document{} = document, options \\ []) do
@@ -314,7 +311,7 @@ defmodule MDExNative.Comrak do
   @doc """
   Same as `document_to_xml/2` but raises the error instead of returning it.
   """
-  @doc deprecated: "Use MDExNative.document_to_xml!/2"
+  @doc deprecated: "Use MDExNative.document_to_xml!/2 instead."
   @spec document_to_xml!(MDExNative.Comrak.Document.t(), MDExNative.options()) :: xml()
   def document_to_xml!(%MDExNative.Comrak.Document{} = document, options \\ []) do
     document |> document_to_xml(options) |> unwrap!()
@@ -323,7 +320,7 @@ defmodule MDExNative.Comrak do
   @doc ~S"""
   Converts a generic MDExNative.Comrak document to CommonMark.
   """
-  @doc deprecated: "Use MDExNative.document_to_commonmark/2"
+  @doc deprecated: "Use MDExNative.document_to_commonmark/2 instead."
   @spec document_to_commonmark(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
           {:ok, markdown()} | {:error, Exception.t()}
   def document_to_commonmark(%MDExNative.Comrak.Document{} = document, options \\ []) do
@@ -336,7 +333,7 @@ defmodule MDExNative.Comrak do
   @doc """
   Same as `document_to_commonmark/2` but raises the error instead of returning it.
   """
-  @doc deprecated: "Use MDExNative.document_to_commonmark!/2"
+  @doc deprecated: "Use MDExNative.document_to_commonmark!/2 instead."
   @spec document_to_commonmark!(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
           markdown()
   def document_to_commonmark!(%MDExNative.Comrak.Document{} = document, options \\ []) do
@@ -351,7 +348,7 @@ defmodule MDExNative.Comrak do
       iex> MDExNative.Comrak.anchorize("Hello World")
       "hello-world"
   """
-  @doc deprecated: "Use MDExNative.anchorize/1"
+  @doc deprecated: "Use MDExNative.anchorize/1 instead."
   @spec anchorize(String.t()) :: String.t()
   def anchorize(text) when is_binary(text) do
     MDExNative.anchorize(text)
@@ -374,7 +371,7 @@ defmodule MDExNative.Comrak do
       false
 
   """
-  @doc deprecated: "Use MDExNative.dangerous_url?/1"
+  @doc deprecated: "Use MDExNative.dangerous_url?/1 instead."
   @spec dangerous_url?(String.t()) :: boolean()
   def dangerous_url?(url) when is_binary(url) do
     MDExNative.dangerous_url?(url)
@@ -403,7 +400,7 @@ defmodule MDExNative.Comrak do
       %{language: "", metadata: "", attributes: %{}}
 
   """
-  @doc deprecated: "Use MDExNative.parse_code_fence_info/1"
+  @doc deprecated: "Use MDExNative.parse_code_fence_info/1 instead."
   @spec parse_code_fence_info(String.t() | nil) :: code_fence_info()
   def parse_code_fence_info(info) when is_binary(info) or is_nil(info) do
     MDExNative.parse_code_fence_info(info)

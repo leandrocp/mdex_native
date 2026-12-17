@@ -8,7 +8,7 @@ Use this release with MDEx 0.16.0 or later. MDEx 0.15.2 and earlier define the m
 
 ### Deprecations
 
-- `MDExNative.Comrak`, its `MDExNative.Comrak.*` node structs and the `MDExNative.InvalidInputError`, `MDExNative.ParseTimeExceededError`, `MDExNative.ParseMemoryExceededError` and `MDExNative.SyntaxHighlightError` exceptions are deprecated and are removed in 0.5.0. They keep working as in 0.4.0. To migrate, call the function of the same name on `MDExNative` and match on the `MDEx` structs and exceptions.
+- `MDExNative.Comrak`, its `MDExNative.Comrak.*` node structs and the `MDExNative.InvalidInputError`, `MDExNative.ParseTimeExceededError`, `MDExNative.ParseMemoryExceededError` and `MDExNative.SyntaxHighlightError` exceptions are deprecated. They keep working as in 0.4.0. To migrate, call the function of the same name on `MDExNative` and match on the `MDEx` structs and exceptions.
 
 ## [0.4.0](https://github.com/leandrocp/mdex_native/compare/v0.3.8...v0.4.0) (2026-12-16)
 
