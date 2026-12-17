@@ -11,7 +11,7 @@
     ]
   ],
   groups_for_modules: [
-    "Deprecated Comrak Nodes": [
+    "Document Nodes": [
       MDExNative.Comrak.Alert,
       MDExNative.Comrak.BlockDirective,
       MDExNative.Comrak.BlockId,
