@@ -71,12 +71,12 @@ defmodule MDExNative.Options do
           )
 
   @moduledoc """
-  Options for every function of `MDExNative.Comrak`.
+  Options for every function of `MDExNative`.
 
   Validate options once with `validate!/1` and pass the struct to every call:
 
       options = MDExNative.Options.validate!(extension: [table: true])
-      MDExNative.Comrak.markdown_to_html(markdown, options)
+      MDExNative.markdown_to_html(markdown, options)
 
   A keyword list or a map works too, and is validated on each call. An invalid option returns
   `{:error, %NimbleOptions.ValidationError{}}`.
@@ -309,9 +309,9 @@ defmodule MDExNative.Options do
   defp valid?(_group, _key, _value), do: false
 
   defp native_syntax_highlight(value) when is_list(value),
-    do: MDExNative.Comrak.native_syntax_highlight(last_occurrences(value))
+    do: MDExNative.SyntaxHighlight.native(last_occurrences(value))
 
-  defp native_syntax_highlight(value), do: MDExNative.Comrak.native_syntax_highlight(value)
+  defp native_syntax_highlight(value), do: MDExNative.SyntaxHighlight.native(value)
 
   defp last_occurrences(keyword),
     do: keyword |> Enum.reverse() |> Enum.uniq_by(&elem(&1, 0)) |> Enum.reverse()
