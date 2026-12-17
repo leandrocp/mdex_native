@@ -17,9 +17,9 @@ defmodule MDExNative.Comrak do
 
   `parse_document/2`, `markdown_to_html/2`, `markdown_to_xml/2`, and the
   `document_to_*` functions return `{:ok, result}` or `{:error, exception}`.
-  A failed or unavailable syntax highlighter is a `MDExNative.SyntaxHighlightError`.
-  Markdown that isn't valid UTF-8, or a document with a node or field the NIF
-  can't decode, is a `MDExNative.InvalidInputError`.
+  A failed or unavailable syntax highlighter is a `MDEx.SyntaxHighlightError`.
+  Markdown that isn't valid UTF-8 is a `MDEx.InvalidInputError`, and a document
+  with a node or field that the NIF can't decode is a `MDEx.DecodeError`.
   Each has a bang variant, such as `markdown_to_html!/2`, that returns the result
   or raises the exception. Invalid options are a `NimbleOptions.ValidationError`;
   see `MDExNative.Options`.
@@ -46,25 +46,25 @@ defmodule MDExNative.Comrak do
     Set `extension: [wikilinks_title_after_pipe: true, wikilinks_ignore_embeds: true]`
     to leave `![[url]]` as literal text while still parsing `[[url]]`.
   - `extension: [ofm_block_ids: true]` parses a trailing `^name` as a
-    `MDExNative.Comrak.BlockId`, which HTML renders as `id="^name"` on the block
+    `MDEx.BlockId`, which HTML renders as `id="^name"` on the block
     it ends.
 
   ## Grid tables and math blocks
 
   - `extension: [grid_table: true]` parses Pandoc-style grid tables into
-    `MDExNative.Comrak.GridTable` nodes, with cells that hold blocks and span
+    `MDEx.GridTable` nodes, with cells that hold blocks and span
     columns and rows. `render: [grid_table_widths: true]` adds a `<colgroup>`
     with each column's share of the width, as a percentage by default.
     `render: [grid_table_width_unit: :ch]` writes each column's width in the
     source, in `ch`, instead.
   - `extension: [math_dollars: true, math_dollars_block: true]` parses lines
-    between `$$` fences as a `MDExNative.Comrak.MathBlock`.
+    between `$$` fences as a `MDEx.MathBlock`.
 
   ## Link reference definitions
 
   `parse: [leave_link_reference_definitions: true]` keeps each definition,
   such as `[label]: https://example.com "Title"`, in the AST as a
-  `MDExNative.Comrak.LinkReferenceDefinition` instead of consuming it. HTML
+  `MDEx.LinkReferenceDefinition` instead of consuming it. HTML
   renders nothing for it, and CommonMark and XML write it out. Links are still
   resolved while parsing, so CommonMark writes each link inline next to the
   definition.
@@ -137,27 +137,27 @@ defmodule MDExNative.Comrak do
 
       iex> MDExNative.Comrak.parse_document("# Hello")
       {:ok,
-       %MDExNative.Comrak.Document{
+       %{
          nodes: [
-           %MDExNative.Comrak.Heading{
+           %MDEx.Heading{
              nodes: [
-               %MDExNative.Comrak.Text{literal: "Hello", sourcepos: %MDExNative.Comrak.Sourcepos{start: {1, 3}, end: {1, 7}}}
+               %MDEx.Text{literal: "Hello", sourcepos: %MDEx.Sourcepos{start: {1, 3}, end: {1, 7}}}
              ],
              level: 1,
              setext: false,
-             sourcepos: %MDExNative.Comrak.Sourcepos{start: {1, 1}, end: {1, 7}}
+             sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 7}}
            }
          ],
-         sourcepos: %MDExNative.Comrak.Sourcepos{start: {1, 1}, end: {1, 7}}
+         sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 7}}
        }}
   """
   @spec parse_document(markdown(), MDExNative.options()) ::
-          {:ok, MDExNative.Comrak.Document.t()} | {:error, Exception.t()}
+          {:ok, MDEx.Parser.document()} | {:error, Exception.t()}
   def parse_document(markdown, options \\ []) when is_binary(markdown) do
     with {:ok, options} <- native_options(options) do
       markdown
       |> MDExNative.Native.parse_document(options)
-      |> native_result()
+      |> native_result(markdown)
     end
   end
 
@@ -165,7 +165,7 @@ defmodule MDExNative.Comrak do
   Same as `parse_document/2` but raises the error instead of returning it.
   """
   @spec parse_document!(markdown(), MDExNative.options()) ::
-          MDExNative.Comrak.Document.t()
+          MDEx.Parser.document()
   def parse_document!(markdown, options \\ []) when is_binary(markdown) do
     markdown |> parse_document(options) |> unwrap!()
   end
@@ -236,7 +236,7 @@ defmodule MDExNative.Comrak do
     with {:ok, options} <- native_options(options) do
       markdown
       |> MDExNative.Native.markdown_to_html_with_options(options)
-      |> native_result()
+      |> native_result(markdown)
     end
   end
 
@@ -251,21 +251,21 @@ defmodule MDExNative.Comrak do
   @doc ~S"""
   Converts a generic MDExNative.Comrak document to HTML.
   """
-  @spec document_to_html(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
+  @spec document_to_html(MDEx.Parser.document(), MDExNative.options()) ::
           {:ok, html()} | {:error, Exception.t()}
-  def document_to_html(%MDExNative.Comrak.Document{} = document, options \\ []) do
+  def document_to_html(document, options \\ []) when is_map(document) do
     with {:ok, options} <- native_options(options) do
       document
       |> MDExNative.Native.document_to_html_with_options(options)
-      |> native_result()
+      |> native_result(document)
     end
   end
 
   @doc """
   Same as `document_to_html/2` but raises the error instead of returning it.
   """
-  @spec document_to_html!(MDExNative.Comrak.Document.t(), MDExNative.options()) :: html()
-  def document_to_html!(%MDExNative.Comrak.Document{} = document, options \\ []) do
+  @spec document_to_html!(MDEx.Parser.document(), MDExNative.options()) :: html()
+  def document_to_html!(document, options \\ []) when is_map(document) do
     document |> document_to_html(options) |> unwrap!()
   end
 
@@ -286,7 +286,7 @@ defmodule MDExNative.Comrak do
     with {:ok, options} <- native_options(options) do
       markdown
       |> MDExNative.Native.markdown_to_xml_with_options(options)
-      |> native_result()
+      |> native_result(markdown)
     end
   end
 
@@ -301,43 +301,43 @@ defmodule MDExNative.Comrak do
   @doc ~S"""
   Converts a generic MDExNative.Comrak document to XML.
   """
-  @spec document_to_xml(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
+  @spec document_to_xml(MDEx.Parser.document(), MDExNative.options()) ::
           {:ok, xml()} | {:error, Exception.t()}
-  def document_to_xml(%MDExNative.Comrak.Document{} = document, options \\ []) do
+  def document_to_xml(document, options \\ []) when is_map(document) do
     with {:ok, options} <- native_options(options) do
       document
       |> MDExNative.Native.document_to_xml_with_options(options)
-      |> native_result()
+      |> native_result(document)
     end
   end
 
   @doc """
   Same as `document_to_xml/2` but raises the error instead of returning it.
   """
-  @spec document_to_xml!(MDExNative.Comrak.Document.t(), MDExNative.options()) :: xml()
-  def document_to_xml!(%MDExNative.Comrak.Document{} = document, options \\ []) do
+  @spec document_to_xml!(MDEx.Parser.document(), MDExNative.options()) :: xml()
+  def document_to_xml!(document, options \\ []) when is_map(document) do
     document |> document_to_xml(options) |> unwrap!()
   end
 
   @doc ~S"""
   Converts a generic MDExNative.Comrak document to CommonMark.
   """
-  @spec document_to_commonmark(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
+  @spec document_to_commonmark(MDEx.Parser.document(), MDExNative.options()) ::
           {:ok, markdown()} | {:error, Exception.t()}
-  def document_to_commonmark(%MDExNative.Comrak.Document{} = document, options \\ []) do
+  def document_to_commonmark(document, options \\ []) when is_map(document) do
     with {:ok, options} <- native_options(options) do
       document
       |> MDExNative.Native.document_to_commonmark_with_options(options)
-      |> native_result()
+      |> native_result(document)
     end
   end
 
   @doc """
   Same as `document_to_commonmark/2` but raises the error instead of returning it.
   """
-  @spec document_to_commonmark!(MDExNative.Comrak.Document.t(), MDExNative.options()) ::
+  @spec document_to_commonmark!(MDEx.Parser.document(), MDExNative.options()) ::
           markdown()
-  def document_to_commonmark!(%MDExNative.Comrak.Document{} = document, options \\ []) do
+  def document_to_commonmark!(document, options \\ []) when is_map(document) do
     document |> document_to_commonmark(options) |> unwrap!()
   end
 
@@ -549,7 +549,22 @@ defmodule MDExNative.Comrak do
 
   # The NIF returns its value directly and reports failures as `{:error, term}`
   # or a bare atom; this turns them into the public `{:ok, _} | {:error, _}`.
-  defp native_result({:error, {:lumis_error, reason}}) do
+  @spec native_result(
+          {:error,
+           {:lumis_error, String.t()}
+           | {:parse_time_exceeded, pos_integer()}
+           | {:parse_memory_exceeded, pos_integer()}
+           | :invalid_utf8
+           | :invalid_document}
+          | :lumis_not_enabled
+          | :syntect_not_enabled
+          | String.t()
+          | MDEx.Parser.document(),
+          String.t() | MDEx.Parser.document()
+        ) ::
+          {:ok, String.t() | MDEx.Parser.document()}
+          | {:error, MDEx.Parser.markdown_error() | MDEx.Parser.document_error()}
+  defp native_result({:error, {:lumis_error, reason}}, _input) do
     highlight_error("""
     Lumis failed to highlight a code block.
 
@@ -558,15 +573,15 @@ defmodule MDExNative.Comrak do
     """)
   end
 
-  defp native_result({:error, {:parse_time_exceeded, parse_time}}),
-    do: {:error, %MDExNative.ParseTimeExceededError{parse_time: parse_time}}
+  defp native_result({:error, {:parse_time_exceeded, parse_time}}, _input),
+    do: {:error, %MDEx.ParseTimeExceededError{parse_time: parse_time}}
 
-  defp native_result({:error, {:parse_memory_exceeded, parse_memory}}),
-    do: {:error, %MDExNative.ParseMemoryExceededError{parse_memory: parse_memory}}
+  defp native_result({:error, {:parse_memory_exceeded, parse_memory}}, _input),
+    do: {:error, %MDEx.ParseMemoryExceededError{parse_memory: parse_memory}}
 
-  defp native_result(:lumis_not_enabled), do: highlight_error(lumis_not_enabled_message())
+  defp native_result(:lumis_not_enabled, _input), do: highlight_error(lumis_not_enabled_message())
 
-  defp native_result(:syntect_not_enabled) do
+  defp native_result(:syntect_not_enabled, _input) do
     highlight_error("""
     Syntect is not enabled.
 
@@ -579,12 +594,16 @@ defmodule MDExNative.Comrak do
     """)
   end
 
-  defp native_result({:error, reason}) when reason in [:invalid_utf8, :invalid_document],
-    do: {:error, %MDExNative.InvalidInputError{reason: reason}}
+  defp native_result({:error, :invalid_utf8}, markdown),
+    do: {:error, MDEx.InvalidInputError.exception(reason: :invalid_utf8, found: markdown)}
 
-  defp native_result(value), do: {:ok, value}
+  defp native_result({:error, :invalid_document}, document),
+    do: {:error, %MDEx.DecodeError{document: document}}
 
-  defp highlight_error(message), do: {:error, %MDExNative.SyntaxHighlightError{message: message}}
+  defp native_result(value, _input), do: {:ok, value}
+
+  @spec highlight_error(String.t()) :: {:error, MDEx.SyntaxHighlightError.t()}
+  defp highlight_error(message), do: {:error, %MDEx.SyntaxHighlightError{message: message}}
 
   defp unwrap!({:ok, value}), do: value
   defp unwrap!({:error, error}), do: raise(error)

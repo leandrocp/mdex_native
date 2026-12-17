@@ -24,7 +24,7 @@ mod atoms {
 }
 
 #[derive(Clone, Copy, Debug, Default, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Sourcepos"]
+#[module = "MDEx.Sourcepos"]
 pub struct ExSourcepos {
     pub start: (usize, usize),
     pub end: (usize, usize),
@@ -55,7 +55,7 @@ impl From<ExSourcepos> for Sourcepos {
 }
 
 #[derive(Clone, Debug, Default, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Attributes"]
+#[module = "MDEx.Attributes"]
 pub struct ExAttributes {
     pub id: Option<String>,
     pub classes: Vec<String>,
@@ -109,7 +109,6 @@ impl From<&Attributes> for ExAttributes {
 // https://docs.rs/mdex_native/latest/mdex_native/nodes/enum.NodeValue.html
 #[derive(Clone, Debug, NifUntaggedEnum, PartialEq)]
 pub enum NewNode {
-    Document(ExDocument),
     FrontMatter(ExFrontMatter),
     BlockQuote(ExBlockQuote),
     List(ExList),
@@ -167,6 +166,7 @@ pub enum NewNode {
     HeexBlock(ExHeexBlock),
     HeexInline(ExHeexInline),
     BlockDirective(ExBlockDirective),
+    Document(ExDocument),
 }
 
 impl NewNode {
@@ -359,8 +359,7 @@ impl From<NewNode> for NodeValue {
     }
 }
 
-#[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Document"]
+#[derive(Clone, Debug, NifMap, PartialEq)]
 pub struct ExDocument {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -373,7 +372,7 @@ impl From<ExDocument> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.FrontMatter"]
+#[module = "MDEx.FrontMatter"]
 pub struct ExFrontMatter {
     pub literal: String,
     pub sourcepos: ExSourcepos,
@@ -386,7 +385,7 @@ impl From<ExFrontMatter> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.BlockQuote"]
+#[module = "MDEx.BlockQuote"]
 pub struct ExBlockQuote {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -411,7 +410,7 @@ pub enum ExListDelimType {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.List"]
+#[module = "MDEx.List"]
 pub struct ExList {
     pub nodes: Vec<NewNode>,
     pub list_type: ExListType,
@@ -441,7 +440,7 @@ impl From<ExList> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.ListItem"]
+#[module = "MDEx.ListItem"]
 pub struct ExListItem {
     pub nodes: Vec<NewNode>,
     pub list_type: ExListType,
@@ -500,7 +499,7 @@ fn node_list(
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.DescriptionList"]
+#[module = "MDEx.DescriptionList"]
 pub struct ExDescriptionList {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -513,7 +512,7 @@ impl From<ExDescriptionList> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.DescriptionItem"]
+#[module = "MDEx.DescriptionItem"]
 pub struct ExDescriptionItem {
     pub nodes: Vec<NewNode>,
     pub marker_offset: usize,
@@ -532,7 +531,7 @@ impl From<ExDescriptionItem> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.DescriptionTerm"]
+#[module = "MDEx.DescriptionTerm"]
 pub struct ExDescriptionTerm {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -545,7 +544,7 @@ impl From<ExDescriptionTerm> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.DescriptionDetails"]
+#[module = "MDEx.DescriptionDetails"]
 pub struct ExDescriptionDetails {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -558,7 +557,7 @@ impl From<ExDescriptionDetails> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.CodeBlock"]
+#[module = "MDEx.CodeBlock"]
 pub struct ExCodeBlock {
     pub nodes: Vec<NewNode>,
     pub fenced: bool,
@@ -587,7 +586,7 @@ impl From<ExCodeBlock> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.HtmlBlock"]
+#[module = "MDEx.HtmlBlock"]
 pub struct ExHtmlBlock {
     pub nodes: Vec<NewNode>,
     pub block_type: u8,
@@ -604,7 +603,7 @@ impl From<ExHtmlBlock> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Paragraph"]
+#[module = "MDEx.Paragraph"]
 pub struct ExParagraph {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -637,7 +636,7 @@ impl Encoder for HeadingLevel {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Heading"]
+#[module = "MDEx.Heading"]
 pub struct ExHeading {
     pub nodes: Vec<NewNode>,
     pub level: HeadingLevel,
@@ -657,7 +656,7 @@ impl From<ExHeading> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.ThematicBreak"]
+#[module = "MDEx.ThematicBreak"]
 pub struct ExThematicBreak {
     pub sourcepos: ExSourcepos,
 }
@@ -669,7 +668,7 @@ impl From<ExThematicBreak> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.FootnoteDefinition"]
+#[module = "MDEx.FootnoteDefinition"]
 pub struct ExFootnoteDefinition {
     pub nodes: Vec<NewNode>,
     pub name: String,
@@ -686,7 +685,7 @@ impl From<ExFootnoteDefinition> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.FootnoteReference"]
+#[module = "MDEx.FootnoteReference"]
 pub struct ExFootnoteReference {
     pub name: String,
     pub ref_num: u32,
@@ -714,7 +713,7 @@ pub enum ExTableAlignment {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Table"]
+#[module = "MDEx.Table"]
 pub struct ExTable {
     pub nodes: Vec<NewNode>,
     pub alignments: Vec<ExTableAlignment>,
@@ -735,7 +734,7 @@ impl From<ExTable> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.TableRow"]
+#[module = "MDEx.TableRow"]
 pub struct ExTableRow {
     pub nodes: Vec<NewNode>,
     pub header: bool,
@@ -749,7 +748,7 @@ impl From<ExTableRow> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.TableCell"]
+#[module = "MDEx.TableCell"]
 pub struct ExTableCell {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -784,14 +783,14 @@ impl From<&TableAlignment> for ExTableAlignment {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.GridTableColumn"]
+#[module = "MDEx.GridTableColumn"]
 pub struct ExGridTableColumn {
     pub alignment: ExTableAlignment,
     pub width: usize,
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.GridTable"]
+#[module = "MDEx.GridTable"]
 pub struct ExGridTable {
     pub nodes: Vec<NewNode>,
     pub columns: Vec<ExGridTableColumn>,
@@ -817,7 +816,7 @@ pub enum ExGridTableSection {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.GridTableRow"]
+#[module = "MDEx.GridTableRow"]
 pub struct ExGridTableRow {
     pub nodes: Vec<NewNode>,
     pub section: ExGridTableSection,
@@ -835,7 +834,7 @@ impl From<ExGridTableRow> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.GridTableCell"]
+#[module = "MDEx.GridTableCell"]
 pub struct ExGridTableCell {
     pub nodes: Vec<NewNode>,
     pub column: usize,
@@ -855,7 +854,7 @@ impl From<ExGridTableCell> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Text"]
+#[module = "MDEx.Text"]
 pub struct ExText {
     pub literal: String,
     pub sourcepos: ExSourcepos,
@@ -868,7 +867,7 @@ impl From<ExText> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.TaskItem"]
+#[module = "MDEx.TaskItem"]
 pub struct ExTaskItem {
     pub nodes: Vec<NewNode>,
     pub checked: bool,
@@ -883,7 +882,7 @@ impl From<ExTaskItem> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.SoftBreak"]
+#[module = "MDEx.SoftBreak"]
 pub struct ExSoftBreak {
     pub sourcepos: ExSourcepos,
 }
@@ -895,7 +894,7 @@ impl From<ExSoftBreak> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.LineBreak"]
+#[module = "MDEx.LineBreak"]
 pub struct ExLineBreak {
     pub sourcepos: ExSourcepos,
 }
@@ -907,7 +906,7 @@ impl From<ExLineBreak> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Code"]
+#[module = "MDEx.Code"]
 pub struct ExCode {
     pub num_backticks: usize,
     pub literal: String,
@@ -924,7 +923,7 @@ impl From<ExCode> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.HtmlInline"]
+#[module = "MDEx.HtmlInline"]
 pub struct ExHtmlInline {
     pub literal: String,
     pub sourcepos: ExSourcepos,
@@ -937,7 +936,7 @@ impl From<ExHtmlInline> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.HeexBlock"]
+#[module = "MDEx.HeexBlock"]
 pub struct ExHeexBlock {
     pub nodes: Vec<NewNode>,
     pub literal: String,
@@ -959,7 +958,7 @@ impl From<ExHeexBlock> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.HeexInline"]
+#[module = "MDEx.HeexInline"]
 pub struct ExHeexInline {
     pub literal: String,
     pub sourcepos: ExSourcepos,
@@ -972,7 +971,7 @@ impl From<ExHeexInline> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Raw"]
+#[module = "MDEx.Raw"]
 pub struct ExRaw {
     pub literal: String,
     pub sourcepos: ExSourcepos,
@@ -985,7 +984,7 @@ impl From<ExRaw> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Emph"]
+#[module = "MDEx.Emph"]
 pub struct ExEmph {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -998,7 +997,7 @@ impl From<ExEmph> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Strong"]
+#[module = "MDEx.Strong"]
 pub struct ExStrong {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -1011,7 +1010,7 @@ impl From<ExStrong> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Strikethrough"]
+#[module = "MDEx.Strikethrough"]
 pub struct ExStrikethrough {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -1024,7 +1023,7 @@ impl From<ExStrikethrough> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Highlight"]
+#[module = "MDEx.Highlight"]
 pub struct ExHighlight {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -1037,7 +1036,7 @@ impl From<ExHighlight> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Insert"]
+#[module = "MDEx.Insert"]
 pub struct ExInsert {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -1050,7 +1049,7 @@ impl From<ExInsert> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Superscript"]
+#[module = "MDEx.Superscript"]
 pub struct ExSuperscript {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -1063,7 +1062,7 @@ impl From<ExSuperscript> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Link"]
+#[module = "MDEx.Link"]
 pub struct ExLink {
     pub nodes: Vec<NewNode>,
     pub url: String,
@@ -1079,7 +1078,7 @@ impl From<ExLink> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Image"]
+#[module = "MDEx.Image"]
 pub struct ExImage {
     pub nodes: Vec<NewNode>,
     pub url: String,
@@ -1094,7 +1093,7 @@ impl From<ExImage> for NodeValue {
     }
 }
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.ShortCode"]
+#[module = "MDEx.ShortCode"]
 pub struct ExShortCode {
     pub code: String,
     pub emoji: String,
@@ -1108,7 +1107,7 @@ impl From<ExShortCode> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Math"]
+#[module = "MDEx.Math"]
 pub struct ExMath {
     pub dollar_math: bool,
     pub display_math: bool,
@@ -1125,7 +1124,7 @@ impl From<ExMath> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.MathBlock"]
+#[module = "MDEx.MathBlock"]
 pub struct ExMathBlock {
     pub fence_offset: usize,
     pub literal: String,
@@ -1143,7 +1142,7 @@ impl From<ExMathBlock> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.MultilineBlockQuote"]
+#[module = "MDEx.MultilineBlockQuote"]
 pub struct ExMultilineBlockQuote {
     pub nodes: Vec<NewNode>,
     pub fence_length: usize,
@@ -1161,7 +1160,7 @@ impl From<ExMultilineBlockQuote> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Escaped"]
+#[module = "MDEx.Escaped"]
 pub struct ExEscaped {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -1174,7 +1173,7 @@ impl From<ExEscaped> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.WikiLink"]
+#[module = "MDEx.WikiLink"]
 pub struct ExWikiLink {
     pub nodes: Vec<NewNode>,
     pub url: String,
@@ -1189,7 +1188,7 @@ impl From<ExWikiLink> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Underline"]
+#[module = "MDEx.Underline"]
 pub struct ExUnderline {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -1202,7 +1201,7 @@ impl From<ExUnderline> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Subscript"]
+#[module = "MDEx.Subscript"]
 pub struct ExSubscript {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -1215,7 +1214,7 @@ impl From<ExSubscript> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.SpoileredText"]
+#[module = "MDEx.SpoileredText"]
 pub struct ExSpoileredText {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -1228,7 +1227,7 @@ impl From<ExSpoileredText> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Subtext"]
+#[module = "MDEx.Subtext"]
 pub struct ExSubtext {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -1241,7 +1240,7 @@ impl From<ExSubtext> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.EscapedTag"]
+#[module = "MDEx.EscapedTag"]
 pub struct ExEscapedTag {
     pub nodes: Vec<NewNode>,
     pub literal: String,
@@ -1280,7 +1279,7 @@ pub enum ExAlertType {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Alert"]
+#[module = "MDEx.Alert"]
 pub struct ExAlert {
     pub nodes: Vec<NewNode>,
     pub alert_type: ExAlertType,
@@ -1309,7 +1308,7 @@ impl From<ExAlert> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.CommentInline"]
+#[module = "MDEx.CommentInline"]
 pub struct ExCommentInline {
     pub literal: String,
     pub sourcepos: ExSourcepos,
@@ -1322,7 +1321,7 @@ impl From<ExCommentInline> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.MultilineComment"]
+#[module = "MDEx.MultilineComment"]
 pub struct ExMultilineComment {
     pub literal: String,
     pub closed: bool,
@@ -1345,7 +1344,7 @@ pub enum ExCalloutFold {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.Callout"]
+#[module = "MDEx.Callout"]
 pub struct ExCallout {
     pub nodes: Vec<NewNode>,
     pub callout_type: String,
@@ -1370,7 +1369,7 @@ impl From<ExCallout> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.CalloutTitle"]
+#[module = "MDEx.CalloutTitle"]
 pub struct ExCalloutTitle {
     pub nodes: Vec<NewNode>,
     pub sourcepos: ExSourcepos,
@@ -1383,7 +1382,7 @@ impl From<ExCalloutTitle> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.BlockId"]
+#[module = "MDEx.BlockId"]
 pub struct ExBlockId {
     pub name: String,
     pub sourcepos: ExSourcepos,
@@ -1396,7 +1395,7 @@ impl From<ExBlockId> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.LinkReferenceDefinition"]
+#[module = "MDEx.LinkReferenceDefinition"]
 pub struct ExLinkReferenceDefinition {
     pub label: String,
     pub url: String,
@@ -1415,7 +1414,7 @@ impl From<ExLinkReferenceDefinition> for NodeValue {
 }
 
 #[derive(Clone, Debug, NifStruct, PartialEq)]
-#[module = "MDExNative.Comrak.BlockDirective"]
+#[module = "MDEx.BlockDirective"]
 pub struct ExBlockDirective {
     pub nodes: Vec<NewNode>,
     pub info: String,

@@ -17,8 +17,7 @@ defmodule MDExNative.Options do
           {{:integer, range}, _default} -> {:in, range}
         end
 
-      doc = String.replace(spec[:doc], "`MDEx.", "`MDExNative.Comrak.")
-      {key, [type: type, default: spec[:default], doc: doc]}
+      {key, [type: type, default: spec[:default], doc: spec[:doc]]}
     end
   end
 

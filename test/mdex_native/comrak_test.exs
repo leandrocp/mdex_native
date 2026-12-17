@@ -1,31 +1,30 @@
 defmodule MDExNative.ComrakTest do
   use ExUnit.Case
 
-  alias MDExNative.Comrak.Attributes
-  alias MDExNative.Comrak.BlockId
-  alias MDExNative.Comrak.BlockQuote
-  alias MDExNative.Comrak.Callout
-  alias MDExNative.Comrak.CalloutTitle
-  alias MDExNative.Comrak.Code
-  alias MDExNative.Comrak.CodeBlock
-  alias MDExNative.Comrak.CommentInline
-  alias MDExNative.Comrak.Document
-  alias MDExNative.Comrak.Escaped
-  alias MDExNative.Comrak.EscapedTag
-  alias MDExNative.Comrak.GridTable
-  alias MDExNative.Comrak.GridTableCell
-  alias MDExNative.Comrak.GridTableColumn
-  alias MDExNative.Comrak.GridTableRow
-  alias MDExNative.Comrak.Heading
-  alias MDExNative.Comrak.Image
-  alias MDExNative.Comrak.Link
-  alias MDExNative.Comrak.LinkReferenceDefinition
-  alias MDExNative.Comrak.ListItem
-  alias MDExNative.Comrak.MathBlock
-  alias MDExNative.Comrak.MultilineComment
-  alias MDExNative.Comrak.Paragraph
-  alias MDExNative.Comrak.Text
-  alias MDExNative.Comrak.WikiLink
+  alias MDEx.Attributes
+  alias MDEx.BlockId
+  alias MDEx.BlockQuote
+  alias MDEx.Callout
+  alias MDEx.CalloutTitle
+  alias MDEx.Code
+  alias MDEx.CodeBlock
+  alias MDEx.CommentInline
+  alias MDEx.Escaped
+  alias MDEx.EscapedTag
+  alias MDEx.GridTable
+  alias MDEx.GridTableCell
+  alias MDEx.GridTableColumn
+  alias MDEx.GridTableRow
+  alias MDEx.Heading
+  alias MDEx.Image
+  alias MDEx.Link
+  alias MDEx.LinkReferenceDefinition
+  alias MDEx.ListItem
+  alias MDEx.MathBlock
+  alias MDEx.MultilineComment
+  alias MDEx.Paragraph
+  alias MDEx.Text
+  alias MDEx.WikiLink
 
   @code_block_markdown """
   ```elixir
@@ -67,7 +66,7 @@ defmodule MDExNative.ComrakTest do
       markdown = "a %%inline <secret>%% b\n\n%%\nblock **secret**\n%%\n"
       document = MDExNative.Comrak.parse_document!(markdown, @options)
 
-      assert %Document{
+      assert %{
                nodes: [
                  %Paragraph{
                    nodes: [
@@ -96,7 +95,7 @@ defmodule MDExNative.ComrakTest do
       markdown = "%%\nunfinished"
       document = MDExNative.Comrak.parse_document!(markdown, @options)
 
-      assert %Document{nodes: [%MultilineComment{closed: false, literal: "\nunfinished"}]} =
+      assert %{nodes: [%MultilineComment{closed: false, literal: "\nunfinished"}]} =
                document
 
       assert MDExNative.Comrak.document_to_commonmark!(document, @options) == markdown <> "\n"
@@ -124,7 +123,7 @@ defmodule MDExNative.ComrakTest do
         markdown = "> [!My Type|a&b]#{marker} **Title**\n> Body\n>\n> - item\n"
         document = MDExNative.Comrak.parse_document!(markdown, @options)
 
-        assert %Document{
+        assert %{
                  nodes: [
                    %Callout{
                      callout_type: "my-type",
@@ -134,12 +133,12 @@ defmodule MDExNative.ComrakTest do
                        %CalloutTitle{
                          nodes: [
                            %Paragraph{
-                             nodes: [%MDExNative.Comrak.Strong{nodes: [%Text{literal: "Title"}]}]
+                             nodes: [%MDEx.Strong{nodes: [%Text{literal: "Title"}]}]
                            }
                          ]
                        },
                        %Paragraph{nodes: [%Text{literal: "Body"}]},
-                       %MDExNative.Comrak.List{}
+                       %MDEx.List{}
                      ],
                      sourcepos: %{start: {1, 1}, end: {4, 8}}
                    }
@@ -168,10 +167,10 @@ defmodule MDExNative.ComrakTest do
     test "defaults, opt-in behavior, and precedence over alerts" do
       markdown = "> [!note]\n> Body"
 
-      assert %Document{nodes: [%MDExNative.Comrak.BlockQuote{}]} =
+      assert %{nodes: [%MDEx.BlockQuote{}]} =
                MDExNative.Comrak.parse_document!(markdown)
 
-      assert %Document{nodes: [%Callout{metadata: nil, fold: :none, nodes: [%Paragraph{}]}]} =
+      assert %{nodes: [%Callout{metadata: nil, fold: :none, nodes: [%Paragraph{}]}]} =
                MDExNative.Comrak.parse_document!(markdown, @options)
 
       html = MDExNative.Comrak.markdown_to_html!(markdown, @options)
@@ -180,7 +179,7 @@ defmodule MDExNative.ComrakTest do
       both = [extension: [ofm_callouts: true, alerts: true]]
       assert MDExNative.Comrak.markdown_to_html!(markdown, both) == html
 
-      assert %Document{nodes: [%MDExNative.Comrak.Alert{title: "Title"}]} =
+      assert %{nodes: [%MDEx.Alert{title: "Title"}]} =
                MDExNative.Comrak.parse_document!("> [!note]Title\n> Body", both)
     end
   end
@@ -192,7 +191,7 @@ defmodule MDExNative.ComrakTest do
       markdown = "Some paragraph ^abc-1\n\n- item ^Up\n"
       document = MDExNative.Comrak.parse_document!(markdown, @options)
 
-      assert %Document{
+      assert %{
                nodes: [
                  %Paragraph{
                    nodes: [
@@ -200,9 +199,9 @@ defmodule MDExNative.ComrakTest do
                      %BlockId{name: "abc-1", sourcepos: %{start: {1, 16}, end: {1, 21}}}
                    ]
                  },
-                 %MDExNative.Comrak.List{
+                 %MDEx.List{
                    nodes: [
-                     %MDExNative.Comrak.ListItem{
+                     %MDEx.ListItem{
                        nodes: [%Paragraph{nodes: [_, %BlockId{name: "Up"}]}]
                      }
                    ]
@@ -239,7 +238,7 @@ defmodule MDExNative.ComrakTest do
     """
 
     test "parse sections, spans, and column alignment and width" do
-      assert %Document{
+      assert %{
                nodes: [
                  %GridTable{
                    columns: [
@@ -324,14 +323,14 @@ defmodule MDExNative.ComrakTest do
     @markdown "[Foo  Bar]: https://x.com \"T\"\n\n[foo bar]\n"
 
     test "are consumed by default" do
-      assert %Document{nodes: [%Paragraph{}]} = MDExNative.Comrak.parse_document!(@markdown)
+      assert %{nodes: [%Paragraph{}]} = MDExNative.Comrak.parse_document!(@markdown)
     end
 
     test "stay in the AST with leave_link_reference_definitions and round-trip" do
       options = [parse: [leave_link_reference_definitions: true]]
       document = MDExNative.Comrak.parse_document!(@markdown, options)
 
-      assert %Document{
+      assert %{
                nodes: [
                  %LinkReferenceDefinition{
                    label: "Foo Bar",
@@ -354,12 +353,12 @@ defmodule MDExNative.ComrakTest do
       markdown = "> [a\\]b]: /u 'q\"t'\n\n- [c]: /v\n"
       options = [parse: [leave_link_reference_definitions: true]]
 
-      assert %Document{
+      assert %{
                nodes: [
                  %BlockQuote{
                    nodes: [%LinkReferenceDefinition{label: "a\\]b", url: "/u", title: "q\"t"}]
                  },
-                 %MDExNative.Comrak.List{
+                 %MDEx.List{
                    nodes: [%ListItem{nodes: [%LinkReferenceDefinition{label: "c"}]}]
                  }
                ]
@@ -370,7 +369,8 @@ defmodule MDExNative.ComrakTest do
     end
 
     test "built in Elixir write a normalized label and leave resolved links alone" do
-      document = %Document{
+      document = %{
+        sourcepos: %MDEx.Sourcepos{},
         nodes: [
           %LinkReferenceDefinition{label: "  Foo\n  Bar ", url: "/new", title: "T"},
           %Paragraph{
@@ -397,7 +397,7 @@ defmodule MDExNative.ComrakTest do
       markdown = "$$\nx = *1*\n\ny\n$$\n"
       document = MDExNative.Comrak.parse_document!(markdown, @options)
 
-      assert %Document{
+      assert %{
                nodes: [
                  %MathBlock{
                    literal: "x = *1*\n\ny\n",
@@ -415,32 +415,55 @@ defmodule MDExNative.ComrakTest do
     end
 
     test "run to the end of the document when unclosed" do
-      assert %Document{nodes: [%MathBlock{literal: "x\n", closed: false}]} =
+      assert %{nodes: [%MathBlock{literal: "x\n", closed: false}]} =
                MDExNative.Comrak.parse_document!("$$\nx\n", @options)
     end
 
     test "need math_dollars too" do
-      assert %Document{nodes: [%Paragraph{}]} =
+      assert %{nodes: [%Paragraph{}]} =
                MDExNative.Comrak.parse_document!("$$\nx\n$$\n",
                  extension: [math_dollars_block: true]
                )
     end
   end
 
+  test "a nested MDEx.Document renders in place of it, and a nested bare map returns DecodeError" do
+    paragraph = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "inner"}]}
+    heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "t"}]}
+    nested = %{__struct__: MDEx.Document, nodes: [paragraph], sourcepos: %MDEx.Sourcepos{}}
+    document = %{nodes: [heading, nested], sourcepos: %MDEx.Sourcepos{}}
+    bare = %{document | nodes: [heading, %{nodes: [paragraph], sourcepos: %MDEx.Sourcepos{}}]}
+
+    assert MDExNative.Comrak.document_to_html(document, []) == {:ok, "<h1>t</h1>\n<p>inner</p>\n"}
+    assert MDExNative.Comrak.document_to_commonmark(document, []) == {:ok, "# t\n\ninner\n"}
+
+    assert MDExNative.Comrak.document_to_xml(document, []) ==
+             {:ok,
+              "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">t</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <text xml:space=\"preserve\">inner</text>\n    </paragraph>\n  </document>\n</document>\n"}
+
+    for function <- [:document_to_html, :document_to_xml, :document_to_commonmark] do
+      assert {:error, %MDEx.DecodeError{}} = apply(MDExNative.Comrak, function, [bare, []])
+    end
+  end
+
   describe "invalid input" do
     test "returns an error for Markdown that isn't valid UTF-8" do
       for fun <- [:parse_document, :markdown_to_html, :markdown_to_xml] do
-        assert {:error, %MDExNative.InvalidInputError{reason: :invalid_utf8}} =
+        assert {:error, %MDEx.InvalidInputError{}} =
                  apply(MDExNative.Comrak, fun, [<<255, ?a>>, []])
       end
     end
 
     test "returns an error for a document it cannot decode" do
-      document = %Document{nodes: [%Heading{nodes: [%Text{literal: "x"}], level: -1}]}
+      document = %{
+        sourcepos: %MDEx.Sourcepos{},
+        nodes: [%Heading{nodes: [%Text{literal: "x"}], level: -1}]
+      }
 
-      for fun <- [:document_to_html, :document_to_xml, :document_to_commonmark] do
-        assert {:error, %MDExNative.InvalidInputError{reason: :invalid_document}} =
-                 apply(MDExNative.Comrak, fun, [document, []])
+      for fun <- [:document_to_html, :document_to_xml, :document_to_commonmark],
+          root <- [document, %{nodes: [%Paragraph{nodes: [%Text{literal: "x"}]}]}] do
+        assert {:error, %MDEx.DecodeError{}} =
+                 apply(MDExNative.Comrak, fun, [root, []])
       end
     end
   end
@@ -448,16 +471,23 @@ defmodule MDExNative.ComrakTest do
   describe "heading levels" do
     test "renders levels 1 to 6" do
       for level <- 1..6 do
-        document = %Document{nodes: [%Heading{nodes: [%Text{literal: "x"}], level: level}]}
+        document = %{
+          sourcepos: %MDEx.Sourcepos{},
+          nodes: [%Heading{nodes: [%Text{literal: "x"}], level: level}]
+        }
+
         assert MDExNative.Comrak.document_to_html!(document) == "<h#{level}>x</h#{level}>\n"
       end
     end
 
     test "rejects levels outside 1 to 6 instead of truncating them" do
       for level <- [0, 7, 300, -1] do
-        document = %Document{nodes: [%Heading{nodes: [%Text{literal: "x"}], level: level}]}
+        document = %{
+          sourcepos: %MDEx.Sourcepos{},
+          nodes: [%Heading{nodes: [%Text{literal: "x"}], level: level}]
+        }
 
-        assert {:error, %MDExNative.InvalidInputError{reason: :invalid_document}} =
+        assert {:error, %MDEx.DecodeError{}} =
                  MDExNative.Comrak.document_to_html(document)
       end
     end
@@ -470,12 +500,12 @@ defmodule MDExNative.ComrakTest do
 
     test "a parse past its time limit returns an error without partial output" do
       for function <- [:parse_document, :markdown_to_html, :markdown_to_xml] do
-        assert {:error, %MDExNative.ParseTimeExceededError{parse_time: 1} = error} =
+        assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1} = error} =
                  apply(MDExNative.Comrak, function, [@slow_markdown, [budget: [parse_time: 1]]])
 
         assert Exception.message(error) == "Markdown parsing exceeded its 1 ms time limit"
 
-        assert_raise MDExNative.ParseTimeExceededError, fn ->
+        assert_raise MDEx.ParseTimeExceededError, fn ->
           apply(MDExNative.Comrak, :"#{function}!", [@slow_markdown, [budget: [parse_time: 1]]])
         end
       end
@@ -515,7 +545,7 @@ defmodule MDExNative.ComrakTest do
 
     test "a parse past its memory limit returns an error without partial output" do
       for function <- [:parse_document, :markdown_to_html, :markdown_to_xml] do
-        assert {:error, %MDExNative.ParseMemoryExceededError{parse_memory: 1_000} = error} =
+        assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000} = error} =
                  apply(MDExNative.Comrak, function, [
                    @large_markdown,
                    [budget: [parse_memory: 1_000]]
@@ -524,7 +554,7 @@ defmodule MDExNative.ComrakTest do
         assert Exception.message(error) ==
                  "Markdown parsing exceeded its 1000 byte memory limit"
 
-        assert_raise MDExNative.ParseMemoryExceededError, fn ->
+        assert_raise MDEx.ParseMemoryExceededError, fn ->
           apply(MDExNative.Comrak, :"#{function}!", [
             @large_markdown,
             [budget: [parse_memory: 1_000]]
@@ -543,12 +573,12 @@ defmodule MDExNative.ComrakTest do
     end
 
     test "reports whichever limit the parse exceeded" do
-      assert {:error, %MDExNative.ParseMemoryExceededError{parse_memory: 1_000}} =
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000}} =
                MDExNative.Comrak.markdown_to_html(@large_markdown,
                  budget: [parse_time: 60_000, parse_memory: 1_000]
                )
 
-      assert {:error, %MDExNative.ParseTimeExceededError{parse_time: 1}} =
+      assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1}} =
                MDExNative.Comrak.markdown_to_html(@large_markdown,
                  budget: [parse_time: 1, parse_memory: 1_000_000_000]
                )
@@ -557,7 +587,7 @@ defmodule MDExNative.ComrakTest do
     test "counts memory the parse frees before it finishes" do
       markdown = "[a]: /" <> String.duplicate("x", 100_000)
 
-      assert {:error, %MDExNative.ParseMemoryExceededError{parse_memory: 65_536}} =
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 65_536}} =
                MDExNative.Comrak.parse_document(markdown, budget: [parse_memory: 65_536])
     end
 
@@ -579,7 +609,7 @@ defmodule MDExNative.ComrakTest do
         markdown = "![[#{target}]] [[#{target}]]"
         document = MDExNative.Comrak.parse_document!(markdown, options)
 
-        assert %Document{
+        assert %{
                  nodes: [
                    %Paragraph{
                      nodes: [
@@ -690,7 +720,7 @@ defmodule MDExNative.ComrakTest do
         ]
       )
 
-    assert %Document{
+    assert %{
              nodes: [
                %Heading{
                  attrs: %Attributes{
@@ -797,7 +827,8 @@ defmodule MDExNative.ComrakTest do
   end
 
   test "renders node attributes set on a document, skipping unsafe keys" do
-    document = %Document{
+    document = %{
+      sourcepos: %MDEx.Sourcepos{},
       nodes: [
         %Paragraph{
           nodes: [
@@ -886,9 +917,10 @@ defmodule MDExNative.ComrakTest do
   end
 
   test "document_to_html escapes curly braces in code only when phoenix_heex is enabled" do
-    document = %Document{
+    document = %{
+      sourcepos: %MDEx.Sourcepos{},
       nodes: [
-        %MDExNative.Comrak.CodeBlock{
+        %MDEx.CodeBlock{
           info: "elixir",
           literal: "%{}\n"
         }
@@ -932,105 +964,106 @@ defmodule MDExNative.ComrakTest do
     options = [extension: [tasklist: true, table: true]]
     document = MDExNative.Comrak.parse_document!(markdown, options)
 
-    assert document == %MDExNative.Comrak.Document{
+    assert document == %{
+             sourcepos: %MDEx.Sourcepos{},
              nodes: [
-               %MDExNative.Comrak.Heading{
+               %MDEx.Heading{
                  nodes: [
-                   %MDExNative.Comrak.Text{
+                   %MDEx.Text{
                      literal: "Release Notes",
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {1, 3}, end: {1, 15}}
+                     sourcepos: %MDEx.Sourcepos{start: {1, 3}, end: {1, 15}}
                    }
                  ],
                  level: 1,
                  setext: false,
                  closed: false,
-                 sourcepos: %MDExNative.Comrak.Sourcepos{start: {1, 1}, end: {1, 15}}
+                 sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 15}}
                },
-               %MDExNative.Comrak.Paragraph{
+               %MDEx.Paragraph{
                  nodes: [
-                   %MDExNative.Comrak.Text{
+                   %MDEx.Text{
                      literal: "Intro with ",
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {3, 1}, end: {3, 11}}
+                     sourcepos: %MDEx.Sourcepos{start: {3, 1}, end: {3, 11}}
                    },
-                   %MDExNative.Comrak.Strong{
+                   %MDEx.Strong{
                      nodes: [
-                       %MDExNative.Comrak.Text{
+                       %MDEx.Text{
                          literal: "bold",
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {3, 14}, end: {3, 17}}
+                         sourcepos: %MDEx.Sourcepos{start: {3, 14}, end: {3, 17}}
                        }
                      ],
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {3, 12}, end: {3, 19}}
+                     sourcepos: %MDEx.Sourcepos{start: {3, 12}, end: {3, 19}}
                    },
-                   %MDExNative.Comrak.Text{
+                   %MDEx.Text{
                      literal: ", ",
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {3, 20}, end: {3, 21}}
+                     sourcepos: %MDEx.Sourcepos{start: {3, 20}, end: {3, 21}}
                    },
-                   %MDExNative.Comrak.Emph{
+                   %MDEx.Emph{
                      nodes: [
-                       %MDExNative.Comrak.Text{
+                       %MDEx.Text{
                          literal: "emphasis",
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {3, 23}, end: {3, 30}}
+                         sourcepos: %MDEx.Sourcepos{start: {3, 23}, end: {3, 30}}
                        }
                      ],
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {3, 22}, end: {3, 31}}
+                     sourcepos: %MDEx.Sourcepos{start: {3, 22}, end: {3, 31}}
                    },
-                   %MDExNative.Comrak.Text{
+                   %MDEx.Text{
                      literal: ", ",
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {3, 32}, end: {3, 33}}
+                     sourcepos: %MDEx.Sourcepos{start: {3, 32}, end: {3, 33}}
                    },
-                   %MDExNative.Comrak.Link{
+                   %MDEx.Link{
                      nodes: [
-                       %MDExNative.Comrak.Text{
+                       %MDEx.Text{
                          literal: "a link",
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {3, 35}, end: {3, 40}}
+                         sourcepos: %MDEx.Sourcepos{start: {3, 35}, end: {3, 40}}
                        }
                      ],
                      url: "https://example.com",
                      title: "",
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {3, 34}, end: {3, 62}}
+                     sourcepos: %MDEx.Sourcepos{start: {3, 34}, end: {3, 62}}
                    },
-                   %MDExNative.Comrak.Text{
+                   %MDEx.Text{
                      literal: ", and ",
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {3, 63}, end: {3, 68}}
+                     sourcepos: %MDEx.Sourcepos{start: {3, 63}, end: {3, 68}}
                    },
-                   %MDExNative.Comrak.Code{
+                   %MDEx.Code{
                      num_backticks: 1,
                      literal: "inline code",
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {3, 69}, end: {3, 81}}
+                     sourcepos: %MDEx.Sourcepos{start: {3, 69}, end: {3, 81}}
                    },
-                   %MDExNative.Comrak.Text{
+                   %MDEx.Text{
                      literal: ".",
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {3, 82}, end: {3, 82}}
+                     sourcepos: %MDEx.Sourcepos{start: {3, 82}, end: {3, 82}}
                    }
                  ],
-                 sourcepos: %MDExNative.Comrak.Sourcepos{start: {3, 1}, end: {3, 82}}
+                 sourcepos: %MDEx.Sourcepos{start: {3, 1}, end: {3, 82}}
                },
-               %MDExNative.Comrak.BlockQuote{
+               %MDEx.BlockQuote{
                  nodes: [
-                   %MDExNative.Comrak.Paragraph{
+                   %MDEx.Paragraph{
                      nodes: [
-                       %MDExNative.Comrak.Text{
+                       %MDEx.Text{
                          literal: "A quote with nested content.",
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {5, 3}, end: {5, 30}}
+                         sourcepos: %MDEx.Sourcepos{start: {5, 3}, end: {5, 30}}
                        }
                      ],
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {5, 3}, end: {5, 30}}
+                     sourcepos: %MDEx.Sourcepos{start: {5, 3}, end: {5, 30}}
                    },
-                   %MDExNative.Comrak.List{
+                   %MDEx.List{
                      nodes: [
-                       %MDExNative.Comrak.ListItem{
+                       %MDEx.ListItem{
                          nodes: [
-                           %MDExNative.Comrak.Paragraph{
+                           %MDEx.Paragraph{
                              nodes: [
-                               %MDExNative.Comrak.Text{
+                               %MDEx.Text{
                                  literal: "quoted item",
-                                 sourcepos: %MDExNative.Comrak.Sourcepos{
+                                 sourcepos: %MDEx.Sourcepos{
                                    start: {7, 5},
                                    end: {7, 15}
                                  }
                                }
                              ],
-                             sourcepos: %MDExNative.Comrak.Sourcepos{start: {7, 5}, end: {7, 15}}
+                             sourcepos: %MDEx.Sourcepos{start: {7, 5}, end: {7, 15}}
                            }
                          ],
                          list_type: :bullet,
@@ -1041,21 +1074,21 @@ defmodule MDExNative.ComrakTest do
                          bullet_char: "-",
                          tight: false,
                          is_task_list: false,
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {7, 3}, end: {7, 15}}
+                         sourcepos: %MDEx.Sourcepos{start: {7, 3}, end: {7, 15}}
                        },
-                       %MDExNative.Comrak.ListItem{
+                       %MDEx.ListItem{
                          nodes: [
-                           %MDExNative.Comrak.Paragraph{
+                           %MDEx.Paragraph{
                              nodes: [
-                               %MDExNative.Comrak.Text{
+                               %MDEx.Text{
                                  literal: "another quoted item",
-                                 sourcepos: %MDExNative.Comrak.Sourcepos{
+                                 sourcepos: %MDEx.Sourcepos{
                                    start: {8, 5},
                                    end: {8, 23}
                                  }
                                }
                              ],
-                             sourcepos: %MDExNative.Comrak.Sourcepos{start: {8, 5}, end: {8, 23}}
+                             sourcepos: %MDEx.Sourcepos{start: {8, 5}, end: {8, 23}}
                            }
                          ],
                          list_type: :bullet,
@@ -1066,7 +1099,7 @@ defmodule MDExNative.ComrakTest do
                          bullet_char: "-",
                          tight: false,
                          is_task_list: false,
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {8, 3}, end: {8, 23}}
+                         sourcepos: %MDEx.Sourcepos{start: {8, 3}, end: {8, 23}}
                        }
                      ],
                      list_type: :bullet,
@@ -1077,23 +1110,23 @@ defmodule MDExNative.ComrakTest do
                      bullet_char: "-",
                      tight: true,
                      is_task_list: false,
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {7, 3}, end: {8, 23}}
+                     sourcepos: %MDEx.Sourcepos{start: {7, 3}, end: {8, 23}}
                    }
                  ],
-                 sourcepos: %MDExNative.Comrak.Sourcepos{start: {5, 1}, end: {8, 23}}
+                 sourcepos: %MDEx.Sourcepos{start: {5, 1}, end: {8, 23}}
                },
-               %MDExNative.Comrak.List{
+               %MDEx.List{
                  nodes: [
-                   %MDExNative.Comrak.ListItem{
+                   %MDEx.ListItem{
                      nodes: [
-                       %MDExNative.Comrak.Paragraph{
+                       %MDEx.Paragraph{
                          nodes: [
-                           %MDExNative.Comrak.Text{
+                           %MDEx.Text{
                              literal: "first",
-                             sourcepos: %MDExNative.Comrak.Sourcepos{start: {10, 4}, end: {10, 8}}
+                             sourcepos: %MDEx.Sourcepos{start: {10, 4}, end: {10, 8}}
                            }
                          ],
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {10, 4}, end: {10, 8}}
+                         sourcepos: %MDEx.Sourcepos{start: {10, 4}, end: {10, 8}}
                        }
                      ],
                      list_type: :ordered,
@@ -1104,18 +1137,18 @@ defmodule MDExNative.ComrakTest do
                      bullet_char: "",
                      tight: false,
                      is_task_list: false,
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {10, 1}, end: {10, 8}}
+                     sourcepos: %MDEx.Sourcepos{start: {10, 1}, end: {10, 8}}
                    },
-                   %MDExNative.Comrak.ListItem{
+                   %MDEx.ListItem{
                      nodes: [
-                       %MDExNative.Comrak.Paragraph{
+                       %MDEx.Paragraph{
                          nodes: [
-                           %MDExNative.Comrak.Text{
+                           %MDEx.Text{
                              literal: "second",
-                             sourcepos: %MDExNative.Comrak.Sourcepos{start: {11, 4}, end: {11, 9}}
+                             sourcepos: %MDEx.Sourcepos{start: {11, 4}, end: {11, 9}}
                            }
                          ],
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {11, 4}, end: {11, 9}}
+                         sourcepos: %MDEx.Sourcepos{start: {11, 4}, end: {11, 9}}
                        }
                      ],
                      list_type: :ordered,
@@ -1126,7 +1159,7 @@ defmodule MDExNative.ComrakTest do
                      bullet_char: "",
                      tight: false,
                      is_task_list: false,
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {11, 1}, end: {11, 9}}
+                     sourcepos: %MDEx.Sourcepos{start: {11, 1}, end: {11, 9}}
                    }
                  ],
                  list_type: :ordered,
@@ -1137,47 +1170,47 @@ defmodule MDExNative.ComrakTest do
                  bullet_char: "",
                  tight: true,
                  is_task_list: false,
-                 sourcepos: %MDExNative.Comrak.Sourcepos{start: {10, 1}, end: {11, 9}}
+                 sourcepos: %MDEx.Sourcepos{start: {10, 1}, end: {11, 9}}
                },
-               %MDExNative.Comrak.List{
+               %MDEx.List{
                  nodes: [
-                   %MDExNative.Comrak.TaskItem{
+                   %MDEx.TaskItem{
                      nodes: [
-                       %MDExNative.Comrak.Paragraph{
+                       %MDEx.Paragraph{
                          nodes: [
-                           %MDExNative.Comrak.Text{
+                           %MDEx.Text{
                              literal: "shipped",
-                             sourcepos: %MDExNative.Comrak.Sourcepos{
+                             sourcepos: %MDEx.Sourcepos{
                                start: {13, 7},
                                end: {13, 13}
                              }
                            }
                          ],
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {13, 7}, end: {13, 13}}
+                         sourcepos: %MDEx.Sourcepos{start: {13, 7}, end: {13, 13}}
                        }
                      ],
                      checked: true,
                      marker: "x",
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {13, 1}, end: {13, 13}}
+                     sourcepos: %MDEx.Sourcepos{start: {13, 1}, end: {13, 13}}
                    },
-                   %MDExNative.Comrak.TaskItem{
+                   %MDEx.TaskItem{
                      nodes: [
-                       %MDExNative.Comrak.Paragraph{
+                       %MDEx.Paragraph{
                          nodes: [
-                           %MDExNative.Comrak.Text{
+                           %MDEx.Text{
                              literal: "pending",
-                             sourcepos: %MDExNative.Comrak.Sourcepos{
+                             sourcepos: %MDEx.Sourcepos{
                                start: {14, 7},
                                end: {14, 13}
                              }
                            }
                          ],
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {14, 7}, end: {14, 13}}
+                         sourcepos: %MDEx.Sourcepos{start: {14, 7}, end: {14, 13}}
                        }
                      ],
                      checked: false,
                      marker: "",
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {14, 1}, end: {14, 13}}
+                     sourcepos: %MDEx.Sourcepos{start: {14, 1}, end: {14, 13}}
                    }
                  ],
                  list_type: :bullet,
@@ -1188,9 +1221,9 @@ defmodule MDExNative.ComrakTest do
                  bullet_char: "-",
                  tight: true,
                  is_task_list: true,
-                 sourcepos: %MDExNative.Comrak.Sourcepos{start: {13, 1}, end: {14, 13}}
+                 sourcepos: %MDEx.Sourcepos{start: {13, 1}, end: {14, 13}}
                },
-               %MDExNative.Comrak.CodeBlock{
+               %MDEx.CodeBlock{
                  nodes: [],
                  fenced: true,
                  fence_char: "`",
@@ -1199,100 +1232,100 @@ defmodule MDExNative.ComrakTest do
                  info: "elixir",
                  literal: "IO.puts(\"hello\")\n",
                  closed: true,
-                 sourcepos: %MDExNative.Comrak.Sourcepos{start: {16, 1}, end: {18, 3}}
+                 sourcepos: %MDEx.Sourcepos{start: {16, 1}, end: {18, 3}}
                },
-               %MDExNative.Comrak.Table{
+               %MDEx.Table{
                  nodes: [
-                   %MDExNative.Comrak.TableRow{
+                   %MDEx.TableRow{
                      nodes: [
-                       %MDExNative.Comrak.TableCell{
+                       %MDEx.TableCell{
                          nodes: [
-                           %MDExNative.Comrak.Text{
+                           %MDEx.Text{
                              literal: "Name",
-                             sourcepos: %MDExNative.Comrak.Sourcepos{start: {20, 3}, end: {20, 6}}
+                             sourcepos: %MDEx.Sourcepos{start: {20, 3}, end: {20, 6}}
                            }
                          ],
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {20, 2}, end: {20, 7}}
+                         sourcepos: %MDEx.Sourcepos{start: {20, 2}, end: {20, 7}}
                        },
-                       %MDExNative.Comrak.TableCell{
+                       %MDEx.TableCell{
                          nodes: [
-                           %MDExNative.Comrak.Text{
+                           %MDEx.Text{
                              literal: "Value",
-                             sourcepos: %MDExNative.Comrak.Sourcepos{
+                             sourcepos: %MDEx.Sourcepos{
                                start: {20, 10},
                                end: {20, 14}
                              }
                            }
                          ],
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {20, 9}, end: {20, 15}}
+                         sourcepos: %MDEx.Sourcepos{start: {20, 9}, end: {20, 15}}
                        }
                      ],
                      header: true,
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {20, 1}, end: {20, 16}}
+                     sourcepos: %MDEx.Sourcepos{start: {20, 1}, end: {20, 16}}
                    },
-                   %MDExNative.Comrak.TableRow{
+                   %MDEx.TableRow{
                      nodes: [
-                       %MDExNative.Comrak.TableCell{
+                       %MDEx.TableCell{
                          nodes: [
-                           %MDExNative.Comrak.Text{
+                           %MDEx.Text{
                              literal: "one",
-                             sourcepos: %MDExNative.Comrak.Sourcepos{start: {22, 3}, end: {22, 5}}
+                             sourcepos: %MDEx.Sourcepos{start: {22, 3}, end: {22, 5}}
                            }
                          ],
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {22, 2}, end: {22, 7}}
+                         sourcepos: %MDEx.Sourcepos{start: {22, 2}, end: {22, 7}}
                        },
-                       %MDExNative.Comrak.TableCell{
+                       %MDEx.TableCell{
                          nodes: [
-                           %MDExNative.Comrak.Text{
+                           %MDEx.Text{
                              literal: "1",
-                             sourcepos: %MDExNative.Comrak.Sourcepos{
+                             sourcepos: %MDEx.Sourcepos{
                                start: {22, 10},
                                end: {22, 10}
                              }
                            }
                          ],
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {22, 9}, end: {22, 15}}
+                         sourcepos: %MDEx.Sourcepos{start: {22, 9}, end: {22, 15}}
                        }
                      ],
                      header: false,
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {22, 1}, end: {22, 16}}
+                     sourcepos: %MDEx.Sourcepos{start: {22, 1}, end: {22, 16}}
                    },
-                   %MDExNative.Comrak.TableRow{
+                   %MDEx.TableRow{
                      nodes: [
-                       %MDExNative.Comrak.TableCell{
+                       %MDEx.TableCell{
                          nodes: [
-                           %MDExNative.Comrak.Text{
+                           %MDEx.Text{
                              literal: "two",
-                             sourcepos: %MDExNative.Comrak.Sourcepos{start: {23, 3}, end: {23, 5}}
+                             sourcepos: %MDEx.Sourcepos{start: {23, 3}, end: {23, 5}}
                            }
                          ],
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {23, 2}, end: {23, 7}}
+                         sourcepos: %MDEx.Sourcepos{start: {23, 2}, end: {23, 7}}
                        },
-                       %MDExNative.Comrak.TableCell{
+                       %MDEx.TableCell{
                          nodes: [
-                           %MDExNative.Comrak.Text{
+                           %MDEx.Text{
                              literal: "2",
-                             sourcepos: %MDExNative.Comrak.Sourcepos{
+                             sourcepos: %MDEx.Sourcepos{
                                start: {23, 10},
                                end: {23, 10}
                              }
                            }
                          ],
-                         sourcepos: %MDExNative.Comrak.Sourcepos{start: {23, 9}, end: {23, 15}}
+                         sourcepos: %MDEx.Sourcepos{start: {23, 9}, end: {23, 15}}
                        }
                      ],
                      header: false,
-                     sourcepos: %MDExNative.Comrak.Sourcepos{start: {23, 1}, end: {23, 16}}
+                     sourcepos: %MDEx.Sourcepos{start: {23, 1}, end: {23, 16}}
                    }
                  ],
                  alignments: [:none, :none],
                  num_columns: 2,
                  num_rows: 3,
                  num_nonempty_cells: 6,
-                 sourcepos: %MDExNative.Comrak.Sourcepos{start: {20, 1}, end: {23, 16}}
+                 sourcepos: %MDEx.Sourcepos{start: {20, 1}, end: {23, 16}}
                }
              ],
-             sourcepos: %MDExNative.Comrak.Sourcepos{start: {1, 1}, end: {23, 16}}
+             sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {23, 16}}
            }
 
     assert MDExNative.Comrak.document_to_html!(document, options) ==
@@ -1301,25 +1334,26 @@ defmodule MDExNative.ComrakTest do
 
   test "parses deeply nested documents without crashing the NIF" do
     markdown = String.duplicate("> ", 5_000) <> "boom"
-    assert %MDExNative.Comrak.Document{} = MDExNative.Comrak.parse_document!(markdown)
+    assert %{} = MDExNative.Comrak.parse_document!(markdown)
   end
 
   test "renders deeply nested manually constructed documents without crashing the NIF" do
-    text = %MDExNative.Comrak.Text{literal: "boom"}
+    text = %MDEx.Text{literal: "boom"}
 
     nodes = [
       Enum.reduce(1..5_000, text, fn _, child ->
-        %MDExNative.Comrak.BlockQuote{nodes: [child]}
+        %MDEx.BlockQuote{nodes: [child]}
       end)
     ]
 
-    document = %MDExNative.Comrak.Document{nodes: nodes}
+    document = %{sourcepos: %MDEx.Sourcepos{}, nodes: nodes}
 
     assert is_binary(MDExNative.Comrak.document_to_html!(document))
   end
 
   test "document_to_html renders arbitrary escaped tag literals as text" do
-    document = %Document{
+    document = %{
+      sourcepos: %MDEx.Sourcepos{},
       nodes: [
         %Paragraph{
           nodes: [%EscapedTag{literal: "<script>alert(1)</script>"}]
@@ -1332,13 +1366,14 @@ defmodule MDExNative.ComrakTest do
   end
 
   test "document_to_html preserves Comrak escaped tag delimiter tokens" do
-    document = %Document{
+    document = %{
+      sourcepos: %MDEx.Sourcepos{},
       nodes: [
         %Paragraph{
           nodes: [
             %EscapedTag{
               literal: "|",
-              nodes: [%MDExNative.Comrak.Text{literal: "spoiler"}]
+              nodes: [%MDEx.Text{literal: "spoiler"}]
             }
           ]
         }
@@ -1353,7 +1388,7 @@ defmodule MDExNative.ComrakTest do
     @escaped_options [parse: [escaped_char_spans: true], render: [escaped_char_spans: true]]
 
     test "parse_document nests the escaped character in the declared :nodes field" do
-      assert %Document{
+      assert %{
                nodes: [
                  %Paragraph{
                    nodes: [
@@ -1388,7 +1423,8 @@ defmodule MDExNative.ComrakTest do
     end
 
     test "renders a manually built Escaped node" do
-      document = %Document{
+      document = %{
+        sourcepos: %MDEx.Sourcepos{},
         nodes: [%Paragraph{nodes: [%Escaped{nodes: [%Text{literal: "*"}]}]}]
       }
 
@@ -1409,7 +1445,7 @@ defmodule MDExNative.ComrakTest do
 
   test "raises when lumis is requested but no syntax highlighter is compiled" do
     error =
-      assert_raise MDExNative.SyntaxHighlightError, fn ->
+      assert_raise MDEx.SyntaxHighlightError, fn ->
         MDExNative.Comrak.markdown_to_html!(@code_block_markdown,
           syntax_highlight: [
             engine: :lumis,
@@ -1432,12 +1468,12 @@ defmodule MDExNative.ComrakTest do
   rescue
     # This NIF may be built without Syntect; the point is that `[theme: ...]`
     # never reaches Lumis's validation.
-    error in MDExNative.SyntaxHighlightError -> assert error.message =~ "Syntect is not enabled."
+    error in MDEx.SyntaxHighlightError -> assert error.message =~ "Syntect is not enabled."
   end
 
   test "non-bang functions return ok and error tuples" do
     {:ok, document} = MDExNative.Comrak.parse_document("# Hi")
-    assert %Document{nodes: [%Heading{}]} = document
+    assert %{nodes: [%Heading{}]} = document
 
     assert MDExNative.Comrak.markdown_to_html("# Hi") == {:ok, "<h1>Hi</h1>\n"}
     assert {:ok, "<?xml" <> _} = MDExNative.Comrak.markdown_to_xml("# Hi")
@@ -1449,12 +1485,12 @@ defmodule MDExNative.ComrakTest do
     for engine <- [:lumis, :syntect] do
       options = [syntax_highlight: [engine: engine]]
 
-      assert {:error, %MDExNative.SyntaxHighlightError{message: message}} =
+      assert {:error, %MDEx.SyntaxHighlightError{message: message}} =
                MDExNative.Comrak.markdown_to_html(@code_block_markdown, options)
 
       assert message =~ "is not enabled."
 
-      assert {:error, %MDExNative.SyntaxHighlightError{}} =
+      assert {:error, %MDEx.SyntaxHighlightError{}} =
                MDExNative.Comrak.document_to_html(
                  MDExNative.Comrak.parse_document!(@code_block_markdown),
                  options
@@ -1464,7 +1500,7 @@ defmodule MDExNative.ComrakTest do
 
   test "raises when syntect is requested but no syntax highlighter is compiled" do
     error =
-      assert_raise MDExNative.SyntaxHighlightError, fn ->
+      assert_raise MDEx.SyntaxHighlightError, fn ->
         MDExNative.Comrak.markdown_to_html!(@code_block_markdown,
           syntax_highlight: [engine: :syntect]
         )
