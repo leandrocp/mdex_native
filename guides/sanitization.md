@@ -74,7 +74,7 @@ Sanitizer options map to Ammonia builder operations. The base key replaces a set
 Set allowed tags:
 
 ```elixir
-MDExNative.Ammonia.safe_html(
+MDExNative.safe_html(
   "<h1>Title</h1><p>Content</p>",
   sanitize: [tags: ["p"]]
 )
@@ -85,7 +85,7 @@ MDExNative.Ammonia.safe_html(
 Add a tag:
 
 ```elixir
-MDExNative.Ammonia.safe_html(
+MDExNative.safe_html(
   "<custom>Intro</custom>",
   sanitize: [add_tags: ["custom"]]
 )
@@ -96,7 +96,7 @@ MDExNative.Ammonia.safe_html(
 Remove a tag:
 
 ```elixir
-MDExNative.Ammonia.safe_html(
+MDExNative.safe_html(
   "<h1>Title</h1><p>Content</p>",
   sanitize: [rm_tags: ["h1"]]
 )
@@ -107,7 +107,7 @@ MDExNative.Ammonia.safe_html(
 Combine operations:
 
 ```elixir
-MDExNative.Ammonia.safe_html(
+MDExNative.safe_html(
   ~s|<h1>Title</h1><section data-kind="note" onclick="x">Content</section>|,
   sanitize: [
     add_tags: ["section"],

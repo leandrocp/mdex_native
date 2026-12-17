@@ -1525,6 +1525,45 @@ defmodule MDExNativeTest do
              "<pre><code class=\"language-elixir\">IO.puts(&quot;Hello&quot;)\n</code></pre>\n"
   end
 
+  describe "safe_html/2" do
+    test "cleans with Ammonia and escapes curly braces in code by default" do
+      html = ~s|<script>alert("xss")</script><p><code>{:ok}</code></p>|
+
+      assert MDExNative.safe_html(html) == "<p><code>&lbrace;:ok&rbrace;</code></p>"
+    end
+
+    test "takes the options MDEx.safe_html/2 passes" do
+      html = ~s|<h1>{Title}</h1><p><code>{:ok}</code></p>|
+
+      assert MDExNative.safe_html(html,
+               sanitize: {:custom, %{tags: %{rm: ["h1"]}}},
+               escape_content: false,
+               escape_curly_braces_in_code: false
+             ) == "{Title}<p><code>{:ok}</code></p>"
+
+      assert MDExNative.safe_html("<b>x</b>",
+               sanitize: nil,
+               escape_content: true,
+               escape_curly_braces_in_code: true
+             ) == "&lt;b&gt;x&lt;&#x2f;b&gt;"
+    end
+
+    test "raises on an unknown option" do
+      assert_raise ArgumentError, ~r/unknown keys \[:unknown\]/, fn ->
+        MDExNative.safe_html("<p>ok</p>", unknown: true)
+      end
+    end
+
+    test "MDExNative.Ammonia.safe_html/2 returns the same HTML" do
+      html = ~s|<script>x</script><h1>Title</h1><p><code>{:ok}</code></p>|
+      options = [sanitize: [rm_tags: ["h1"]], escape_curly_braces_in_code: false]
+
+      assert MDExNative.Ammonia.safe_html(html) == MDExNative.safe_html(html)
+      assert MDExNative.Ammonia.safe_html(html, options) == MDExNative.safe_html(html, options)
+      assert MDExNative.safe_html(html, options) == "Title<p><code>{:ok}</code></p>"
+    end
+  end
+
   # What MDEx 0.14.1 sends after `Lumis.rust_options!/1` from Lumis 0.10.
   describe "MDExNative.SyntaxHighlight.legacy/1" do
     test "reads the Lumis 0.10 wire format back into the options a caller writes" do

@@ -115,6 +115,69 @@ defmodule MDExNative do
           attributes: %{String.t() => String.t() | true}
         }
 
+  @typedoc """
+  HTML sanitizer mode.
+
+  - `nil` - disables sanitization.
+  - `:clean` - uses [`ammonia::clean/1`](https://docs.rs/ammonia/latest/ammonia/fn.clean.html).
+  - `t:sanitize_options/0` - keyword options for Ammonia's builder,
+    for example `[rm_tags: ["h1"]]`.
+  """
+  @type sanitize_option :: nil | :clean | sanitize_options()
+
+  @typedoc """
+  Keyword options for Ammonia's builder.
+
+  Keys map to Ammonia builder operations. For keys with `set`, `add`, and `rm`
+  variants, the base key replaces the default set, `add_*` appends to it, and
+  `rm_*` removes from it.
+  """
+  @type sanitize_options :: [
+          tags: [String.t()],
+          add_tags: [String.t()],
+          rm_tags: [String.t()],
+          clean_content_tags: [String.t()],
+          add_clean_content_tags: [String.t()],
+          rm_clean_content_tags: [String.t()],
+          tag_attributes: %{String.t() => [String.t()]},
+          add_tag_attributes: %{String.t() => [String.t()]},
+          rm_tag_attributes: %{String.t() => [String.t()]},
+          tag_attribute_values: %{String.t() => %{String.t() => [String.t()]}},
+          add_tag_attribute_values: %{String.t() => %{String.t() => [String.t()]}},
+          rm_tag_attribute_values: %{String.t() => %{String.t() => [String.t()]}},
+          set_tag_attribute_values: %{String.t() => %{String.t() => String.t()}},
+          set_tag_attribute_value: %{String.t() => %{String.t() => String.t()}},
+          rm_set_tag_attribute_value: %{String.t() => String.t()},
+          generic_attribute_prefixes: [String.t()],
+          add_generic_attribute_prefixes: [String.t()],
+          rm_generic_attribute_prefixes: [String.t()],
+          generic_attributes: [String.t()],
+          add_generic_attributes: [String.t()],
+          rm_generic_attributes: [String.t()],
+          url_schemes: [String.t()],
+          add_url_schemes: [String.t()],
+          rm_url_schemes: [String.t()],
+          url_relative:
+            :deny
+            | :passthrough
+            | {:rewrite_with_base, String.t()}
+            | {:rewrite_with_root, {String.t(), String.t()}},
+          link_rel: String.t() | nil,
+          allowed_classes: %{String.t() => [String.t()]},
+          add_allowed_classes: %{String.t() => [String.t()]},
+          rm_allowed_classes: %{String.t() => [String.t()]},
+          strip_comments: boolean(),
+          id_prefix: String.t() | nil,
+          filter_style_properties: [String.t()]
+        ]
+
+  @typedoc "Options for `safe_html/2`."
+  @type safe_html_options :: [
+          sanitize: sanitize_option(),
+          escape_content: boolean(),
+          escape_curly_braces_in_code: boolean()
+        ]
+
   @typedoc "Comrak [`Extension`](https://docs.rs/comrak/latest/comrak/options/struct.Extension.html) options."
   @type extension_options :: keyword() | map()
 
@@ -140,10 +203,58 @@ defmodule MDExNative do
 
   @impl true
   @doc """
-  Sanitizes and escapes HTML. See `MDExNative.Ammonia.safe_html/2`.
+  Sanitizes an HTML string with the Rust `ammonia` crate.
+
+  See the [Sanitization](sanitization.html) guide for Markdown rendering and
+  raw HTML behavior.
+
+  ## Options
+
+  - `:sanitize` - `t:sanitize_option/0`. Defaults to `:clean`.
+  - `:escape_content` - `boolean/0`. Defaults to `false`.
+    Escapes the full sanitized HTML string when enabled.
+  - `:escape_curly_braces_in_code` - `boolean/0`. Defaults to `true`.
+    Escapes `{` and `}` inside `<code>` tags.
+
+  ## Examples
+
+  Set allowed tags, replacing the default tag list:
+
+      iex> MDExNative.safe_html("<h1>Title</h1><p>Content</p>", sanitize: [tags: ["p"]])
+      "Title<p>Content</p>"
+
+  Add an allowed tag without replacing the defaults:
+
+      iex> MDExNative.safe_html("<custom>Intro</custom>", sanitize: [add_tags: ["custom"]])
+      "<custom>Intro</custom>"
+
+  Remove an allowed tag from the defaults:
+
+      iex> MDExNative.safe_html("<h1>Title</h1><p>Content</p>", sanitize: [rm_tags: ["h1"]])
+      "Title<p>Content</p>"
+
+  Combine operations:
+
+      iex> MDExNative.safe_html(~s|<h1>Title</h1><section data-kind="note" onclick="x">Content</section>|, sanitize: [add_tags: ["section"], add_tag_attributes: %{"section" => ["data-kind"]}, rm_tags: ["h1"]])
+      ~s|Title<section data-kind="note">Content</section>|
+
   """
-  @spec safe_html(html(), MDEx.Parser.safe_html_options()) :: html()
-  defdelegate safe_html(html, options), to: MDExNative.Ammonia
+  @spec safe_html(html(), safe_html_options() | MDEx.Parser.safe_html_options()) :: html()
+  def safe_html(html, options \\ []) when is_binary(html) and is_list(options) do
+    options =
+      Keyword.validate!(options,
+        sanitize: :clean,
+        escape_content: false,
+        escape_curly_braces_in_code: true
+      )
+
+    MDExNative.Native.safe_html(
+      html,
+      MDExNative.Sanitize.normalize(options[:sanitize]),
+      options[:escape_content],
+      options[:escape_curly_braces_in_code]
+    )
+  end
 
   @doc ~S"""
   Parses Markdown into a document: a map with the `MDEx` nodes in `:nodes` and a `:sourcepos`.
