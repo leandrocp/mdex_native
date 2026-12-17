@@ -1,5 +1,7 @@
 # Changelog
 
+Use this release with MDEx 0.16.0 or later. MDEx 0.15.2 and earlier define the modules that this release takes from mdex_core, so `mix release` stops with `Duplicated modules` and some errors raise `KeyError`. To avoid this, run `mix deps.update mdex` to get MDEx 0.15.3, which keeps mdex_native 0.4.0. Or add `{:mdex_native, "0.4.0"}` to your `mix.exs`.
+
 ### Features
 
 - `MDExNative` implements the `MDEx.Parser` behaviour of mdex_core. Its functions match those of `MDExNative.Comrak`, with bang variants and `validate_options!/1`, and return the `MDEx` node structs and exceptions.
