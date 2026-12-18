@@ -503,7 +503,8 @@ defmodule MDExNativeTest do
         {:parse_document, ["# Hi", [extension: [nope: true]]], :options},
         {:to_html, ["# Hi", :x], :options},
         {:to_xml, [123, [render: [unsafe: 1]]], :options},
-        {:to_markdown, [document, [nope: true]], :options}
+        {:to_markdown, [document, [nope: true]], :options},
+        {:validate_options, [[extension: [nope: true]]], :options}
       ]
 
       for {fun, args, expected} <- calls do
