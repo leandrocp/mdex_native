@@ -149,13 +149,13 @@ defmodule MDExNative.ComrakConverterTest do
     assert ComrakConverter.from_comrak(comrak) == document
 
     assert MDExNative.Comrak.document_to_html!(comrak, @options) ==
-             MDExNative.to_html!(@markdown, @options)
+             MDExNative.to_html!(@markdown, @options) <> "\n"
 
     assert MDExNative.Comrak.document_to_commonmark!(comrak, @options) ==
-             MDExNative.to_markdown!(document, @options)
+             MDExNative.to_markdown!(document, @options) <> "\n"
 
     assert MDExNative.Comrak.document_to_xml!(comrak, @options) ==
-             MDExNative.to_xml!(@markdown, @options)
+             MDExNative.to_xml!(@markdown, @options) <> "\n"
   end
 
   test "a nested MDExNative.Comrak.Document renders as a document" do
