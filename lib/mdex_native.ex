@@ -108,13 +108,6 @@ defmodule MDExNative do
   @typedoc "Rendered CommonMark XML."
   @type xml :: String.t()
 
-  @typedoc "Parsed fenced code block info string."
-  @type code_fence_info :: %{
-          language: String.t(),
-          metadata: String.t(),
-          attributes: %{String.t() => String.t() | true}
-        }
-
   @typedoc """
   HTML sanitizer mode.
 
@@ -502,61 +495,6 @@ defmodule MDExNative do
   @spec dangerous_url?(String.t()) :: boolean()
   def dangerous_url?(url) when is_binary(url) do
     MDExNative.Native.dangerous_url(url)
-  end
-
-  @doc ~S"""
-  Parses a fenced code block info string into generic parts.
-
-  The first word is returned as the language, the remaining text is preserved as
-  metadata, and shell-like tokens in the metadata are exposed as attributes.
-
-  ## Examples
-
-      iex> MDExNative.parse_code_fence_info(~s(elixir pre_class="demo" highlight_lines=2 include_highlights))
-      %{
-        language: "elixir",
-        metadata: ~s(pre_class="demo" highlight_lines=2 include_highlights),
-        attributes: %{
-          "pre_class" => "demo",
-          "highlight_lines" => "2",
-          "include_highlights" => true
-        }
-      }
-
-      iex> MDExNative.parse_code_fence_info("")
-      %{language: "", metadata: "", attributes: %{}}
-
-  """
-  @spec parse_code_fence_info(String.t() | nil) :: code_fence_info()
-  def parse_code_fence_info(info) when is_binary(info) or is_nil(info) do
-    {language, metadata} = split_code_fence_info(info || "")
-
-    %{
-      language: language,
-      metadata: metadata,
-      attributes: code_fence_attributes(metadata)
-    }
-  end
-
-  @spec split_code_fence_info(String.t()) :: {String.t(), String.t()}
-  defp split_code_fence_info(info) do
-    case String.split(info, ~r/\s+/, parts: 2, trim: true) do
-      [language, metadata] -> {language, metadata}
-      [language] -> {language, ""}
-      [] -> {"", ""}
-    end
-  end
-
-  @spec code_fence_attributes(String.t()) :: %{String.t() => String.t() | true}
-  defp code_fence_attributes(metadata) do
-    metadata
-    |> OptionParser.split()
-    |> Map.new(fn token ->
-      case String.split(token, "=", parts: 2) do
-        [key, value] -> {key, value}
-        [key] -> {key, true}
-      end
-    end)
   end
 
   @spec native_options(MDExNative.options()) ::

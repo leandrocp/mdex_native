@@ -400,10 +400,37 @@ defmodule MDExNative.Comrak do
       %{language: "", metadata: "", attributes: %{}}
 
   """
-  @doc deprecated: "Use MDExNative.parse_code_fence_info/1 instead."
+  @doc deprecated: "MDEx 0.16 splits the info string itself."
   @spec parse_code_fence_info(String.t() | nil) :: code_fence_info()
   def parse_code_fence_info(info) when is_binary(info) or is_nil(info) do
-    MDExNative.parse_code_fence_info(info)
+    {language, metadata} = split_code_fence_info(info || "")
+
+    %{
+      language: language,
+      metadata: metadata,
+      attributes: code_fence_attributes(metadata)
+    }
+  end
+
+  @spec split_code_fence_info(String.t()) :: {String.t(), String.t()}
+  defp split_code_fence_info(info) do
+    case String.split(info, ~r/\s+/, parts: 2, trim: true) do
+      [language, metadata] -> {language, metadata}
+      [language] -> {language, ""}
+      [] -> {"", ""}
+    end
+  end
+
+  @spec code_fence_attributes(String.t()) :: %{String.t() => String.t() | true}
+  defp code_fence_attributes(metadata) do
+    metadata
+    |> OptionParser.split()
+    |> Map.new(fn token ->
+      case String.split(token, "=", parts: 2) do
+        [key, value] -> {key, value}
+        [key] -> {key, true}
+      end
+    end)
   end
 
   @doc false
