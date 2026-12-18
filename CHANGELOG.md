@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.1](https://github.com/leandrocp/mdex_native/compare/v0.4.0...v0.4.1) (2026-12-18)
+
+### Documentation
+
+- Print ex_doc output and fail on a non-zero exit in [\#188](https://github.com/leandrocp/mdex_native/pull/188)
+
 ## [0.4.0](https://github.com/leandrocp/mdex_native/compare/v0.3.8...v0.4.0) (2026-12-16)
 
 ### Features
