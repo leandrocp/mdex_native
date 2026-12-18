@@ -909,6 +909,28 @@ defmodule MDExNativeTest do
            ) == "Title<p>Content</p>"
   end
 
+  test "render functions drop only the trailing line endings" do
+    greentext = [extension: [greentext: true]]
+
+    assert MDExNative.to_markdown!(MDExNative.parse_document!("> \n", greentext), greentext) ==
+             "> "
+
+    assert MDExNative.to_html!("") == ""
+    assert MDExNative.to_markdown!(MDExNative.parse_document!("")) == ""
+
+    document = MDExNative.parse_document!("a\r\n\r\n")
+
+    for result <- [
+          MDExNative.to_html!("a\r\n\r\n"),
+          MDExNative.to_xml!("a\r\n\r\n"),
+          MDExNative.to_html!(document),
+          MDExNative.to_xml!(document),
+          MDExNative.to_markdown!(document)
+        ] do
+      refute String.ends_with?(result, ["\r", "\n"])
+    end
+  end
+
   test "render functions return rendered strings" do
     assert MDExNative.to_html!("**bold**") == "<p><strong>bold</strong></p>"
     assert MDExNative.to_xml!("# Hello") =~ ~s(<heading level="1">)
