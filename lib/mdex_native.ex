@@ -187,6 +187,7 @@ defmodule MDExNative do
           {:ok, MDExNative.Options.t()} | {:error, NimbleOptions.ValidationError.t()}
   defdelegate validate_options(options), to: MDExNative.Options, as: :validate
 
+  @impl true
   @doc """
   Same as `validate_options/1` but returns the struct or raises the `NimbleOptions.ValidationError`.
   """
@@ -305,6 +306,7 @@ defmodule MDExNative do
 
   def parse_document(source, options), do: invalid_type(source, options)
 
+  @impl true
   @doc """
   Same as `parse_document/2` but raises the error instead of returning it.
   """
@@ -405,6 +407,7 @@ defmodule MDExNative do
     end
   end
 
+  @impl true
   @doc """
   Same as `to_html/2` but raises the error instead of returning it.
   """
@@ -451,6 +454,7 @@ defmodule MDExNative do
     end
   end
 
+  @impl true
   @doc """
   Same as `to_xml/2` but raises the error instead of returning it.
   """
@@ -482,6 +486,7 @@ defmodule MDExNative do
     end
   end
 
+  @impl true
   @doc """
   Same as `to_markdown/2` but raises the error instead of returning it.
   """
