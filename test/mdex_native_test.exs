@@ -466,6 +466,40 @@ defmodule MDExNativeTest do
                  apply(MDExNative, fun, [root, []])
       end
     end
+
+    test "returns invalid options and a source of the wrong type as errors, which the bang functions raise" do
+      {:ok, document} = MDExNative.parse_document("# Hi")
+
+      calls = [
+        {:parse_document, [document, []], {:invalid_type, document}},
+        {:to_html, [123, []], {:invalid_type, 123}},
+        {:to_xml, [nil, []], {:invalid_type, nil}},
+        {:to_markdown, ["# Hi", []], {:invalid_type, "# Hi"}},
+        {:parse_document, ["# Hi", [extension: [nope: true]]], :options},
+        {:to_html, ["# Hi", :x], :options},
+        {:to_xml, [123, [render: [unsafe: 1]]], :options},
+        {:to_markdown, [document, [nope: true]], :options}
+      ]
+
+      for {fun, args, expected} <- calls do
+        result = apply(MDExNative, fun, args)
+
+        case expected do
+          {:invalid_type, found} ->
+            assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: ^found}} =
+                     result
+
+          :options ->
+            assert {:error, %NimbleOptions.ValidationError{}} = result
+        end
+
+        {:error, exception} = result
+
+        assert_raise exception.__struct__, Exception.message(exception), fn ->
+          apply(MDExNative, :"#{fun}!", args)
+        end
+      end
+    end
   end
 
   describe "heading levels" do

@@ -279,16 +279,20 @@ defmodule MDExNative do
   @spec parse_document(markdown(), MDExNative.options()) ::
           {:ok, MDEx.Parser.document()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
-  def parse_document(markdown, options \\ []) when is_binary(markdown) do
+  def parse_document(markdown, options \\ [])
+
+  def parse_document(markdown, options) when is_binary(markdown) do
     MDExNative.Render.call(:parse_document, markdown, options)
   end
+
+  def parse_document(source, options), do: invalid_type(source, options)
 
   @doc """
   Same as `parse_document/2` but raises the error instead of returning it.
   """
   @spec parse_document!(markdown(), MDExNative.options()) ::
           MDEx.Parser.document()
-  def parse_document!(markdown, options \\ []) when is_binary(markdown) do
+  def parse_document!(markdown, options \\ []) do
     markdown |> parse_document(options) |> unwrap!()
   end
 
@@ -373,11 +377,13 @@ defmodule MDExNative do
     trim_line_ending(MDExNative.Render.call(:document_to_html_with_options, document, options))
   end
 
+  def to_html(source, options), do: invalid_type(source, options)
+
   @doc """
   Same as `to_html/2` but raises the error instead of returning it.
   """
   @spec to_html!(markdown() | MDEx.Parser.document(), MDExNative.options()) :: html()
-  def to_html!(source, options \\ []) when is_binary(source) or is_map(source) do
+  def to_html!(source, options \\ []) do
     source |> to_html(options) |> unwrap!()
   end
 
@@ -409,11 +415,13 @@ defmodule MDExNative do
     trim_line_ending(MDExNative.Render.call(:document_to_xml_with_options, document, options))
   end
 
+  def to_xml(source, options), do: invalid_type(source, options)
+
   @doc """
   Same as `to_xml/2` but raises the error instead of returning it.
   """
   @spec to_xml!(markdown() | MDEx.Parser.document(), MDExNative.options()) :: xml()
-  def to_xml!(source, options \\ []) when is_binary(source) or is_map(source) do
+  def to_xml!(source, options \\ []) do
     source |> to_xml(options) |> unwrap!()
   end
 
@@ -424,17 +432,21 @@ defmodule MDExNative do
   @spec to_markdown(MDEx.Parser.document(), MDExNative.options()) ::
           {:ok, markdown()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
-  def to_markdown(document, options \\ []) when is_map(document) do
+  def to_markdown(document, options \\ [])
+
+  def to_markdown(document, options) when is_map(document) do
     trim_line_ending(
       MDExNative.Render.call(:document_to_commonmark_with_options, document, options)
     )
   end
 
+  def to_markdown(source, options), do: invalid_type(source, options)
+
   @doc """
   Same as `to_markdown/2` but raises the error instead of returning it.
   """
   @spec to_markdown!(MDEx.Parser.document(), MDExNative.options()) :: markdown()
-  def to_markdown!(document, options \\ []) when is_map(document) do
+  def to_markdown!(document, options \\ []) do
     document |> to_markdown(options) |> unwrap!()
   end
 
@@ -479,6 +491,14 @@ defmodule MDExNative do
         when value: String.t() | MDEx.Parser.document() | MDExNative.Options.t()
   defp unwrap!({:ok, value}), do: value
   defp unwrap!({:error, error}), do: raise(error)
+
+  @spec invalid_type(MDEx.InvalidInputError.input(), MDExNative.options()) ::
+          {:error, NimbleOptions.ValidationError.t() | MDEx.InvalidInputError.t()}
+  defp invalid_type(source, options) do
+    with {:ok, _options} <- MDExNative.Options.validate(options) do
+      {:error, MDEx.InvalidInputError.exception(reason: :invalid_type, found: source)}
+    end
+  end
 
   @spec trim_line_ending({:ok, String.t()} | {:error, error}) ::
           {:ok, String.t()} | {:error, error}
