@@ -1637,6 +1637,21 @@ defmodule MDExNativeTest do
              ) == @unsafe
     end
 
+    test "escape: nil gives the defaults and nil inside escape: means true" do
+      for sanitize <- [nil, false],
+          {escape, same_as} <- [
+            {nil, []},
+            {[content: nil], [content: true]},
+            {[curly_braces_in_code: nil], [curly_braces_in_code: true]},
+            {[content: false, curly_braces_in_code: nil], [content: false]}
+          ] do
+        assert {sanitize, escape,
+                MDExNative.safe_html(@unsafe, sanitize: sanitize, escape: escape)} ==
+                 {sanitize, escape,
+                  MDExNative.safe_html(@unsafe, sanitize: sanitize, escape: same_as)}
+      end
+    end
+
     test "raises what MDEx.safe_html/2 raises for an unknown option, at the top level and inside escape:" do
       for {options, key, message} <- [
             {[unknown: true], :unknown, "unknown option :unknown"},

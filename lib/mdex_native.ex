@@ -207,7 +207,7 @@ defmodule MDExNative do
 
   - `:sanitize` - `t:sanitize_option/0`, where `nil` means the default, or `false`, which turns
     the sanitizer off. Defaults to `:clean`.
-  - `:escape` - a keyword list of booleans:
+  - `:escape` - a keyword list of booleans, where `nil` means `true`. `escape: nil` gives the defaults:
     - `:content` - escapes the full sanitized HTML string. Defaults to `true`.
     - `:curly_braces_in_code` - escapes `{` and `}` inside `<code>` tags. Defaults to `true`.
 
@@ -245,7 +245,11 @@ defmodule MDExNative do
   @spec safe_html(html(), safe_html_options() | MDEx.Parser.safe_html_options()) :: html()
   def safe_html(html, options \\ []) when is_binary(html) do
     options = validate_safe_html_keys!(options, sanitize: :clean, escape: [])
-    escape = validate_safe_html_keys!(options[:escape], content: true, curly_braces_in_code: true)
+
+    escape =
+      (options[:escape] || [])
+      |> validate_safe_html_keys!(content: true, curly_braces_in_code: true)
+      |> Enum.map(fn {key, value} -> {key, if(value == nil, do: true, else: value)} end)
 
     sanitize =
       case options[:sanitize] do
