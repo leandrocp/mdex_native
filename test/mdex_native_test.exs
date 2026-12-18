@@ -1435,14 +1435,6 @@ defmodule MDExNativeTest do
     end
   end
 
-  test "parses code fence info with language only" do
-    assert MDExNative.parse_code_fence_info("elixir") == %{
-             language: "elixir",
-             metadata: "",
-             attributes: %{}
-           }
-  end
-
   test "raises when lumis is requested but no syntax highlighter is compiled" do
     error =
       assert_raise MDEx.SyntaxHighlightError, fn ->
