@@ -1659,6 +1659,8 @@ defmodule MDExNativeTest do
             {[sanitize: false, escape: [unknown: true]], :unknown, "unknown option :unknown"},
             {[escape: [:curly_braces_in_code]], nil,
              "expected options to be a keyword list, got: [:curly_braces_in_code]"},
+            {[escape: false], nil, "expected options to be a keyword list, got: false"},
+            {[escape: true], nil, "expected options to be a keyword list, got: true"},
             {:x, nil, "expected options to be a keyword list, got: :x"}
           ] do
         error =

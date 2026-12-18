@@ -247,7 +247,7 @@ defmodule MDExNative do
     options = validate_safe_html_keys!(options, sanitize: :clean, escape: [])
 
     escape =
-      (options[:escape] || [])
+      if(options[:escape] == nil, do: [], else: options[:escape])
       |> validate_safe_html_keys!(content: true, curly_braces_in_code: true)
       |> Enum.map(fn {key, value} -> {key, if(value == nil, do: true, else: value)} end)
 
