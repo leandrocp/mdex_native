@@ -1518,41 +1518,73 @@ defmodule MDExNativeTest do
   end
 
   describe "safe_html/2" do
-    test "cleans with Ammonia and escapes curly braces in code by default" do
-      html = ~s|<script>alert("xss")</script><p><code>{:ok}</code></p>|
+    @unsafe ~s|<p onclick="x">a & b</p><script>x</script><code>{:ok}</code>|
 
-      assert MDExNative.safe_html(html) == "<p><code>&lbrace;:ok&rbrace;</code></p>"
+    test "takes the options and defaults of MDEx.safe_html/2" do
+      assert MDExNative.safe_html(@unsafe) ==
+               "&lt;p&gt;a &amp;amp; b&lt;&#x2f;p&gt;&lt;code&gt;&lbrace;:ok&rbrace;&lt;&#x2f;code&gt;"
+
+      assert MDExNative.safe_html(@unsafe, escape: [content: false]) ==
+               "<p>a &amp; b</p><code>&lbrace;:ok&rbrace;</code>"
+
+      assert MDExNative.safe_html(@unsafe, escape: [content: false, curly_braces_in_code: false]) ==
+               "<p>a &amp; b</p><code>{:ok}</code>"
+
+      assert MDExNative.safe_html(@unsafe,
+               sanitize: {:custom, %{tags: %{rm: ["p"]}}},
+               escape: [content: false]
+             ) ==
+               "a &amp; b<code>&lbrace;:ok&rbrace;</code>"
     end
 
-    test "takes the options MDEx.safe_html/2 passes" do
-      html = ~s|<h1>{Title}</h1><p><code>{:ok}</code></p>|
+    test "sanitize: false is the same as sanitize: nil" do
+      for escape <- [[], [content: false], [content: false, curly_braces_in_code: false]] do
+        assert MDExNative.safe_html(@unsafe, sanitize: false, escape: escape) ==
+                 MDExNative.safe_html(@unsafe, sanitize: nil, escape: escape)
+      end
 
-      assert MDExNative.safe_html(html,
-               sanitize: {:custom, %{tags: %{rm: ["h1"]}}},
-               escape_content: false,
-               escape_curly_braces_in_code: false
-             ) == "{Title}<p><code>{:ok}</code></p>"
-
-      assert MDExNative.safe_html("<b>x</b>",
-               sanitize: nil,
-               escape_content: true,
-               escape_curly_braces_in_code: true
-             ) == "&lt;b&gt;x&lt;&#x2f;b&gt;"
+      assert MDExNative.safe_html(@unsafe,
+               sanitize: false,
+               escape: [content: false, curly_braces_in_code: false]
+             ) == @unsafe
     end
 
-    test "raises on an unknown option" do
-      assert_raise ArgumentError, ~r/unknown keys \[:unknown\]/, fn ->
-        MDExNative.safe_html("<p>ok</p>", unknown: true)
+    test "raises on an unknown option, at the top level and inside escape:" do
+      for options <- [
+            [unknown: true],
+            [escape_content: false],
+            [escape: [unknown: true]],
+            [escape: [:curly_braces_in_code]]
+          ] do
+        assert_raise ArgumentError, fn -> MDExNative.safe_html("<p>ok</p>", options) end
       end
     end
 
-    test "MDExNative.Ammonia.safe_html/2 returns the same HTML" do
+    test "MDExNative.Ammonia.safe_html/2 keeps its 0.4.0 options and returns what escape: [content: false] returns" do
       html = ~s|<script>x</script><h1>Title</h1><p><code>{:ok}</code></p>|
-      options = [sanitize: [rm_tags: ["h1"]], escape_curly_braces_in_code: false]
 
-      assert MDExNative.Ammonia.safe_html(html) == MDExNative.safe_html(html)
-      assert MDExNative.Ammonia.safe_html(html, options) == MDExNative.safe_html(html, options)
-      assert MDExNative.safe_html(html, options) == "Title<p><code>{:ok}</code></p>"
+      assert MDExNative.Ammonia.safe_html(html) ==
+               MDExNative.safe_html(html, escape: [content: false])
+
+      assert MDExNative.Ammonia.safe_html(html,
+               sanitize: [rm_tags: ["h1"]],
+               escape_curly_braces_in_code: false
+             ) ==
+               MDExNative.safe_html(html,
+                 sanitize: [rm_tags: ["h1"]],
+                 escape: [content: false, curly_braces_in_code: false]
+               )
+
+      assert MDExNative.Ammonia.safe_html(html, escape_content: true) ==
+               MDExNative.safe_html(html)
+
+      assert_raise ArgumentError, fn ->
+        MDExNative.Ammonia.safe_html(html, escape: [content: false])
+      end
+
+      assert_raise FunctionClauseError, fn ->
+        MDExNative.Ammonia.safe_html(html, sanitize: false)
+      end
     end
   end
 

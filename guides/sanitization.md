@@ -60,13 +60,16 @@ This also works with custom sanitizer options:
 MDExNative.to_html!(
   "<h1>Title</h1><p>Content</p>",
   render: [unsafe: true],
-  sanitize: [rm_tags: ["h1"]]
+  sanitize: [rm_tags: ["h1"]],
+  escape: [content: false]
 )
 
 #=> "Title<p>Content</p>\n"
 ```
 
 ## Custom sanitizer options
+
+`escape: [content: false]` keeps the sanitized tags; without it, `MDExNative.safe_html/2` escapes the whole string, as `MDEx.safe_html/2` does.
 
 Sanitizer options map to Ammonia builder operations. The base key replaces a set,
 `add_*` appends to it, and `rm_*` removes from it.
@@ -76,7 +79,8 @@ Set allowed tags:
 ```elixir
 MDExNative.safe_html(
   "<h1>Title</h1><p>Content</p>",
-  sanitize: [tags: ["p"]]
+  sanitize: [tags: ["p"]],
+  escape: [content: false]
 )
 
 #=> "Title<p>Content</p>"
@@ -87,7 +91,8 @@ Add a tag:
 ```elixir
 MDExNative.safe_html(
   "<custom>Intro</custom>",
-  sanitize: [add_tags: ["custom"]]
+  sanitize: [add_tags: ["custom"]],
+  escape: [content: false]
 )
 
 #=> "<custom>Intro</custom>"
@@ -98,7 +103,8 @@ Remove a tag:
 ```elixir
 MDExNative.safe_html(
   "<h1>Title</h1><p>Content</p>",
-  sanitize: [rm_tags: ["h1"]]
+  sanitize: [rm_tags: ["h1"]],
+  escape: [content: false]
 )
 
 #=> "Title<p>Content</p>"
@@ -113,7 +119,8 @@ MDExNative.safe_html(
     add_tags: ["section"],
     add_tag_attributes: %{"section" => ["data-kind"]},
     rm_tags: ["h1"]
-  ]
+  ],
+  escape: [content: false]
 )
 
 #=> ~s|Title<section data-kind="note">Content</section>|

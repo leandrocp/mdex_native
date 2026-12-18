@@ -2,7 +2,7 @@ defmodule MDExNative.Ammonia do
   @moduledoc ~S"""
   HTML sanitization powered by the Rust `ammonia` crate.
 
-  `safe_html/2` is deprecated: use `MDExNative.safe_html/2` instead.
+  `safe_html/2` is deprecated: use `MDExNative.safe_html(html, escape: [content: false])` instead.
 
   See the [Sanitization](sanitization.html) guide for Markdown rendering and
   raw HTML behavior.
@@ -14,8 +14,12 @@ defmodule MDExNative.Ammonia do
   @typedoc "See `t:MDExNative.sanitize_options/0`."
   @type sanitize_options :: MDExNative.sanitize_options()
 
-  @typedoc "See `t:MDExNative.safe_html_options/0`."
-  @type options :: MDExNative.safe_html_options()
+  @typedoc "Options for `safe_html/2`."
+  @type options :: [
+          sanitize: sanitize_option(),
+          escape_content: boolean(),
+          escape_curly_braces_in_code: boolean()
+        ]
 
   @doc """
   Sanitizes an HTML string.
@@ -51,9 +55,21 @@ defmodule MDExNative.Ammonia do
       ~s|Title<section data-kind="note">Content</section>|
 
   """
-  @doc deprecated: "Use MDExNative.safe_html/1 instead."
+  @doc deprecated: "Use MDExNative.safe_html(html, escape: [content: false]) instead."
   @spec safe_html(String.t(), options()) :: String.t()
   def safe_html(html, opts \\ []) when is_binary(html) and is_list(opts) do
-    MDExNative.safe_html(html, opts)
+    opts =
+      Keyword.validate!(opts,
+        sanitize: :clean,
+        escape_content: false,
+        escape_curly_braces_in_code: true
+      )
+
+    MDExNative.Native.safe_html(
+      html,
+      MDExNative.Sanitize.normalize(opts[:sanitize]),
+      opts[:escape_content],
+      opts[:escape_curly_braces_in_code]
+    )
   end
 end
