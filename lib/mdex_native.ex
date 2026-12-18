@@ -173,9 +173,8 @@ defmodule MDExNative do
 
   @typedoc "Options for `safe_html/2`."
   @type safe_html_options :: [
-          sanitize: sanitize_option(),
-          escape_content: boolean(),
-          escape_curly_braces_in_code: boolean()
+          sanitize: sanitize_option() | false,
+          escape: [content: boolean(), curly_braces_in_code: boolean()]
         ]
 
   @typedoc "Comrak [`Extension`](https://docs.rs/comrak/latest/comrak/options/struct.Extension.html) options."
@@ -210,49 +209,55 @@ defmodule MDExNative do
 
   ## Options
 
-  - `:sanitize` - `t:sanitize_option/0`. Defaults to `:clean`.
-  - `:escape_content` - `boolean/0`. Defaults to `false`.
-    Escapes the full sanitized HTML string when enabled.
-  - `:escape_curly_braces_in_code` - `boolean/0`. Defaults to `true`.
-    Escapes `{` and `}` inside `<code>` tags.
+  The options and defaults are those of `MDEx.safe_html/2`.
+
+  - `:sanitize` - `t:sanitize_option/0`, or `false`, which is the same as `nil` and turns the
+    sanitizer off. Defaults to `:clean`.
+  - `:escape` - a keyword list of booleans:
+    - `:content` - escapes the full sanitized HTML string. Defaults to `true`.
+    - `:curly_braces_in_code` - escapes `{` and `}` inside `<code>` tags. Defaults to `true`.
+
+  An unknown option, at the top level or inside `:escape`, raises `ArgumentError`.
 
   ## Examples
 
+  Sanitize and escape the full string, the defaults:
+
+      iex> MDExNative.safe_html(~s|<p onclick="x">a & b</p><script>x</script>|)
+      "&lt;p&gt;a &amp;amp; b&lt;&#x2f;p&gt;"
+
   Set allowed tags, replacing the default tag list:
 
-      iex> MDExNative.safe_html("<h1>Title</h1><p>Content</p>", sanitize: [tags: ["p"]])
+      iex> MDExNative.safe_html("<h1>Title</h1><p>Content</p>", sanitize: [tags: ["p"]], escape: [content: false])
       "Title<p>Content</p>"
 
   Add an allowed tag without replacing the defaults:
 
-      iex> MDExNative.safe_html("<custom>Intro</custom>", sanitize: [add_tags: ["custom"]])
+      iex> MDExNative.safe_html("<custom>Intro</custom>", sanitize: [add_tags: ["custom"]], escape: [content: false])
       "<custom>Intro</custom>"
 
   Remove an allowed tag from the defaults:
 
-      iex> MDExNative.safe_html("<h1>Title</h1><p>Content</p>", sanitize: [rm_tags: ["h1"]])
+      iex> MDExNative.safe_html("<h1>Title</h1><p>Content</p>", sanitize: [rm_tags: ["h1"]], escape: [content: false])
       "Title<p>Content</p>"
 
   Combine operations:
 
-      iex> MDExNative.safe_html(~s|<h1>Title</h1><section data-kind="note" onclick="x">Content</section>|, sanitize: [add_tags: ["section"], add_tag_attributes: %{"section" => ["data-kind"]}, rm_tags: ["h1"]])
+      iex> MDExNative.safe_html(~s|<h1>Title</h1><section data-kind="note" onclick="x">Content</section>|, sanitize: [add_tags: ["section"], add_tag_attributes: %{"section" => ["data-kind"]}, rm_tags: ["h1"]], escape: [content: false])
       ~s|Title<section data-kind="note">Content</section>|
 
   """
   @spec safe_html(html(), safe_html_options() | MDEx.Parser.safe_html_options()) :: html()
   def safe_html(html, options \\ []) when is_binary(html) and is_list(options) do
-    options =
-      Keyword.validate!(options,
-        sanitize: :clean,
-        escape_content: false,
-        escape_curly_braces_in_code: true
-      )
+    options = Keyword.validate!(options, sanitize: :clean, escape: [])
+    escape = Keyword.validate!(options[:escape], content: true, curly_braces_in_code: true)
+    sanitize = if options[:sanitize] == false, do: nil, else: options[:sanitize]
 
     MDExNative.Native.safe_html(
       html,
-      MDExNative.Sanitize.normalize(options[:sanitize]),
-      options[:escape_content],
-      options[:escape_curly_braces_in_code]
+      MDExNative.Sanitize.normalize(sanitize),
+      escape[:content],
+      escape[:curly_braces_in_code]
     )
   end
 
