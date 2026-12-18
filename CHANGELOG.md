@@ -4,7 +4,7 @@ Use this release with MDEx 0.16.0 or later. MDEx 0.15.2 and earlier define the m
 
 ### Features
 
-- `MDExNative` implements the `MDEx.Parser` behaviour of mdex_core. It has the names of MDEx: `to_html/2` and `to_xml/2` take Markdown or a document, `to_markdown/2` takes a document, and each has a bang variant. With `validate_options!/1` and `parse_document/2`, they return the `MDEx` node structs and exceptions. They return `{:error, %NimbleOptions.ValidationError{}}` for invalid options and `{:error, %MDEx.InvalidInputError{reason: :invalid_type}}` for a source of the wrong type, and the bang variants raise that exception.
+- `MDExNative` implements the `MDEx.Parser` behaviour of mdex_core. It has the names of MDEx: `to_html/2` and `to_xml/2` take Markdown or a document, `to_markdown/2` takes a document, and each has a bang variant. With `validate_options!/1` and `parse_document/2`, they return the `MDEx` node structs and exceptions. They return `{:error, %NimbleOptions.ValidationError{}}` for invalid options and `{:error, %MDEx.InvalidInputError{reason: :invalid_type}}` for a source of the wrong type, and the bang variants raise that exception. `to_html/2`, `to_xml/2` and `to_markdown/2` also take a node or a non-empty list of nodes, such as `%MDEx.Heading{}`, and render it as a document that holds it, as MDEx does.
 - Add `MDExNative.safe_html/1` and `MDExNative.safe_html/2`, which sanitize HTML with Ammonia and take the options and defaults of `MDEx.safe_html/2`: `escape: [content: true, curly_braces_in_code: true]`, and `sanitize: false` as `nil`.
 
 ### Deprecations
