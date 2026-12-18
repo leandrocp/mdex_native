@@ -4,12 +4,12 @@ Use this release with MDEx 0.16.0 or later. MDEx 0.15.2 and earlier define the m
 
 ### Features
 
-- `MDExNative` implements the `MDEx.Parser` behaviour of mdex_core. Its functions match those of `MDExNative.Comrak`, with bang variants and `validate_options!/1`, and return the `MDEx` node structs and exceptions.
+- `MDExNative` implements the `MDEx.Parser` behaviour of mdex_core. It has the names of MDEx: `to_html/2` and `to_xml/2` take Markdown or a document, `to_markdown/2` takes a document, and each has a bang variant. With `validate_options!/1` and `parse_document/2`, they return the `MDEx` node structs and exceptions.
 - Add `MDExNative.safe_html/1` and `MDExNative.safe_html/2`, which sanitize HTML with Ammonia.
 
 ### Deprecations
 
-- `MDExNative.Comrak`, its `MDExNative.Comrak.*` node structs and the `MDExNative.InvalidInputError`, `MDExNative.ParseTimeExceededError`, `MDExNative.ParseMemoryExceededError` and `MDExNative.SyntaxHighlightError` exceptions are deprecated. They keep working as in 0.4.0. To migrate, call the function of the same name on `MDExNative` and match on the `MDEx` structs and exceptions.
+- `MDExNative.Comrak`, its `MDExNative.Comrak.*` node structs and the `MDExNative.InvalidInputError`, `MDExNative.ParseTimeExceededError`, `MDExNative.ParseMemoryExceededError` and `MDExNative.SyntaxHighlightError` exceptions are deprecated. They keep working as in 0.4.0. To migrate, call `MDExNative.to_html/2` in place of `markdown_to_html/2` and `document_to_html/2`, `MDExNative.to_xml/2` in place of `markdown_to_xml/2` and `document_to_xml/2`, `MDExNative.to_markdown/2` in place of `document_to_commonmark/2`, and the function of the same name on `MDExNative` for the others, and match on the `MDEx` structs and exceptions.
 - `MDExNative.Ammonia.safe_html/2` is deprecated. It keeps working as in 0.4.0. To migrate, call `MDExNative.safe_html/2`.
 
 ## [0.4.0](https://github.com/leandrocp/mdex_native/compare/v0.3.8...v0.4.0) (2026-12-16)

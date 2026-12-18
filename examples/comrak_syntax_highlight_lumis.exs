@@ -34,5 +34,5 @@ options = [
   ]
 ]
 
-output = MDExNative.markdown_to_html!(markdown, options)
+output = MDExNative.to_html!(markdown, options)
 IO.puts(output)

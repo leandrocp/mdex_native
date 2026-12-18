@@ -76,7 +76,7 @@ defmodule MDExNative.Options do
   Validate options once with `validate!/1` and pass the struct to every call:
 
       options = MDExNative.Options.validate!(extension: [table: true])
-      MDExNative.markdown_to_html(markdown, options)
+      MDExNative.to_html(markdown, options)
 
   A keyword list or a map works too, and is validated on each call. An invalid option returns
   `{:error, %NimbleOptions.ValidationError{}}`.
