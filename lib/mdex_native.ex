@@ -210,7 +210,8 @@ defmodule MDExNative do
     - `:content` - escapes the full sanitized HTML string. Defaults to `true`.
     - `:curly_braces_in_code` - escapes `{` and `}` inside `<code>` tags. Defaults to `true`.
 
-  An unknown option, at the top level or inside `:escape`, raises `ArgumentError`.
+  An unknown option, at the top level or inside `:escape`, or options that are not a keyword list,
+  raise `NimbleOptions.ValidationError`, the same as `MDEx.safe_html/2`.
 
   ## Examples
 
@@ -241,9 +242,9 @@ defmodule MDExNative do
 
   """
   @spec safe_html(html(), safe_html_options() | MDEx.Parser.safe_html_options()) :: html()
-  def safe_html(html, options \\ []) when is_binary(html) and is_list(options) do
-    options = Keyword.validate!(options, sanitize: :clean, escape: [])
-    escape = Keyword.validate!(options[:escape], content: true, curly_braces_in_code: true)
+  def safe_html(html, options \\ []) when is_binary(html) do
+    options = validate_safe_html_keys!(options, sanitize: :clean, escape: [])
+    escape = validate_safe_html_keys!(options[:escape], content: true, curly_braces_in_code: true)
     sanitize = if options[:sanitize] == false, do: nil, else: options[:sanitize]
 
     MDExNative.Native.safe_html(
@@ -252,6 +253,23 @@ defmodule MDExNative do
       escape[:content],
       escape[:curly_braces_in_code]
     )
+  end
+
+  @spec validate_safe_html_keys!(MDEx.InvalidInputError.input(), keyword()) :: keyword()
+  defp validate_safe_html_keys!(options, defaults) do
+    unless Keyword.keyword?(options) do
+      raise NimbleOptions.ValidationError,
+        value: options,
+        message: "expected options to be a keyword list, got: #{inspect(options)}"
+    end
+
+    case Keyword.validate(options, defaults) do
+      {:ok, options} ->
+        options
+
+      {:error, [key | _keys]} ->
+        raise NimbleOptions.ValidationError, key: key, message: "unknown option #{inspect(key)}"
+    end
   end
 
   @doc ~S"""
