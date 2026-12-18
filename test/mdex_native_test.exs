@@ -1605,14 +1605,21 @@ defmodule MDExNativeTest do
              ) == @unsafe
     end
 
-    test "raises on an unknown option, at the top level and inside escape:" do
-      for options <- [
-            [unknown: true],
-            [escape_content: false],
-            [escape: [unknown: true]],
-            [escape: [:curly_braces_in_code]]
+    test "raises what MDEx.safe_html/2 raises for an unknown option, at the top level and inside escape:" do
+      for {options, key, message} <- [
+            {[unknown: true], :unknown, "unknown option :unknown"},
+            {[escape_content: false], :escape_content, "unknown option :escape_content"},
+            {[sanitize: false, escape: [unknown: true]], :unknown, "unknown option :unknown"},
+            {[escape: [:curly_braces_in_code]], nil,
+             "expected options to be a keyword list, got: [:curly_braces_in_code]"},
+            {:x, nil, "expected options to be a keyword list, got: :x"}
           ] do
-        assert_raise ArgumentError, fn -> MDExNative.safe_html("<p>ok</p>", options) end
+        error =
+          assert_raise NimbleOptions.ValidationError, fn ->
+            MDExNative.safe_html("<p>ok</p>", options)
+          end
+
+        assert {error.key, Exception.message(error)} == {key, message}
       end
     end
 
