@@ -9,7 +9,7 @@ defmodule MDExNative.MixProject do
     [
       app: :mdex_native,
       version: @version,
-      elixir: "~> 1.15",
+      elixir: "~> 1.16",
       start_permanent: Mix.env() == :prod,
       package: package(),
       deps: deps(),
