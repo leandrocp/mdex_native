@@ -536,6 +536,52 @@ defmodule MDExNativeTest do
     end
   end
 
+  describe "hand-built documents" do
+    test "return DecodeError for a node outside the parent its format needs" do
+      text = %MDEx.Text{literal: "x"}
+      cell = %MDEx.TableCell{nodes: [text]}
+      grid_cell = %MDEx.GridTableCell{nodes: [%MDEx.Paragraph{nodes: [text]}]}
+      term = %MDEx.DescriptionTerm{nodes: [%MDEx.Paragraph{nodes: [text]}]}
+      heading = %MDEx.Heading{level: 1, nodes: [text]}
+
+      calls = [
+        {:to_html, cell},
+        {:to_html, %MDEx.TableRow{nodes: [cell]}},
+        {:to_html, grid_cell},
+        {:to_html, %MDEx.GridTable{nodes: [%MDEx.Paragraph{nodes: [grid_cell]}]}},
+        {:to_xml, cell},
+        {:to_markdown, %MDEx.ListItem{nodes: [%MDEx.Paragraph{nodes: [text]}]}},
+        {:to_markdown, %MDEx.DescriptionDetails{nodes: [%MDEx.Paragraph{nodes: [text]}]}},
+        {:to_markdown, %MDEx.DescriptionItem{nodes: [term]}},
+        {:to_html, [heading | :x]},
+        {:to_xml, %{nodes: [%MDEx.Paragraph{nodes: [text | :x]}], sourcepos: %MDEx.Sourcepos{}}},
+        {:to_markdown, [heading | :x]}
+      ]
+
+      for {fun, source} <- calls do
+        assert {:error, %MDEx.DecodeError{}} = apply(MDExNative, fun, [source, []]),
+               "#{fun} #{inspect(source)}"
+      end
+    end
+
+    test "render a node the formatter does not descend into" do
+      item = %MDEx.ListItem{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "i"}]}]}
+      cell = %MDEx.TableCell{nodes: [%MDEx.Text{literal: "a"}]}
+
+      calls = [
+        {:to_markdown, %MDEx.Paragraph{nodes: [%MDEx.Escaped{nodes: [item]}]}, [], "i"},
+        {:to_markdown, %MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: "u", nodes: [item]}]},
+         [extension: [wikilinks_title_after_pipe: true]], "[[u|i]]"},
+        {:to_html, %MDEx.Paragraph{nodes: [%MDEx.Image{url: "u", nodes: [cell]}]}, [],
+         "<p><img src=\"u\" alt=\"a\" /></p>"}
+      ]
+
+      for {fun, source, options, expected} <- calls do
+        assert apply(MDExNative, fun, [source, options]) == {:ok, expected}
+      end
+    end
+  end
+
   describe "heading levels" do
     test "renders levels 1 to 6" do
       for level <- 1..6 do

@@ -12,6 +12,7 @@ mod lumis_render;
 #[cfg(feature = "lumis")]
 mod lumis_runtime;
 mod memory;
+mod shape;
 mod types;
 
 use comrak::adapters::{SyntaxHighlightMeta, SyntaxHighlighterAdapter};
@@ -69,6 +70,18 @@ fn document_term_to_comrak_ast<'a>(
 ) -> NifResult<&'a AstNode<'a>> {
     decode_document_tree(arena, document)
         .map_err(|_| rustler::Error::Term(Box::new(atoms::invalid_document())))
+}
+
+fn check_renderable<'a>(
+    root: &'a AstNode<'a>,
+    format: shape::Format,
+    options: &Options,
+) -> NifResult<()> {
+    if shape::renderable(root, format, options) {
+        Ok(())
+    } else {
+        Err(rustler::Error::Term(Box::new(atoms::invalid_document())))
+    }
 }
 
 fn utf8<'a>(md: &'a Binary) -> NifResult<&'a str> {
@@ -137,6 +150,7 @@ fn nested_document(term: Term) -> bool {
 fn document_children_terms(term: Term) -> NifResult<Vec<Term>> {
     match term.map_get(atoms::nodes()) {
         Ok(nodes) => {
+            nodes.list_length()?;
             let iter: ListIterator = nodes.decode()?;
             let mut children = Vec::new();
 
@@ -351,6 +365,7 @@ fn markdown_to_xml_with_options<'a>(
 fn document_to_commonmark<'a>(env: Env<'a>, ex_document: Term<'a>) -> NifResult<Term<'a>> {
     let arena = Arena::new();
     let comrak_ast = document_term_to_comrak_ast(&arena, ex_document)?;
+    check_renderable(comrak_ast, shape::Format::CommonMark, &Options::default())?;
     let mut buffer = String::new();
     let plugins = Plugins::default();
     comrak::format_commonmark_with_plugins(comrak_ast, &Options::default(), &mut buffer, &plugins)
@@ -368,6 +383,7 @@ fn document_to_commonmark_with_options<'a>(
     let arena = Arena::new();
     let comrak_ast = document_term_to_comrak_ast(&arena, ex_document)?;
     let (comrak_options, lumis_adapter, _highlighters, _sanitize) = render_parts(options)?;
+    check_renderable(comrak_ast, shape::Format::CommonMark, &comrak_options)?;
     let mut buffer = String::new();
     let plugins = plugins(&lumis_adapter);
 
@@ -383,6 +399,7 @@ fn document_to_commonmark_with_options<'a>(
 fn document_to_html<'a>(env: Env<'a>, ex_document: Term<'a>) -> NifResult<Term<'a>> {
     let arena = Arena::new();
     let comrak_ast = document_term_to_comrak_ast(&arena, ex_document)?;
+    check_renderable(comrak_ast, shape::Format::Html, &Options::default())?;
     let mut buffer = String::new();
     let options = Options::default();
     MdexFormatter::format_document_with_plugins(
@@ -406,6 +423,7 @@ fn document_to_html_with_options<'a>(
     let arena = Arena::new();
     let comrak_ast = document_term_to_comrak_ast(&arena, ex_document)?;
     let (comrak_options, lumis_adapter, highlighters, sanitize) = render_parts(options)?;
+    check_renderable(comrak_ast, shape::Format::Html, &comrak_options)?;
     let escape_curly_braces_in_code = comrak_options.extension.phoenix_heex;
     let mut buffer = String::new();
     let plugins = plugins(&lumis_adapter);
@@ -428,6 +446,7 @@ fn document_to_html_with_options<'a>(
 fn document_to_xml<'a>(env: Env<'a>, ex_document: Term<'a>) -> NifResult<Term<'a>> {
     let arena = Arena::new();
     let comrak_ast = document_term_to_comrak_ast(&arena, ex_document)?;
+    check_renderable(comrak_ast, shape::Format::Xml, &Options::default())?;
     let mut buffer = String::new();
     let plugins = Plugins::default();
     comrak::format_xml_with_plugins(comrak_ast, &Options::default(), &mut buffer, &plugins)
@@ -445,6 +464,7 @@ fn document_to_xml_with_options<'a>(
     let arena = Arena::new();
     let comrak_ast = document_term_to_comrak_ast(&arena, ex_document)?;
     let (comrak_options, lumis_adapter, _highlighters, _sanitize) = render_parts(options)?;
+    check_renderable(comrak_ast, shape::Format::Xml, &comrak_options)?;
     let mut buffer = String::new();
     let plugins = plugins(&lumis_adapter);
 

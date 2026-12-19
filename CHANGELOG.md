@@ -10,6 +10,7 @@ Use this release with MDEx 0.16.0 or later. MDEx 0.15.2 and earlier define the m
 ### Bug Fixes
 
 - `MDExNative.anchorize/1` and `MDExNative.dangerous_url?/1` return a result for a binary that is not valid UTF-8, as mdex_pure does, where they raised `ArgumentError`.
+- A hand-built document that stopped the NIF with `ErlangError` (`:nif_panicked`) returns `{:error, %MDEx.DecodeError{}}`, as mdex_pure does: a `MDEx.TableCell` outside a `MDEx.TableRow` of a `MDEx.Table` or a `MDEx.GridTableCell` outside a `MDEx.GridTableRow` of a `MDEx.GridTable` in HTML, a `MDEx.TableCell` directly in the document in XML, a `MDEx.ListItem` outside a `MDEx.List` or a `MDEx.DescriptionDetails` outside a `MDEx.DescriptionList` in Markdown, and a `:nodes` that is an improper list.
 
 ### Deprecations
 
