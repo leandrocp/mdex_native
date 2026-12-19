@@ -78,6 +78,9 @@ fn check_renderable<'a>(
     options: &Options,
 ) -> NifResult<()> {
     if shape::renderable(root, format, options) {
+        if matches!(format, shape::Format::Html | shape::Format::Xml) {
+            shape::pad_table_alignments(root);
+        }
         Ok(())
     } else {
         Err(rustler::Error::Term(Box::new(atoms::invalid_document())))

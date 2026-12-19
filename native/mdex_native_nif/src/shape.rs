@@ -1,4 +1,4 @@
-use comrak::nodes::{AstNode, NodeValue};
+use comrak::nodes::{AstNode, NodeValue, TableAlignment};
 use comrak::Options;
 
 #[derive(Clone, Copy)]
@@ -13,6 +13,27 @@ pub fn renderable<'a>(root: &'a AstNode<'a>, format: Format, options: &Options) 
         Format::Html => html_renderable(root),
         Format::Xml => root.descendants().all(xml_renderable),
         Format::CommonMark => commonmark_tree_renderable(root, options),
+    }
+}
+
+pub fn pad_table_alignments<'a>(root: &'a AstNode<'a>) {
+    for node in root.descendants() {
+        if !matches!(node.data().value, NodeValue::Table(_)) {
+            continue;
+        }
+
+        let cells = node
+            .children()
+            .filter(|row| matches!(row.data().value, NodeValue::TableRow(_)))
+            .map(|row| row.children().count())
+            .max()
+            .unwrap_or(0);
+
+        if let NodeValue::Table(ref mut table) = node.data_mut().value {
+            if table.alignments.len() < cells {
+                table.alignments.resize(cells, TableAlignment::None);
+            }
+        }
     }
 }
 
