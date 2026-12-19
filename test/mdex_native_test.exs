@@ -590,10 +590,16 @@ defmodule MDExNativeTest do
       ]
 
       grid_cell = fn s, column ->
-        %MDEx.GridTableCell{column: column, nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: s}]}]}
+        %MDEx.GridTableCell{
+          column: column,
+          nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: s}]}]
+        }
       end
 
-      grid = fn columns, cells -> %MDEx.GridTable{columns: columns, nodes: [%MDEx.GridTableRow{nodes: cells}]} end
+      grid = fn columns, cells ->
+        %MDEx.GridTable{columns: columns, nodes: [%MDEx.GridTableRow{nodes: cells}]}
+      end
+
       no_columns = grid.([], [grid_cell.("a", 0)])
       short_columns = grid.([%MDEx.GridTableColumn{}], [grid_cell.("a", 0), grid_cell.("b", 1)])
       widths = [render: [grid_table_widths: true]]
@@ -607,17 +613,25 @@ defmodule MDExNativeTest do
          "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>"},
         {:to_html, %MDEx.Table{alignments: [:center], num_columns: 1, nodes: rows}, [],
          "<table>\n<thead>\n<tr>\n<th align=\"center\">a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"center\">c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>"},
-        {:to_html, %MDEx.Table{alignments: [:left, :right, :center], num_columns: 3, nodes: rows}, [],
+        {:to_html, %MDEx.Table{alignments: [:left, :right, :center], num_columns: 3, nodes: rows},
+         [],
          "<table>\n<thead>\n<tr>\n<th align=\"left\">a</th>\n<th align=\"right\">b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"left\">c</td>\n<td align=\"right\">d</td>\n</tr>\n</tbody>\n</table>"},
         {:to_xml, %MDEx.Table{nodes: rows}, [], xml.("")},
-        {:to_xml, %MDEx.Table{alignments: [:center], num_columns: 1, nodes: rows}, [], xml.(" align=\"center\"")},
-        {:to_html, no_columns, [], "<table>\n<tbody>\n<tr>\n<td>a</td>\n</tr>\n</tbody>\n</table>"},
-        {:to_html, short_columns, [], "<table>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"},
+        {:to_xml, %MDEx.Table{alignments: [:center], num_columns: 1, nodes: rows}, [],
+         xml.(" align=\"center\"")},
+        {:to_html, no_columns, [],
+         "<table>\n<tbody>\n<tr>\n<td>a</td>\n</tr>\n</tbody>\n</table>"},
+        {:to_html, short_columns, [],
+         "<table>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"},
         {:to_html, no_columns, widths,
          "<table>\n<colgroup>\n</colgroup>\n<tbody>\n<tr>\n<td>a</td>\n</tr>\n</tbody>\n</table>"},
         {:to_html, short_columns, widths,
          "<table>\n<colgroup>\n<col style=\"width:NaN%\" />\n</colgroup>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"},
-        {:to_html, grid.([%MDEx.GridTableColumn{alignment: :center}], [grid_cell.("a", 0), grid_cell.("b", 5_000_000_000)]), [],
+        {:to_html,
+         grid.([%MDEx.GridTableColumn{alignment: :center}], [
+           grid_cell.("a", 0),
+           grid_cell.("b", 5_000_000_000)
+         ]), [],
          "<table>\n<tbody>\n<tr>\n<td align=\"center\">a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"}
       ]
 
