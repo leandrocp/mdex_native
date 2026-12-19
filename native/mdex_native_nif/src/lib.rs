@@ -457,13 +457,13 @@ fn document_to_xml_with_options<'a>(
 }
 
 #[cfg_attr(not(test), rustler::nif(schedule = "DirtyCpu"))]
-pub fn text_to_anchor(text: &str) -> String {
-    Anchorizer::new().anchorize(text)
+pub fn text_to_anchor(text: Binary) -> String {
+    Anchorizer::new().anchorize(&String::from_utf8_lossy(text.as_slice()))
 }
 
 #[cfg_attr(not(test), rustler::nif)]
-pub fn dangerous_url(url: &str) -> bool {
-    comrak::html::dangerous_url(url)
+pub fn dangerous_url(url: Binary) -> bool {
+    comrak::html::dangerous_url(&String::from_utf8_lossy(url.as_slice()))
 }
 
 #[cfg_attr(not(test), rustler::nif(schedule = "DirtyCpu"))]
