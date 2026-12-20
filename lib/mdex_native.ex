@@ -123,7 +123,7 @@ defmodule MDExNative do
 
   @typedoc """
   Deprecated: use `t:MDEx.Options.sanitize_options/0`. Keyword options for Ammonia's builder,
-  as the deprecated `MDExNative.Ammonia.safe_html/2` takes them.
+  as `MDExNative.Ammonia.safe_html/2` takes them.
 
   Keys map to Ammonia builder operations. For keys with `set`, `add`, and `rm`
   variants, the base key replaces the default set, `add_*` appends to it, and
