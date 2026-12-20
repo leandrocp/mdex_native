@@ -2,8 +2,6 @@ defmodule MDExNative.Ammonia do
   @moduledoc ~S"""
   HTML sanitization powered by the Rust `ammonia` crate.
 
-  `safe_html/2` is deprecated: use `MDExNative.safe_html(html, escape: [content: false])` instead.
-
   See the [Sanitization](sanitization.html) guide for Markdown rendering and
   raw HTML behavior.
   """
