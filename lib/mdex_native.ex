@@ -210,7 +210,8 @@ defmodule MDExNative do
     - `:content` - escapes the full sanitized HTML string. Defaults to `true`.
     - `:curly_braces_in_code` - escapes `{` and `}` inside `<code>` tags. Defaults to `true`.
 
-  An unknown option, at the top level or inside `:escape`, raises `ArgumentError`.
+  An unknown option, at the top level or inside `:escape`, or options that are not a keyword list,
+  raise `NimbleOptions.ValidationError`, the same as `MDEx.safe_html/2`.
 
   ## Examples
 
@@ -241,9 +242,9 @@ defmodule MDExNative do
 
   """
   @spec safe_html(html(), safe_html_options() | MDEx.Parser.safe_html_options()) :: html()
-  def safe_html(html, options \\ []) when is_binary(html) and is_list(options) do
-    options = Keyword.validate!(options, sanitize: :clean, escape: [])
-    escape = Keyword.validate!(options[:escape], content: true, curly_braces_in_code: true)
+  def safe_html(html, options \\ []) when is_binary(html) do
+    options = validate_safe_html_keys!(options, sanitize: :clean, escape: [])
+    escape = validate_safe_html_keys!(options[:escape], content: true, curly_braces_in_code: true)
     sanitize = if options[:sanitize] == false, do: nil, else: options[:sanitize]
 
     MDExNative.Native.safe_html(
@@ -252,6 +253,23 @@ defmodule MDExNative do
       escape[:content],
       escape[:curly_braces_in_code]
     )
+  end
+
+  @spec validate_safe_html_keys!(MDEx.InvalidInputError.input(), keyword()) :: keyword()
+  defp validate_safe_html_keys!(options, defaults) do
+    unless Keyword.keyword?(options) do
+      raise NimbleOptions.ValidationError,
+        value: options,
+        message: "expected options to be a keyword list, got: #{inspect(options)}"
+    end
+
+    case Keyword.validate(options, defaults) do
+      {:ok, options} ->
+        options
+
+      {:error, [key | _keys]} ->
+        raise NimbleOptions.ValidationError, key: key, message: "unknown option #{inspect(key)}"
+    end
   end
 
   @doc ~S"""
@@ -279,16 +297,22 @@ defmodule MDExNative do
   @spec parse_document(markdown(), MDExNative.options()) ::
           {:ok, MDEx.Parser.document()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
-  def parse_document(markdown, options \\ []) when is_binary(markdown) do
+  def parse_document(markdown, options \\ [])
+
+  def parse_document(markdown, options) when is_binary(markdown) do
     MDExNative.Render.parse_document(markdown, options)
+  rescue
+    error in ArgumentError -> syntax_highlight_error(error, __STACKTRACE__)
   end
+
+  def parse_document(source, options), do: invalid_type(source, options)
 
   @doc """
   Same as `parse_document/2` but raises the error instead of returning it.
   """
   @spec parse_document!(markdown(), MDExNative.options()) ::
           MDEx.Parser.document()
-  def parse_document!(markdown, options \\ []) when is_binary(markdown) do
+  def parse_document!(markdown, options \\ []) do
     markdown |> parse_document(options) |> unwrap!()
   end
 
@@ -367,17 +391,23 @@ defmodule MDExNative do
 
   def to_html(markdown, options) when is_binary(markdown) do
     markdown |> MDExNative.Render.markdown_to_html(options) |> trim_line_ending()
+  rescue
+    error in ArgumentError -> syntax_highlight_error(error, __STACKTRACE__)
   end
 
   def to_html(document, options) when is_map(document) do
     document |> MDExNative.Render.document_to_html(options) |> trim_line_ending()
+  rescue
+    error in ArgumentError -> syntax_highlight_error(error, __STACKTRACE__)
   end
+
+  def to_html(source, options), do: invalid_type(source, options)
 
   @doc """
   Same as `to_html/2` but raises the error instead of returning it.
   """
   @spec to_html!(markdown() | MDEx.Parser.document(), MDExNative.options()) :: html()
-  def to_html!(source, options \\ []) when is_binary(source) or is_map(source) do
+  def to_html!(source, options \\ []) do
     source |> to_html(options) |> unwrap!()
   end
 
@@ -403,17 +433,23 @@ defmodule MDExNative do
 
   def to_xml(markdown, options) when is_binary(markdown) do
     markdown |> MDExNative.Render.markdown_to_xml(options) |> trim_line_ending()
+  rescue
+    error in ArgumentError -> syntax_highlight_error(error, __STACKTRACE__)
   end
 
   def to_xml(document, options) when is_map(document) do
     document |> MDExNative.Render.document_to_xml(options) |> trim_line_ending()
+  rescue
+    error in ArgumentError -> syntax_highlight_error(error, __STACKTRACE__)
   end
+
+  def to_xml(source, options), do: invalid_type(source, options)
 
   @doc """
   Same as `to_xml/2` but raises the error instead of returning it.
   """
   @spec to_xml!(markdown() | MDEx.Parser.document(), MDExNative.options()) :: xml()
-  def to_xml!(source, options \\ []) when is_binary(source) or is_map(source) do
+  def to_xml!(source, options \\ []) do
     source |> to_xml(options) |> unwrap!()
   end
 
@@ -424,15 +460,21 @@ defmodule MDExNative do
   @spec to_markdown(MDEx.Parser.document(), MDExNative.options()) ::
           {:ok, markdown()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
-  def to_markdown(document, options \\ []) when is_map(document) do
+  def to_markdown(document, options \\ [])
+
+  def to_markdown(document, options) when is_map(document) do
     document |> MDExNative.Render.document_to_commonmark(options) |> trim_line_ending()
+  rescue
+    error in ArgumentError -> syntax_highlight_error(error, __STACKTRACE__)
   end
+
+  def to_markdown(source, options), do: invalid_type(source, options)
 
   @doc """
   Same as `to_markdown/2` but raises the error instead of returning it.
   """
   @spec to_markdown!(MDEx.Parser.document(), MDExNative.options()) :: markdown()
-  def to_markdown!(document, options \\ []) when is_map(document) do
+  def to_markdown!(document, options \\ []) do
     document |> to_markdown(options) |> unwrap!()
   end
 
@@ -477,6 +519,25 @@ defmodule MDExNative do
         when value: String.t() | MDEx.Parser.document() | MDExNative.Options.t()
   defp unwrap!({:ok, value}), do: value
   defp unwrap!({:error, error}), do: raise(error)
+
+  @spec syntax_highlight_error(ArgumentError.t(), Exception.stacktrace()) ::
+          {:error, NimbleOptions.ValidationError.t()} | no_return()
+  defp syntax_highlight_error(
+         %ArgumentError{message: "invalid value for :syntax_highlight option: " <> _ = message},
+         _stacktrace
+       ) do
+    {:error, %NimbleOptions.ValidationError{key: :syntax_highlight, message: message}}
+  end
+
+  defp syntax_highlight_error(error, stacktrace), do: reraise(error, stacktrace)
+
+  @spec invalid_type(MDEx.InvalidInputError.input(), MDExNative.options()) ::
+          {:error, NimbleOptions.ValidationError.t() | MDEx.InvalidInputError.t()}
+  defp invalid_type(source, options) do
+    with {:ok, _options} <- MDExNative.Options.validate(options) do
+      {:error, MDEx.InvalidInputError.exception(reason: :invalid_type, found: source)}
+    end
+  end
 
   @spec trim_line_ending({:ok, String.t()} | {:error, error}) ::
           {:ok, String.t()} | {:error, error}
