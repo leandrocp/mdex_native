@@ -441,7 +441,7 @@ defmodule MDExNative.Comrak do
   @spec legacy_syntax_highlight(map()) :: map()
   defdelegate legacy_syntax_highlight(options), to: MDExNative.SyntaxHighlight, as: :legacy
 
-  @spec comrak_result({:ok, String.t() | MDEx.Parser.document()} | {:error, Exception.t()}) ::
+  @spec comrak_result({:ok, String.t() | MDEx.Root.t()} | {:error, Exception.t()}) ::
           {:ok, String.t() | MDExNative.Comrak.Document.t()}
           | {:error,
              NimbleOptions.ValidationError.t()

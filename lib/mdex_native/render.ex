@@ -11,10 +11,10 @@ defmodule MDExNative.Render do
 
   @spec call(
           nif(),
-          String.t() | MDEx.Parser.document(),
+          String.t() | MDEx.Root.t(),
           MDExNative.Options.input() | MDEx.Options.t()
         ) ::
-          {:ok, String.t() | MDEx.Parser.document()}
+          {:ok, String.t() | MDEx.Root.t()}
           | {:error,
              NimbleOptions.ValidationError.t()
              | MDEx.Parser.markdown_error()
@@ -43,10 +43,10 @@ defmodule MDExNative.Render do
           | :lumis_not_enabled
           | :syntect_not_enabled
           | String.t()
-          | MDEx.Parser.document(),
-          String.t() | MDEx.Parser.document()
+          | MDEx.Root.t(),
+          String.t() | MDEx.Root.t()
         ) ::
-          {:ok, String.t() | MDEx.Parser.document()}
+          {:ok, String.t() | MDEx.Root.t()}
           | {:error, MDEx.Parser.markdown_error() | MDEx.Parser.document_error()}
   defp native_result({:error, {:lumis_error, reason}}, _input) do
     highlight_error("""
