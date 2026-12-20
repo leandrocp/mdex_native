@@ -81,9 +81,9 @@ defmodule MDExNativeTest do
 
       assert sourcepos.start == {1, 3}
       assert sourcepos.end == {1, 21}
-      assert MDExNative.to_html!(markdown, @options) == "<p>a  b</p>\n"
-      assert MDExNative.to_html!(document, @options) == "<p>a  b</p>\n"
-      assert MDExNative.to_markdown!(document, @options) == markdown
+      assert MDExNative.to_html!(markdown, @options) == "<p>a  b</p>"
+      assert MDExNative.to_html!(document, @options) == "<p>a  b</p>"
+      assert MDExNative.to_markdown!(document, @options) == String.trim_trailing(markdown, "\n")
 
       xml = MDExNative.to_xml!(markdown, @options)
       assert xml =~ ~s(<comment xml:space="preserve">inline &lt;secret&gt;</comment>)
@@ -98,20 +98,20 @@ defmodule MDExNativeTest do
       assert %{nodes: [%MultilineComment{closed: false, literal: "\nunfinished"}]} =
                document
 
-      assert MDExNative.to_markdown!(document, @options) == markdown <> "\n"
+      assert MDExNative.to_markdown!(document, @options) == markdown
       assert MDExNative.to_html!(document, @options) == ""
     end
 
     test "is opt-in and leaves comment syntax in code alone" do
-      assert MDExNative.to_html!("a %%hidden%% b") == "<p>a %%hidden%% b</p>\n"
+      assert MDExNative.to_html!("a %%hidden%% b") == "<p>a %%hidden%% b</p>"
 
       assert MDExNative.to_html!("a %%hidden%% b",
                extension: [ofm_comments: false]
              ) ==
-               "<p>a %%hidden%% b</p>\n"
+               "<p>a %%hidden%% b</p>"
 
       assert MDExNative.to_html!("`%%inline%%`\n\n```\n%%block%%\n```", @options) ==
-               "<p><code>%%inline%%</code></p>\n<pre><code>%%block%%\n</code></pre>\n"
+               "<p><code>%%inline%%</code></p>\n<pre><code>%%block%%\n</code></pre>"
     end
   end
 
@@ -148,7 +148,7 @@ defmodule MDExNativeTest do
         html =
           ~s(<div class="callout" data-callout="my-type" data-callout-metadata="a&amp;b" data-callout-fold="#{fold}">\n) <>
             "<div class=\"callout-title\">\n<strong>Title</strong>\n</div>\n" <>
-            "<div class=\"callout-content\">\n<p>Body</p>\n<ul>\n<li>item</li>\n</ul>\n</div>\n</div>\n"
+            "<div class=\"callout-content\">\n<p>Body</p>\n<ul>\n<li>item</li>\n</ul>\n</div>\n</div>"
 
         assert MDExNative.to_html!(markdown, @options) == html
         assert MDExNative.to_html!(document, @options) == html
@@ -209,16 +209,16 @@ defmodule MDExNativeTest do
                ]
              } = document
 
-      html = ~s(<p id="^abc-1">Some paragraph </p>\n<ul>\n<li id="^Up">item </li>\n</ul>\n)
+      html = ~s(<p id="^abc-1">Some paragraph </p>\n<ul>\n<li id="^Up">item </li>\n</ul>)
       assert MDExNative.to_html!(markdown, @options) == html
       assert MDExNative.to_html!(document, @options) == html
-      assert MDExNative.to_markdown!(document, @options) == markdown
+      assert MDExNative.to_markdown!(document, @options) == String.trim_trailing(markdown, "\n")
 
       assert MDExNative.to_xml!(document, @options) =~
                ~s(<block_id name="abc-1" />)
 
       assert MDExNative.to_html!(markdown) ==
-               "<p>Some paragraph ^abc-1</p>\n<ul>\n<li>item ^Up</li>\n</ul>\n"
+               "<p>Some paragraph ^abc-1</p>\n<ul>\n<li>item ^Up</li>\n</ul>"
     end
   end
 
@@ -342,10 +342,10 @@ defmodule MDExNativeTest do
              } = document
 
       assert MDExNative.to_html!(document, options) ==
-               ~s(<p><a href="https://x.com" title="T">foo bar</a></p>\n)
+               ~s(<p><a href="https://x.com" title="T">foo bar</a></p>)
 
       assert MDExNative.to_markdown!(document, options) ==
-               ~s{[Foo Bar]: https://x.com "T"\n\n[foo bar](https://x.com "T")\n}
+               ~s{[Foo Bar]: https://x.com "T"\n\n[foo bar](https://x.com "T")}
     end
 
     test "stay in block quotes and list items with the label as written" do
@@ -364,7 +364,7 @@ defmodule MDExNativeTest do
              } = document = MDExNative.parse_document!(markdown, options)
 
       assert MDExNative.to_markdown!(document, options) ==
-               ~s(> [a\\]b]: /u "q\\"t"\n\n- [c]: /v\n)
+               ~s(> [a\\]b]: /u "q\\"t"\n\n- [c]: /v)
     end
 
     test "built in Elixir write a normalized label and leave resolved links alone" do
@@ -379,10 +379,10 @@ defmodule MDExNativeTest do
       }
 
       assert MDExNative.to_html!(document) ==
-               ~s(<p><a href="/old">foo bar</a></p>\n)
+               ~s(<p><a href="/old">foo bar</a></p>)
 
       assert MDExNative.to_markdown!(document) ==
-               ~s{[Foo Bar]: /new "T"\n\n[foo bar](/old)\n}
+               ~s{[Foo Bar]: /new "T"\n\n[foo bar](/old)}
 
       assert MDExNative.to_xml!(document) =~
                ~s(<link_reference_definition label="Foo Bar" destination="/new" title="T" />)
@@ -407,10 +407,10 @@ defmodule MDExNativeTest do
                ]
              } = document
 
-      html = ~s(<div data-math-style="display">\nx = *1*\n\ny\n</div>\n)
+      html = ~s(<div data-math-style="display">\nx = *1*\n\ny\n</div>)
       assert MDExNative.to_html!(markdown, @options) == html
       assert MDExNative.to_html!(document, @options) == html
-      assert MDExNative.to_markdown!(document, @options) == markdown
+      assert MDExNative.to_markdown!(document, @options) == String.trim_trailing(markdown, "\n")
     end
 
     test "run to the end of the document when unclosed" do
@@ -433,12 +433,12 @@ defmodule MDExNativeTest do
     document = %{nodes: [heading, nested], sourcepos: %MDEx.Sourcepos{}}
     bare = %{document | nodes: [heading, %{nodes: [paragraph], sourcepos: %MDEx.Sourcepos{}}]}
 
-    assert MDExNative.to_html(document, []) == {:ok, "<h1>t</h1>\n<p>inner</p>\n"}
-    assert MDExNative.to_markdown(document, []) == {:ok, "# t\n\ninner\n"}
+    assert MDExNative.to_html(document, []) == {:ok, "<h1>t</h1>\n<p>inner</p>"}
+    assert MDExNative.to_markdown(document, []) == {:ok, "# t\n\ninner"}
 
     assert MDExNative.to_xml(document, []) ==
              {:ok,
-              "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">t</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <text xml:space=\"preserve\">inner</text>\n    </paragraph>\n  </document>\n</document>\n"}
+              "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">t</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <text xml:space=\"preserve\">inner</text>\n    </paragraph>\n  </document>\n</document>"}
 
     for function <- [:to_html, :to_xml, :to_markdown] do
       assert {:error, %MDEx.DecodeError{}} = apply(MDExNative, function, [bare, []])
@@ -475,7 +475,7 @@ defmodule MDExNativeTest do
           nodes: [%Heading{nodes: [%Text{literal: "x"}], level: level}]
         }
 
-        assert MDExNative.to_html!(document) == "<h#{level}>x</h#{level}>\n"
+        assert MDExNative.to_html!(document) == "<h#{level}>x</h#{level}>"
       end
     end
 
@@ -618,11 +618,11 @@ defmodule MDExNativeTest do
                } = document
 
         html =
-          ~s(<p><a href="page" data-wikilink="true">Label</a> <a href="page" data-wikilink="true">Label</a></p>\n)
+          ~s(<p><a href="page" data-wikilink="true">Label</a> <a href="page" data-wikilink="true">Label</a></p>)
 
         assert MDExNative.to_html!(markdown, options) == html
         assert MDExNative.to_html!(document, options) == html
-        assert MDExNative.to_markdown!(document, options) == markdown <> "\n"
+        assert MDExNative.to_markdown!(document, options) == markdown
 
         xml = MDExNative.to_xml!(markdown, options)
         assert xml =~ ~s(<wikilink destination="page" embed="true">)
@@ -632,7 +632,7 @@ defmodule MDExNativeTest do
         ignore = [extension: [{option, true}, {:wikilinks_ignore_embeds, true}]]
 
         assert MDExNative.to_html!(markdown, ignore) ==
-                 ~s(<p>![[#{target}]] <a href="page" data-wikilink="true">Label</a></p>\n)
+                 ~s(<p>![[#{target}]] <a href="page" data-wikilink="true">Label</a></p>)
       end
     end
   end
@@ -664,7 +664,7 @@ defmodule MDExNativeTest do
       "<table>\n<thead>\n<tr>\n#{headers}</tr>\n</thead>\n<tbody>\n" <>
         "<tr>\n#{cells}</tr>\n<tr>\n#{cells}</tr>\n</tbody>\n</table>\n" <>
         "<table>\n<thead>\n<tr>\n<th align=\"center\">center</th>\n</tr>\n</thead>\n" <>
-        "<tbody>\n<tr>\n<td align=\"center\">last</td>\n</tr>\n</tbody>\n</table>\n"
+        "<tbody>\n<tr>\n<td align=\"center\">last</td>\n</tr>\n</tbody>\n</table>"
 
     assert MDExNative.to_html!(markdown, options) == expected
     document = MDExNative.parse_document!(markdown, options)
@@ -677,7 +677,7 @@ defmodule MDExNativeTest do
            ) ==
              ~s(<h1 id="user-content-hello">Hello) <>
                ~s(<a href="#hello" aria-label="Link to heading 'Hello'" ) <>
-               ~s(data-heading-content="Hello" class="anchor"></a></h1>\n)
+               ~s(data-heading-content="Hello" class="anchor"></a></h1>)
   end
 
   test "renders LaTeX-delimited math when math_latex is enabled" do
@@ -685,10 +685,10 @@ defmodule MDExNativeTest do
 
     assert MDExNative.to_html!(markdown, extension: [math_latex: true]) ==
              "<p>Inline <span data-math-style=\"inline\">1 + 2</span> and display " <>
-               "<span data-math-style=\"display\">x = y</span></p>\n"
+               "<span data-math-style=\"display\">x = y</span></p>"
 
     assert MDExNative.to_html!(markdown) ==
-             "<p>Inline (1 + 2) and display [x = y]</p>\n"
+             "<p>Inline (1 + 2) and display [x = y]</p>"
   end
 
   test "parses supported node attributes into the document AST" do
@@ -761,10 +761,10 @@ defmodule MDExNativeTest do
            ) ==
              ~s(<p><a href="https://example.com" id="docs" class="external" rel="nofollow">link</a> ) <>
                ~s(<code>code</code> ) <>
-               ~s(<img src="i.png" alt="i" width="1" /></p>\n)
+               ~s(<img src="i.png" alt="i" width="1" /></p>)
 
     assert MDExNative.to_html!(markdown, extension: extension) ==
-             ~s(<p><a href="https://example.com">link</a> <code>code</code> <img src="i.png" alt="i" /></p>\n)
+             ~s(<p><a href="https://example.com">link</a> <code>code</code> <img src="i.png" alt="i" /></p>)
   end
 
   test "renders node attributes on every supported node with render.attributes" do
@@ -788,7 +788,7 @@ defmodule MDExNativeTest do
     html =
       ~s(<h1 id="t" class="c">Title</h1>\n) <>
         ~s|<pre class="n" id="main"><code class="language-rust">fn main() {}\n</code></pre>\n| <>
-        ~s(<p><a href="/u" title="T" class="x">a</a> <code class="y">c</code> <img src="i.png" alt="i" width="1" /></p>\n)
+        ~s(<p><a href="/u" title="T" class="x">a</a> <code class="y">c</code> <img src="i.png" alt="i" width="1" /></p>)
 
     assert MDExNative.to_html!(markdown,
              extension: extension,
@@ -805,18 +805,18 @@ defmodule MDExNativeTest do
              render: [unsafe: true]
            ) ==
              ~s|<h1>Title</h1>\n<pre><code class="language-rust">fn main() {}\n</code></pre>\n| <>
-               ~s(<p><a href="/u" title="T" class="x">a</a> <code>c</code> <img src="i.png" alt="i" width="1" /></p>\n)
+               ~s(<p><a href="/u" title="T" class="x">a</a> <code>c</code> <img src="i.png" alt="i" width="1" /></p>)
 
     assert MDExNative.to_html!(markdown,
              extension: extension,
              render: [attributes: true]
            ) ==
              ~s|<h1>Title</h1>\n<pre><code class="language-rust">fn main() {}\n</code></pre>\n| <>
-               ~s(<p><a href="/u" title="T">a</a> <code>c</code> <img src="i.png" alt="i" /></p>\n)
+               ~s(<p><a href="/u" title="T">a</a> <code>c</code> <img src="i.png" alt="i" /></p>)
 
     assert MDExNative.to_markdown!(document, extension: extension) ==
              ~s|# Title {#t .c}\n\n```rust {#main .n}\nfn main() {}\n```\n\n| <>
-               ~s|[a](/u "T"){.x href="/v" title=O} `c`{.y} ![i](i.png){width=1}\n|
+               ~s|[a](/u "T"){.x href="/v" title=O} `c`{.y} ![i](i.png){width=1}|
   end
 
   test "renders node attributes set on a document, skipping unsafe keys" do
@@ -838,14 +838,14 @@ defmodule MDExNativeTest do
 
     for render <- [[unsafe: true], [unsafe: true, attributes: true]] do
       assert MDExNative.to_html!(document, render: render) ==
-               ~s(<p><a href="https://example.com" target="_blank">link</a></p>\n)
+               ~s(<p><a href="https://example.com" target="_blank">link</a></p>)
     end
 
     assert MDExNative.to_html!(document) ==
-             ~s(<p><a href="https://example.com">link</a></p>\n)
+             ~s(<p><a href="https://example.com">link</a></p>)
 
     assert MDExNative.to_markdown!(document, extension: [link_attributes: true]) ==
-             "[link](https://example.com){target=_blank}\n"
+             "[link](https://example.com){target=_blank}"
   end
 
   test "renders alerts with semantic HTML" do
@@ -858,18 +858,40 @@ defmodule MDExNativeTest do
              "<aside class=\"admonition note\">\n" <>
                "<p class=\"admonition-title\">Note</p>\n" <>
                "<p>Something of note</p>\n" <>
-               "</aside>\n"
+               "</aside>"
   end
 
   test "renders markdown with sanitize keyword options" do
     assert MDExNative.to_html!("<h1>Title</h1><p>Content</p>",
              render: [unsafe: true],
              sanitize: [rm_tags: ["h1"]]
-           ) == "Title<p>Content</p>\n"
+           ) == "Title<p>Content</p>"
+  end
+
+  test "render functions drop only the trailing line endings" do
+    greentext = [extension: [greentext: true]]
+
+    assert MDExNative.to_markdown!(MDExNative.parse_document!("> \n", greentext), greentext) ==
+             "> "
+
+    assert MDExNative.to_html!("") == ""
+    assert MDExNative.to_markdown!(MDExNative.parse_document!("")) == ""
+
+    document = MDExNative.parse_document!("a\r\n\r\n")
+
+    for result <- [
+          MDExNative.to_html!("a\r\n\r\n"),
+          MDExNative.to_xml!("a\r\n\r\n"),
+          MDExNative.to_html!(document),
+          MDExNative.to_xml!(document),
+          MDExNative.to_markdown!(document)
+        ] do
+      refute String.ends_with?(result, ["\r", "\n"])
+    end
   end
 
   test "render functions return rendered strings" do
-    assert MDExNative.to_html!("**bold**") == "<p><strong>bold</strong></p>\n"
+    assert MDExNative.to_html!("**bold**") == "<p><strong>bold</strong></p>"
     assert MDExNative.to_xml!("# Hello") =~ ~s(<heading level="1">)
   end
 
@@ -884,7 +906,7 @@ defmodule MDExNativeTest do
 
     assert MDExNative.to_html!(markdown) ==
              "<p>Inline <code>%{}</code>.</p>\n" <>
-               "<pre><code class=\"language-elixir\">%{}\n</code></pre>\n"
+               "<pre><code class=\"language-elixir\">%{}\n</code></pre>"
   end
 
   test "escapes curly braces in code when phoenix_heex is enabled" do
@@ -898,15 +920,15 @@ defmodule MDExNativeTest do
 
     assert MDExNative.to_html!(markdown, extension: [phoenix_heex: true]) ==
              "<p>Inline <code>%&lbrace;&rbrace;</code>.</p>\n" <>
-               "<pre><code class=\"language-elixir\">%&lbrace;&rbrace;\n</code></pre>\n"
+               "<pre><code class=\"language-elixir\">%&lbrace;&rbrace;\n</code></pre>"
   end
 
   test "renders parsed documents" do
     document = MDExNative.parse_document!("# Hello")
 
-    assert MDExNative.to_html!(document) == "<h1>Hello</h1>\n"
+    assert MDExNative.to_html!(document) == "<h1>Hello</h1>"
     assert MDExNative.to_xml!(document) =~ ~s(<heading level="1">)
-    assert MDExNative.to_markdown!(document) == "# Hello\n"
+    assert MDExNative.to_markdown!(document) == "# Hello"
   end
 
   test "to_html escapes curly braces in code only when phoenix_heex is enabled" do
@@ -921,10 +943,10 @@ defmodule MDExNativeTest do
     }
 
     assert MDExNative.to_html!(document) ==
-             "<pre><code class=\"language-elixir\">%{}\n</code></pre>\n"
+             "<pre><code class=\"language-elixir\">%{}\n</code></pre>"
 
     assert MDExNative.to_html!(document, extension: [phoenix_heex: true]) ==
-             "<pre><code class=\"language-elixir\">%&lbrace;&rbrace;\n</code></pre>\n"
+             "<pre><code class=\"language-elixir\">%&lbrace;&rbrace;\n</code></pre>"
   end
 
   test "parses a mixed markdown document and renders it from the document AST" do
@@ -1355,7 +1377,7 @@ defmodule MDExNativeTest do
     }
 
     assert MDExNative.to_html!(document, render: [unsafe: true], sanitize: nil) ==
-             "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>\n"
+             "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>"
   end
 
   test "to_html preserves Comrak escaped tag delimiter tokens" do
@@ -1374,7 +1396,7 @@ defmodule MDExNativeTest do
     }
 
     assert MDExNative.to_html!(document, render: [unsafe: true], sanitize: nil) ==
-             "<p>|spoiler|</p>\n"
+             "<p>|spoiler|</p>"
   end
 
   describe "escaped character spans" do
@@ -1409,7 +1431,7 @@ defmodule MDExNativeTest do
       xml = MDExNative.to_xml!(document, @escaped_options)
 
       assert MDExNative.to_markdown!(document, @escaped_options) ==
-               "\\*escaped\\*\n"
+               "\\*escaped\\*"
 
       assert xml =~ ~r{<escaped>\s*<text xml:space="preserve">\*</text>\s*</escaped>}
       refute xml =~ "<escaped />"
@@ -1421,10 +1443,10 @@ defmodule MDExNativeTest do
         nodes: [%Paragraph{nodes: [%Escaped{nodes: [%Text{literal: "*"}]}]}]
       }
 
-      assert MDExNative.to_markdown!(document, @escaped_options) == "\\*\n"
+      assert MDExNative.to_markdown!(document, @escaped_options) == "\\*"
 
       assert MDExNative.to_html!(document, @escaped_options) ==
-               "<p><span data-escaped-char>*</span></p>\n"
+               "<p><span data-escaped-char>*</span></p>"
     end
   end
 
@@ -1458,11 +1480,11 @@ defmodule MDExNativeTest do
     {:ok, document} = MDExNative.parse_document("# Hi")
     assert %{nodes: [%Heading{}]} = document
 
-    assert MDExNative.to_html("# Hi") == {:ok, "<h1>Hi</h1>\n"}
+    assert MDExNative.to_html("# Hi") == {:ok, "<h1>Hi</h1>"}
     assert {:ok, "<?xml" <> _} = MDExNative.to_xml("# Hi")
-    assert MDExNative.to_html(document) == {:ok, "<h1>Hi</h1>\n"}
+    assert MDExNative.to_html(document) == {:ok, "<h1>Hi</h1>"}
     assert {:ok, "<?xml" <> _} = MDExNative.to_xml(document)
-    assert MDExNative.to_markdown(document) == {:ok, "# Hi\n"}
+    assert MDExNative.to_markdown(document) == {:ok, "# Hi"}
 
     for engine <- [:lumis, :syntect] do
       options = [syntax_highlight: [engine: engine]]
@@ -1494,17 +1516,17 @@ defmodule MDExNativeTest do
 
   test "does not syntax highlight when syntax_highlight is absent" do
     assert MDExNative.to_html!(@code_block_markdown) ==
-             "<pre><code class=\"language-elixir\">IO.puts(&quot;Hello&quot;)\n</code></pre>\n"
+             "<pre><code class=\"language-elixir\">IO.puts(&quot;Hello&quot;)\n</code></pre>"
   end
 
   test "does not syntax highlight when syntax_highlight is nil" do
     assert MDExNative.to_html!(@code_block_markdown, syntax_highlight: nil) ==
-             "<pre><code class=\"language-elixir\">IO.puts(&quot;Hello&quot;)\n</code></pre>\n"
+             "<pre><code class=\"language-elixir\">IO.puts(&quot;Hello&quot;)\n</code></pre>"
   end
 
   test "does not syntax highlight when syntax_highlight is false" do
     assert MDExNative.to_html!(@code_block_markdown, syntax_highlight: false) ==
-             "<pre><code class=\"language-elixir\">IO.puts(&quot;Hello&quot;)\n</code></pre>\n"
+             "<pre><code class=\"language-elixir\">IO.puts(&quot;Hello&quot;)\n</code></pre>"
   end
 
   describe "safe_html/2" do

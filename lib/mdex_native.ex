@@ -80,16 +80,16 @@ defmodule MDExNative do
                ## Examples
 
                    iex> MDExNative.to_html("# Hello")
-                   {:ok, "<h1>Hello</h1>\n"}
+                   {:ok, "<h1>Hello</h1>"}
 
                    iex> MDExNative.to_html("- [x] done", extension: [tasklist: true])
-                   {:ok, "<ul>\n<li><input type=\"checkbox\" checked=\"\" disabled=\"\" /> done</li>\n</ul>\n"}
+                   {:ok, "<ul>\n<li><input type=\"checkbox\" checked=\"\" disabled=\"\" /> done</li>\n</ul>"}
 
                    iex> MDExNative.anchorize("Hello World")
                    "hello-world"
 
                    iex> MDExNative.to_html("Visible %%hidden%% text", extension: [ofm_comments: true])
-                   {:ok, "<p>Visible  text</p>\n"}
+                   {:ok, "<p>Visible  text</p>"}
                """
 
   @behaviour MDEx.Parser
@@ -280,11 +280,7 @@ defmodule MDExNative do
           {:ok, MDEx.Parser.document()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
   def parse_document(markdown, options \\ []) when is_binary(markdown) do
-    with {:ok, options} <- native_options(options) do
-      markdown
-      |> MDExNative.Native.parse_document(options)
-      |> native_result(markdown)
-    end
+    MDExNative.Render.parse_document(markdown, options)
   end
 
   @doc """
@@ -342,22 +338,22 @@ defmodule MDExNative do
   ## Examples
 
       iex> MDExNative.to_html("**bold**")
-      {:ok, "<p><strong>bold</strong></p>\n"}
+      {:ok, "<p><strong>bold</strong></p>"}
 
       iex> MDExNative.to_html("- [x] done", extension: [tasklist: true])
-      {:ok, "<ul>\n<li><input type=\"checkbox\" checked=\"\" disabled=\"\" /> done</li>\n</ul>\n"}
+      {:ok, "<ul>\n<li><input type=\"checkbox\" checked=\"\" disabled=\"\" /> done</li>\n</ul>"}
 
       iex> MDExNative.to_html("<h1>Title</h1><p>Content</p>", render: [unsafe: true], sanitize: [rm_tags: ["h1"]])
-      {:ok, "Title<p>Content</p>\n"}
+      {:ok, "Title<p>Content</p>"}
 
       # default disabled syntax highlighter
       iex> markdown = "```rust\nfn main() {}\n```"
       iex> MDExNative.to_html(markdown)
-      {:ok, "<pre><code class=\"language-rust\">fn main() {}\n</code></pre>\n"}
+      {:ok, "<pre><code class=\"language-rust\">fn main() {}\n</code></pre>"}
 
       iex> {:ok, document} = MDExNative.parse_document("# Hello")
       iex> MDExNative.to_html(document)
-      {:ok, "<h1>Hello</h1>\n"}
+      {:ok, "<h1>Hello</h1>"}
 
   """
   @impl true
@@ -370,19 +366,11 @@ defmodule MDExNative do
   def to_html(source, options \\ [])
 
   def to_html(markdown, options) when is_binary(markdown) do
-    with {:ok, options} <- native_options(options) do
-      markdown
-      |> MDExNative.Native.markdown_to_html_with_options(options)
-      |> native_result(markdown)
-    end
+    markdown |> MDExNative.Render.markdown_to_html(options) |> trim_line_ending()
   end
 
   def to_html(document, options) when is_map(document) do
-    with {:ok, options} <- native_options(options) do
-      document
-      |> MDExNative.Native.document_to_html_with_options(options)
-      |> native_result(document)
-    end
+    document |> MDExNative.Render.document_to_html(options) |> trim_line_ending()
   end
 
   @doc """
@@ -399,10 +387,10 @@ defmodule MDExNative do
   ## Examples
 
       iex> MDExNative.to_xml("# Hello")
-      {:ok, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">Hello</text>\n  </heading>\n</document>\n"}
+      {:ok, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">Hello</text>\n  </heading>\n</document>"}
 
       iex> MDExNative.to_xml("# Hello", render: [sourcepos: true])
-      {:ok, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-1:7\" level=\"1\">\n    <text sourcepos=\"1:3-1:7\" xml:space=\"preserve\">Hello</text>\n  </heading>\n</document>\n"}
+      {:ok, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-1:7\" level=\"1\">\n    <text sourcepos=\"1:3-1:7\" xml:space=\"preserve\">Hello</text>\n  </heading>\n</document>"}
   """
   @impl true
   @spec to_xml(markdown() | MDEx.Parser.document(), MDExNative.options()) ::
@@ -414,19 +402,11 @@ defmodule MDExNative do
   def to_xml(source, options \\ [])
 
   def to_xml(markdown, options) when is_binary(markdown) do
-    with {:ok, options} <- native_options(options) do
-      markdown
-      |> MDExNative.Native.markdown_to_xml_with_options(options)
-      |> native_result(markdown)
-    end
+    markdown |> MDExNative.Render.markdown_to_xml(options) |> trim_line_ending()
   end
 
   def to_xml(document, options) when is_map(document) do
-    with {:ok, options} <- native_options(options) do
-      document
-      |> MDExNative.Native.document_to_xml_with_options(options)
-      |> native_result(document)
-    end
+    document |> MDExNative.Render.document_to_xml(options) |> trim_line_ending()
   end
 
   @doc """
@@ -445,11 +425,7 @@ defmodule MDExNative do
           {:ok, markdown()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
   def to_markdown(document, options \\ []) when is_map(document) do
-    with {:ok, options} <- native_options(options) do
-      document
-      |> MDExNative.Native.document_to_commonmark_with_options(options)
-      |> native_result(document)
-    end
+    document |> MDExNative.Render.document_to_commonmark(options) |> trim_line_ending()
   end
 
   @doc """
@@ -497,89 +473,22 @@ defmodule MDExNative do
     MDExNative.Native.dangerous_url(url)
   end
 
-  @spec native_options(MDExNative.options()) ::
-          {:ok, MDExNative.Options.t()} | {:error, NimbleOptions.ValidationError.t()}
-  defp native_options(options) do
-    MDExNative.Application.configure_lumis_store()
-    MDExNative.Options.native(options)
-  end
-
-  @spec native_result(
-          {:error,
-           {:lumis_error, String.t()}
-           | {:parse_time_exceeded, pos_integer()}
-           | {:parse_memory_exceeded, pos_integer()}
-           | :invalid_utf8
-           | :invalid_document}
-          | :lumis_not_enabled
-          | :syntect_not_enabled
-          | String.t()
-          | MDEx.Parser.document(),
-          String.t() | MDEx.Parser.document()
-        ) ::
-          {:ok, String.t() | MDEx.Parser.document()}
-          | {:error, MDEx.Parser.markdown_error() | MDEx.Parser.document_error()}
-  defp native_result({:error, {:lumis_error, reason}}, _input) do
-    highlight_error("""
-    Lumis failed to highlight a code block.
-
-    #{reason}
-
-    """)
-  end
-
-  defp native_result({:error, {:parse_time_exceeded, parse_time}}, _input),
-    do: {:error, %MDEx.ParseTimeExceededError{parse_time: parse_time}}
-
-  defp native_result({:error, {:parse_memory_exceeded, parse_memory}}, _input),
-    do: {:error, %MDEx.ParseMemoryExceededError{parse_memory: parse_memory}}
-
-  defp native_result(:lumis_not_enabled, _input), do: highlight_error(lumis_not_enabled_message())
-
-  defp native_result(:syntect_not_enabled, _input) do
-    highlight_error("""
-    Syntect is not enabled.
-
-    Comrak tried to syntax highlight a code block with Syntect, but this NIF was not compiled with Syntect support.
-
-    Enable it in your config:
-
-        config :mdex_native, syntax_highlighter: :syntect
-
-    """)
-  end
-
-  defp native_result({:error, :invalid_utf8}, markdown),
-    do: {:error, MDEx.InvalidInputError.exception(reason: :invalid_utf8, found: markdown)}
-
-  defp native_result({:error, :invalid_document}, document),
-    do: {:error, %MDEx.DecodeError{document: document}}
-
-  defp native_result(value, _input), do: {:ok, value}
-
-  @spec highlight_error(String.t()) :: {:error, MDEx.SyntaxHighlightError.t()}
-  defp highlight_error(message), do: {:error, %MDEx.SyntaxHighlightError{message: message}}
-
   @spec unwrap!({:ok, value} | {:error, Exception.t()}) :: value
         when value: String.t() | MDEx.Parser.document() | MDExNative.Options.t()
   defp unwrap!({:ok, value}), do: value
   defp unwrap!({:error, error}), do: raise(error)
 
-  @spec lumis_not_enabled_message() :: String.t()
-  defp lumis_not_enabled_message do
-    """
-    Lumis is not enabled.
+  @spec trim_line_ending({:ok, String.t()} | {:error, error}) ::
+          {:ok, String.t()} | {:error, error}
+        when error: Exception.t()
+  defp trim_line_ending({:ok, result}) do
+    size = byte_size(result) - 2
 
-    Comrak tried to syntax highlight a code block with Lumis, but this NIF was not compiled with Lumis support.
-
-    Enable it in your config:
-
-        config :mdex_native, syntax_highlighter: :lumis
-
-    And add a parser package to your deps for every language you highlight:
-
-        {:lumis_wasm_elixir, "~> 0.26"}
-
-    """
+    case result do
+      <<_::binary-size(^size), ">\n">> -> {:ok, binary_part(result, 0, size + 1)}
+      _ -> {:ok, :string.trim(result, :trailing, [~c"\r\n" | ~c"\n\r"])}
+    end
   end
+
+  defp trim_line_ending(error), do: error
 end
