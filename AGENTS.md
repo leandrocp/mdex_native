@@ -11,3 +11,7 @@ Options:
 - `MDExNative.Options` builds its schema, struct, docs and checks from that file. A new option also needs its field in `native/mdex_native_nif/src/types/options.rs`, in its `Decoder`, its `apply` and `decoded_options/2`; the test of `MDExNative.Native.decoded_options/1` fails until the option is decoded and applied.
 - Every function takes a keyword list, a map or `%MDExNative.Options{}`, and never validates a struct again.
 - This package depends on no other parser package, in any Mix environment, and names none in code, docs or the changelog.
+
+Code:
+
+- A deprecated function says so only through `@deprecated "Use X instead."` on the function, so every caller gets a compile warning. Never write a deprecation note for a function in a `@moduledoc`, a `@doc`, a `@typedoc` or the README. Only a whole deprecated module keeps `@moduledoc deprecated:`, because Elixir has no `@deprecated` for modules.
