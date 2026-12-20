@@ -154,18 +154,21 @@ defmodule MDExNative.Options do
   @doc """
   The options contract shared with MDEx.
   """
+  @deprecated "Use MDEx.Options.contract/0 instead."
   @spec contract() :: %{required(atom()) => keyword()}
   def contract, do: @contract
 
   @doc """
   The `NimbleOptions` schema of the options.
   """
+  @deprecated "Use MDEx.Options.schema/0 instead."
   @spec schema() :: NimbleOptions.t()
   def schema, do: @schema
 
   @doc """
   Validates `options` and returns them as a struct, with comrak's default for every option left out.
   """
+  @deprecated "Use MDEx.Options.validate/1 instead."
   @spec validate(input()) ::
           {:ok, t()} | {:error, NimbleOptions.ValidationError.t()}
   def validate(%__MODULE__{} = options), do: {:ok, options}
@@ -182,6 +185,7 @@ defmodule MDExNative.Options do
   @doc """
   Same as `validate/1`, but raises `NimbleOptions.ValidationError`.
   """
+  @deprecated "Use MDEx.Options.validate!/1 instead."
   @spec validate!(input()) :: t()
   def validate!(options) do
     case validate(options) do
