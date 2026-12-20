@@ -60,11 +60,10 @@ This also works with custom sanitizer options:
 MDExNative.to_html!(
   "<h1>Title</h1><p>Content</p>",
   render: [unsafe: true],
-  sanitize: [rm_tags: ["h1"]],
-  escape: [content: false]
+  sanitize: [rm_tags: ["h1"]]
 )
 
-#=> "Title<p>Content</p>\n"
+#=> "Title<p>Content</p>"
 ```
 
 ## Custom sanitizer options
