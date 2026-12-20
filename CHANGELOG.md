@@ -1,6 +1,6 @@
 # Changelog
 
-Use this release with MDEx 0.16.0 or later. MDEx 0.15.2 and earlier define the modules that this release takes from mdex_core, so `mix release` stops with `Duplicated modules` and some errors raise `KeyError`. To avoid this, run `mix deps.update mdex` to get MDEx 0.15.3, which keeps mdex_native 0.4.0. Or add `{:mdex_native, "0.4.0"}` to your `mix.exs`.
+Use this release with MDEx 0.16.0 or later.
 
 ### Breaking Changes
 
@@ -8,20 +8,19 @@ Use this release with MDEx 0.16.0 or later. MDEx 0.15.2 and earlier define the m
 
 ### Features
 
-- `MDExNative` implements the `MDEx.Parser` behaviour of mdex_core. It has the names of MDEx: `to_html/2` and `to_xml/2` take Markdown or a document, `to_markdown/2` takes a document, and each has a bang variant. With `validate_options!/1` and `parse_document/2`, they return the `MDEx` node structs and exceptions. They return `{:error, %NimbleOptions.ValidationError{}}` for invalid options and `{:error, %MDEx.InvalidInputError{reason: :invalid_type}}` for a source of the wrong type, and the bang variants raise that exception. `to_html/2`, `to_xml/2` and `to_markdown/2` also take a node or a non-empty list of nodes, such as `%MDEx.Heading{}`, and render it as a document that holds it, as MDEx does.
-- Add `MDExNative.safe_html/1` and `MDExNative.safe_html/2`, which sanitize HTML with Ammonia and take the options and defaults of `MDEx.safe_html/2`: `escape: [content: true, curly_braces_in_code: true]`, and `sanitize: false` as `nil`.
+- Implement MDEx.Parser and deprecate MDExNative.Comrak in [\#193](https://github.com/leandrocp/mdex_native/pull/193). To migrate, call the function of the same name on `MDExNative` and match on the `MDEx` structs and exceptions.
+- Add `MDExNative.safe_html/1` and deprecate `MDExNative.Ammonia.safe_html/2` in [\#194](https://github.com/leandrocp/mdex_native/pull/194). To migrate, call `MDExNative.safe_html/2`.
+- Add to_html, to_xml and to_markdown in [\#195](https://github.com/leandrocp/mdex_native/pull/195)
+- Take MDEx's safe_html/2 options and defaults in [\#196](https://github.com/leandrocp/mdex_native/pull/196). To migrate, replace `MDExNative.Ammonia.safe_html(html, opts)` with `MDExNative.safe_html(html, escape: [content: false])`, and write `escape_content:` and `escape_curly_braces_in_code:` as `escape: [content: ..., curly_braces_in_code: ...]`.
+- Drop the trailing newline from rendered output in [\#197](https://github.com/leandrocp/mdex_native/pull/197)
+- Return InvalidInputError for a source of the wrong type in [\#198](https://github.com/leandrocp/mdex_native/pull/198)
+- Render a node or a list of nodes as a document in [\#199](https://github.com/leandrocp/mdex_native/pull/199)
 
 ### Bug Fixes
 
-- `MDExNative.anchorize/1` and `MDExNative.dangerous_url?/1` return a result for a binary that is not valid UTF-8, as mdex_pure does, where they raised `ArgumentError`.
-- A hand-built document that stopped the NIF with `ErlangError` (`:nif_panicked`) returns `{:error, %MDEx.DecodeError{}}`, as mdex_pure does: a `MDEx.TableCell` outside a `MDEx.TableRow` of a `MDEx.Table` or a `MDEx.GridTableCell` outside a `MDEx.GridTableRow` of a `MDEx.GridTable` in HTML, a `MDEx.TableCell` directly in the document in XML, a `MDEx.ListItem` outside a `MDEx.List` or a `MDEx.DescriptionDetails` outside a `MDEx.DescriptionList` in Markdown, and a `:nodes` that is an improper list. A hand-built `MDEx.Table` with fewer `alignments` than cells in a row, or a `MDEx.GridTable` with fewer `columns` than its cells read, renders to HTML, and the `MDEx.Table` also to XML, with no alignment for a missing entry.
-- `MDExNative.to_markdown/2` with `extension: [grid_table: true]` returns `{:error, %MDEx.DecodeError{}}` for a hand-built `MDEx.GridTable` whose cells comrak cannot lay out, where it stopped the NIF with `ErlangError` or rendered text that depends on the cell's content: a cell with `colspan: 0` or `rowspan: 0`, a cell past the last of its `columns` or its rows, or an aligned column that starts where the cells on the table's alignment line end.
-
-### Deprecations
-
-- `MDExNative.Comrak`, its `MDExNative.Comrak.*` node structs and the `MDExNative.InvalidInputError`, `MDExNative.ParseTimeExceededError`, `MDExNative.ParseMemoryExceededError` and `MDExNative.SyntaxHighlightError` exceptions are deprecated. They keep working as in 0.4.0. To migrate, call `MDExNative.to_html/2` in place of `markdown_to_html/2` and `document_to_html/2`, `MDExNative.to_xml/2` in place of `markdown_to_xml/2` and `document_to_xml/2`, `MDExNative.to_markdown/2` in place of `document_to_commonmark/2`, and the function of the same name on `MDExNative` for the others, and match on the `MDEx` structs and exceptions. The new functions drop the trailing line ending of the result, as MDEx does, so they return one `\n` less than the deprecated ones.
-- `MDExNative.Options` is deprecated with `MDExNative.Comrak`, which still takes it. The functions of `MDExNative` take `MDEx.Options` from mdex_core, as a struct, a keyword list or a map. To migrate, replace `MDExNative.Options.validate!/1` with `MDEx.Options.validate!/1`.
-- `MDExNative.Ammonia.safe_html/2` is deprecated. It keeps working as in 0.4.0. To migrate, call `MDExNative.safe_html(html, escape: [content: false])`, which returns the same HTML, and write `escape_content:` and `escape_curly_braces_in_code:` as `escape: [content: ..., curly_braces_in_code: ...]`.
+- Take invalid UTF-8 in anchorize/1 and dangerous_url?/1 in [\#203](https://github.com/leandrocp/mdex_native/pull/203)
+- Return DecodeError for a node outside its parent in [\#204](https://github.com/leandrocp/mdex_native/pull/204)
+- Return DecodeError for grid tables that comrak cannot lay out in to_markdown in [\#205](https://github.com/leandrocp/mdex_native/pull/205)
 
 ## [0.4.0](https://github.com/leandrocp/mdex_native/compare/v0.3.8...v0.4.0) (2026-12-16)
 
