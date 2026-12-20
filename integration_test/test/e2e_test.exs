@@ -69,7 +69,6 @@ defmodule MDExNative.Integration.E2ETest do
 
     copy_project_path!("lib", destination)
     copy_project_path!("mix.exs", destination)
-    copy_project_path!("priv/options.exs", destination)
     copy_project_path!("README.md", destination)
     copy_project_path!("LICENSE.md", destination)
     copy_project_path!("CHANGELOG.md", destination)
