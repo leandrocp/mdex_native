@@ -280,7 +280,7 @@ defmodule MDExNative do
           {:ok, MDEx.Parser.document()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
   def parse_document(markdown, options \\ []) when is_binary(markdown) do
-    MDExNative.Render.call(:parse_document, markdown, options)
+    MDExNative.Render.parse_document(markdown, options)
   end
 
   @doc """
@@ -366,11 +366,11 @@ defmodule MDExNative do
   def to_html(source, options \\ [])
 
   def to_html(markdown, options) when is_binary(markdown) do
-    trim_line_ending(MDExNative.Render.call(:markdown_to_html_with_options, markdown, options))
+    markdown |> MDExNative.Render.markdown_to_html(options) |> trim_line_ending()
   end
 
   def to_html(document, options) when is_map(document) do
-    trim_line_ending(MDExNative.Render.call(:document_to_html_with_options, document, options))
+    document |> MDExNative.Render.document_to_html(options) |> trim_line_ending()
   end
 
   @doc """
@@ -402,11 +402,11 @@ defmodule MDExNative do
   def to_xml(source, options \\ [])
 
   def to_xml(markdown, options) when is_binary(markdown) do
-    trim_line_ending(MDExNative.Render.call(:markdown_to_xml_with_options, markdown, options))
+    markdown |> MDExNative.Render.markdown_to_xml(options) |> trim_line_ending()
   end
 
   def to_xml(document, options) when is_map(document) do
-    trim_line_ending(MDExNative.Render.call(:document_to_xml_with_options, document, options))
+    document |> MDExNative.Render.document_to_xml(options) |> trim_line_ending()
   end
 
   @doc """
@@ -425,9 +425,7 @@ defmodule MDExNative do
           {:ok, markdown()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
   def to_markdown(document, options \\ []) when is_map(document) do
-    trim_line_ending(
-      MDExNative.Render.call(:document_to_commonmark_with_options, document, options)
-    )
+    document |> MDExNative.Render.document_to_commonmark(options) |> trim_line_ending()
   end
 
   @doc """
