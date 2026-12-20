@@ -109,7 +109,7 @@ defmodule MDExNative do
   @type xml :: String.t()
 
   @typedoc """
-  Deprecated: use `t:MDEx.Options.sanitize_input/0`. The `sanitize:` mode of the deprecated
+  Deprecated: use `t:MDEx.Options.sanitize_input/0`. The `sanitize:` mode of
   `MDExNative.Ammonia.safe_html/2`.
 
   - `nil` - disables sanitization.
