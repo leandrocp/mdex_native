@@ -26,7 +26,7 @@ md = ~S"""
 """
 
 MDExNative.to_html!(md)
-#=> "<h1>Release notes</h1>\n<!-- raw HTML omitted -->\n<h2>Changes</h2>\n"
+#=> "<h1>Release notes</h1>\n<!-- raw HTML omitted -->\n<h2>Changes</h2>"
 ```
 
 ## Escape raw HTML
@@ -35,7 +35,7 @@ MDExNative.to_html!(md)
 
 ```elixir
 MDExNative.to_html!("<h1>Hello</h1>", render: [escape: true])
-#=> "&lt;h1&gt;Hello&lt;/h1&gt;\n"
+#=> "&lt;h1&gt;Hello&lt;/h1&gt;"
 ```
 
 ## Sanitize raw HTML
@@ -49,7 +49,7 @@ MDExNative.to_html!(
   sanitize: :clean
 )
 
-#=> "<p>Hello</p>\n"
+#=> "<p>Hello</p>"
 ```
 
 `:clean` calls [`ammonia::clean`](https://docs.rs/ammonia/latest/ammonia/fn.clean.html).
@@ -132,5 +132,5 @@ If the input is trusted, render raw HTML without sanitizing:
 
 ```elixir
 MDExNative.to_html!("<script>hello</script>", render: [unsafe: true])
-#=> "<script>hello</script>\n"
+#=> "<script>hello</script>"
 ```
