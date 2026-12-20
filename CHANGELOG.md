@@ -12,6 +12,7 @@ Use this release with MDEx 0.16.0 or later.
 - Add `MDExNative.safe_html/1` and deprecate `MDExNative.Ammonia.safe_html/2` in [\#194](https://github.com/leandrocp/mdex_native/pull/194). To migrate, call `MDExNative.safe_html/2`.
 - Add to_html, to_xml and to_markdown in [\#195](https://github.com/leandrocp/mdex_native/pull/195)
 - Take MDEx's safe_html/2 options and defaults in [\#196](https://github.com/leandrocp/mdex_native/pull/196). To migrate, replace `MDExNative.Ammonia.safe_html(html, opts)` with `MDExNative.safe_html(html, escape: [content: false])`, and write `escape_content:` and `escape_curly_braces_in_code:` as `escape: [content: ..., curly_braces_in_code: ...]`.
+- Drop the trailing newline from rendered output in [\#197](https://github.com/leandrocp/mdex_native/pull/197)
 
 ## [0.4.0](https://github.com/leandrocp/mdex_native/compare/v0.3.8...v0.4.0) (2026-12-16)
 
