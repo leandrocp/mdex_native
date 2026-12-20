@@ -300,7 +300,9 @@ defmodule MDExNative do
   def parse_document(markdown, options \\ [])
 
   def parse_document(markdown, options) when is_binary(markdown) do
-    render(:parse_document, markdown, options)
+    MDExNative.Render.parse_document(markdown, options)
+  rescue
+    error in ArgumentError -> syntax_highlight_error(error, __STACKTRACE__)
   end
 
   def parse_document(source, options), do: invalid_type(source, options)
@@ -388,11 +390,15 @@ defmodule MDExNative do
   def to_html(source, options \\ [])
 
   def to_html(markdown, options) when is_binary(markdown) do
-    trim_line_ending(render(:markdown_to_html_with_options, markdown, options))
+    markdown |> MDExNative.Render.markdown_to_html(options) |> trim_line_ending()
+  rescue
+    error in ArgumentError -> syntax_highlight_error(error, __STACKTRACE__)
   end
 
   def to_html(document, options) when is_map(document) do
-    trim_line_ending(render(:document_to_html_with_options, document, options))
+    document |> MDExNative.Render.document_to_html(options) |> trim_line_ending()
+  rescue
+    error in ArgumentError -> syntax_highlight_error(error, __STACKTRACE__)
   end
 
   def to_html(source, options), do: invalid_type(source, options)
@@ -426,11 +432,15 @@ defmodule MDExNative do
   def to_xml(source, options \\ [])
 
   def to_xml(markdown, options) when is_binary(markdown) do
-    trim_line_ending(render(:markdown_to_xml_with_options, markdown, options))
+    markdown |> MDExNative.Render.markdown_to_xml(options) |> trim_line_ending()
+  rescue
+    error in ArgumentError -> syntax_highlight_error(error, __STACKTRACE__)
   end
 
   def to_xml(document, options) when is_map(document) do
-    trim_line_ending(render(:document_to_xml_with_options, document, options))
+    document |> MDExNative.Render.document_to_xml(options) |> trim_line_ending()
+  rescue
+    error in ArgumentError -> syntax_highlight_error(error, __STACKTRACE__)
   end
 
   def to_xml(source, options), do: invalid_type(source, options)
@@ -453,7 +463,9 @@ defmodule MDExNative do
   def to_markdown(document, options \\ [])
 
   def to_markdown(document, options) when is_map(document) do
-    trim_line_ending(render(:document_to_commonmark_with_options, document, options))
+    document |> MDExNative.Render.document_to_commonmark(options) |> trim_line_ending()
+  rescue
+    error in ArgumentError -> syntax_highlight_error(error, __STACKTRACE__)
   end
 
   def to_markdown(source, options), do: invalid_type(source, options)
@@ -507,22 +519,6 @@ defmodule MDExNative do
         when value: String.t() | MDEx.Parser.document() | MDExNative.Options.t()
   defp unwrap!({:ok, value}), do: value
   defp unwrap!({:error, error}), do: raise(error)
-
-  @spec render(
-          MDExNative.Render.nif(),
-          String.t() | MDEx.Parser.document(),
-          MDExNative.options()
-        ) ::
-          {:ok, String.t() | MDEx.Parser.document()}
-          | {:error,
-             NimbleOptions.ValidationError.t()
-             | MDEx.Parser.markdown_error()
-             | MDEx.Parser.document_error()}
-  defp render(nif, input, options) do
-    MDExNative.Render.call(nif, input, options)
-  rescue
-    error in ArgumentError -> syntax_highlight_error(error, __STACKTRACE__)
-  end
 
   @spec syntax_highlight_error(ArgumentError.t(), Exception.stacktrace()) ::
           {:error, NimbleOptions.ValidationError.t()} | no_return()
