@@ -89,4 +89,4 @@ MDExNative.safe_html(html)
 #=> "<p>Hello <strong>MDEx</strong></p>"
 ```
 
-`MDExNative.Comrak`, its `MDExNative.Comrak.*` node structs, the `MDExNative.*Error` exceptions and `MDExNative.Ammonia.safe_html/2` are deprecated.
+`MDExNative.Comrak`, its `MDExNative.Comrak.*` node structs and the `MDExNative.*Error` exceptions are deprecated.
