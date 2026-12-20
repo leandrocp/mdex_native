@@ -109,7 +109,8 @@ defmodule MDExNative do
   @type xml :: String.t()
 
   @typedoc """
-  HTML sanitizer mode.
+  Deprecated: use `t:MDEx.Options.sanitize_input/0`. The `sanitize:` mode of the deprecated
+  `MDExNative.Ammonia.safe_html/2`.
 
   - `nil` - disables sanitization.
   - `:clean` - uses [`ammonia::clean/1`](https://docs.rs/ammonia/latest/ammonia/fn.clean.html).
@@ -119,7 +120,8 @@ defmodule MDExNative do
   @type sanitize_option :: nil | :clean | sanitize_options()
 
   @typedoc """
-  Keyword options for Ammonia's builder.
+  Deprecated: use `t:MDEx.Options.sanitize_options/0`. Keyword options for Ammonia's builder,
+  as the deprecated `MDExNative.Ammonia.safe_html/2` takes them.
 
   Keys map to Ammonia builder operations. For keys with `set`, `add`, and `rm`
   variants, the base key replaces the default set, `add_*` appends to it, and
