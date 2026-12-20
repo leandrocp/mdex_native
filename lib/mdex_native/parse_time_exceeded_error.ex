@@ -1,4 +1,5 @@
 defmodule MDExNative.ParseTimeExceededError do
+  @moduledoc deprecated: "Use MDEx.ParseTimeExceededError instead."
   @moduledoc """
   Markdown parsing ran past the `budget: [parse_time: milliseconds]` option.
 

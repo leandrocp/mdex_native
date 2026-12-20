@@ -37,7 +37,7 @@ fn main() {
 ```
 """
 
-html = MDExNative.Comrak.markdown_to_html!(markdown,
+html = MDExNative.markdown_to_html!(markdown,
   syntax_highlight: [
     engine: :lumis,
     opts: [
@@ -71,7 +71,7 @@ Unlabeled inline code is left alone. Pass `inline_code: false` to turn it off.
 Pass a budget in the engine options to bound each code block:
 
 ```elixir
-MDExNative.Comrak.markdown_to_html!(markdown,
+MDExNative.markdown_to_html!(markdown,
   syntax_highlight: [
     engine: :lumis,
     opts: [
@@ -129,7 +129,7 @@ fn main() {
 ```
 """
 
-html = MDExNative.Comrak.markdown_to_html!(markdown,
+html = MDExNative.markdown_to_html!(markdown,
   syntax_highlight: [
     engine: :syntect,
     opts: [theme: "Catppuccin Macchiato"]

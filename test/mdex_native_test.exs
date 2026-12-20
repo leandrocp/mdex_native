@@ -1,0 +1,1613 @@
+defmodule MDExNativeTest do
+  use ExUnit.Case
+
+  alias MDEx.Attributes
+  alias MDEx.BlockId
+  alias MDEx.BlockQuote
+  alias MDEx.Callout
+  alias MDEx.CalloutTitle
+  alias MDEx.Code
+  alias MDEx.CodeBlock
+  alias MDEx.CommentInline
+  alias MDEx.Escaped
+  alias MDEx.EscapedTag
+  alias MDEx.GridTable
+  alias MDEx.GridTableCell
+  alias MDEx.GridTableColumn
+  alias MDEx.GridTableRow
+  alias MDEx.Heading
+  alias MDEx.Image
+  alias MDEx.Link
+  alias MDEx.LinkReferenceDefinition
+  alias MDEx.ListItem
+  alias MDEx.MathBlock
+  alias MDEx.MultilineComment
+  alias MDEx.Paragraph
+  alias MDEx.Text
+  alias MDEx.WikiLink
+
+  @code_block_markdown """
+  ```elixir
+  IO.puts("Hello")
+  ```
+  """
+
+  doctest MDExNative
+
+  test "anchorizes text" do
+    assert MDExNative.anchorize("Hello World") == "hello-world"
+  end
+
+  test "dangerous_url?" do
+    assert MDExNative.dangerous_url?("javascript:malicious")
+    assert MDExNative.dangerous_url?("Javascript:malicious")
+    assert MDExNative.dangerous_url?("data:malicious")
+    assert MDExNative.dangerous_url?("Data:malicious")
+    assert MDExNative.dangerous_url?("vbscript:malicious")
+    assert MDExNative.dangerous_url?("FILE:malicious")
+
+    refute MDExNative.dangerous_url?("data:image/png/x")
+    refute MDExNative.dangerous_url?("data:image/gif/x")
+    refute MDExNative.dangerous_url?("data:image/jpeg/x")
+    refute MDExNative.dangerous_url?("data:image/webp/x")
+    refute MDExNative.dangerous_url?("https://elixir-lang.org")
+  end
+
+  test "renders markdown with Comrak options" do
+    html = MDExNative.markdown_to_html!("- [x] done", extension: [tasklist: true])
+
+    assert html =~ ~s(<input type="checkbox" checked="" disabled="" /> done)
+  end
+
+  describe "Obsidian comments" do
+    @options [extension: [ofm_comments: true]]
+
+    test "preserves inline and block comments across AST conversion but omits them from HTML" do
+      markdown = "a %%inline <secret>%% b\n\n%%\nblock **secret**\n%%\n"
+      document = MDExNative.parse_document!(markdown, @options)
+
+      assert %{
+               nodes: [
+                 %Paragraph{
+                   nodes: [
+                     %Text{literal: "a "},
+                     %CommentInline{literal: "inline <secret>", sourcepos: sourcepos},
+                     %Text{literal: " b"}
+                   ]
+                 },
+                 %MultilineComment{literal: "\nblock **secret**\n", closed: true}
+               ]
+             } = document
+
+      assert sourcepos.start == {1, 3}
+      assert sourcepos.end == {1, 21}
+      assert MDExNative.markdown_to_html!(markdown, @options) == "<p>a  b</p>\n"
+      assert MDExNative.document_to_html!(document, @options) == "<p>a  b</p>\n"
+      assert MDExNative.document_to_commonmark!(document, @options) == markdown
+
+      xml = MDExNative.markdown_to_xml!(markdown, @options)
+      assert xml =~ ~s(<comment xml:space="preserve">inline &lt;secret&gt;</comment>)
+      assert xml =~ "block **secret**"
+      assert MDExNative.document_to_xml!(document, @options) == xml
+    end
+
+    test "preserves unclosed block comments without adding a closing delimiter" do
+      markdown = "%%\nunfinished"
+      document = MDExNative.parse_document!(markdown, @options)
+
+      assert %{nodes: [%MultilineComment{closed: false, literal: "\nunfinished"}]} =
+               document
+
+      assert MDExNative.document_to_commonmark!(document, @options) == markdown <> "\n"
+      assert MDExNative.document_to_html!(document, @options) == ""
+    end
+
+    test "is opt-in and leaves comment syntax in code alone" do
+      assert MDExNative.markdown_to_html!("a %%hidden%% b") == "<p>a %%hidden%% b</p>\n"
+
+      assert MDExNative.markdown_to_html!("a %%hidden%% b",
+               extension: [ofm_comments: false]
+             ) ==
+               "<p>a %%hidden%% b</p>\n"
+
+      assert MDExNative.markdown_to_html!("`%%inline%%`\n\n```\n%%block%%\n```", @options) ==
+               "<p><code>%%inline%%</code></p>\n<pre><code>%%block%%\n</code></pre>\n"
+    end
+  end
+
+  describe "Obsidian callouts" do
+    @options [extension: [ofm_callouts: true]]
+
+    test "round-trips metadata, Markdown titles, nested body nodes, and all fold states" do
+      for {marker, fold} <- [{"", :none}, {"+", :expanded}, {"-", :collapsed}] do
+        markdown = "> [!My Type|a&b]#{marker} **Title**\n> Body\n>\n> - item\n"
+        document = MDExNative.parse_document!(markdown, @options)
+
+        assert %{
+                 nodes: [
+                   %Callout{
+                     callout_type: "my-type",
+                     metadata: "a&b",
+                     fold: ^fold,
+                     nodes: [
+                       %CalloutTitle{
+                         nodes: [
+                           %Paragraph{
+                             nodes: [%MDEx.Strong{nodes: [%Text{literal: "Title"}]}]
+                           }
+                         ]
+                       },
+                       %Paragraph{nodes: [%Text{literal: "Body"}]},
+                       %MDEx.List{}
+                     ],
+                     sourcepos: %{start: {1, 1}, end: {4, 8}}
+                   }
+                 ]
+               } = document
+
+        html =
+          ~s(<div class="callout" data-callout="my-type" data-callout-metadata="a&amp;b" data-callout-fold="#{fold}">\n) <>
+            "<div class=\"callout-title\">\n<strong>Title</strong>\n</div>\n" <>
+            "<div class=\"callout-content\">\n<p>Body</p>\n<ul>\n<li>item</li>\n</ul>\n</div>\n</div>\n"
+
+        assert MDExNative.markdown_to_html!(markdown, @options) == html
+        assert MDExNative.document_to_html!(document, @options) == html
+
+        xml = MDExNative.markdown_to_xml!(markdown, @options)
+        assert xml =~ ~s(<callout type="my-type" metadata="a&amp;b" fold="#{fold}">)
+        assert xml =~ "<callout_title>"
+        assert MDExNative.document_to_xml!(document, @options) == xml
+
+        commonmark = MDExNative.document_to_commonmark!(document, @options)
+        assert commonmark =~ "> [!my-type|a&b]#{marker} **Title**"
+        assert MDExNative.markdown_to_html!(commonmark, @options) == html
+      end
+    end
+
+    test "defaults, opt-in behavior, and precedence over alerts" do
+      markdown = "> [!note]\n> Body"
+
+      assert %{nodes: [%MDEx.BlockQuote{}]} =
+               MDExNative.parse_document!(markdown)
+
+      assert %{nodes: [%Callout{metadata: nil, fold: :none, nodes: [%Paragraph{}]}]} =
+               MDExNative.parse_document!(markdown, @options)
+
+      html = MDExNative.markdown_to_html!(markdown, @options)
+      assert html =~ ~s(<div class="callout-title">Note</div>)
+
+      both = [extension: [ofm_callouts: true, alerts: true]]
+      assert MDExNative.markdown_to_html!(markdown, both) == html
+
+      assert %{nodes: [%MDEx.Alert{title: "Title"}]} =
+               MDExNative.parse_document!("> [!note]Title\n> Body", both)
+    end
+  end
+
+  describe "Obsidian block IDs" do
+    @options [extension: [ofm_block_ids: true]]
+
+    test "label the block they end and round-trip through the AST" do
+      markdown = "Some paragraph ^abc-1\n\n- item ^Up\n"
+      document = MDExNative.parse_document!(markdown, @options)
+
+      assert %{
+               nodes: [
+                 %Paragraph{
+                   nodes: [
+                     %Text{literal: "Some paragraph "},
+                     %BlockId{name: "abc-1", sourcepos: %{start: {1, 16}, end: {1, 21}}}
+                   ]
+                 },
+                 %MDEx.List{
+                   nodes: [
+                     %MDEx.ListItem{
+                       nodes: [%Paragraph{nodes: [_, %BlockId{name: "Up"}]}]
+                     }
+                   ]
+                 }
+               ]
+             } = document
+
+      html = ~s(<p id="^abc-1">Some paragraph </p>\n<ul>\n<li id="^Up">item </li>\n</ul>\n)
+      assert MDExNative.markdown_to_html!(markdown, @options) == html
+      assert MDExNative.document_to_html!(document, @options) == html
+      assert MDExNative.document_to_commonmark!(document, @options) == markdown
+
+      assert MDExNative.document_to_xml!(document, @options) =~
+               ~s(<block_id name="abc-1" />)
+
+      assert MDExNative.markdown_to_html!(markdown) ==
+               "<p>Some paragraph ^abc-1</p>\n<ul>\n<li>item ^Up</li>\n</ul>\n"
+    end
+  end
+
+  describe "grid tables" do
+    @options [extension: [grid_table: true]]
+
+    @grid_table """
+    +---+------+
+    | a | b    |
+    +:==+=====:+
+    | c | d    |
+    +---+ d    +
+    | e | d    |
+    +===+======+
+    | f        |
+    +===+======+
+    """
+
+    test "parse sections, spans, and column alignment and width" do
+      assert %{
+               nodes: [
+                 %GridTable{
+                   columns: [
+                     %GridTableColumn{alignment: :left, width: 3},
+                     %GridTableColumn{alignment: :right, width: 6}
+                   ],
+                   nodes: [
+                     %GridTableRow{
+                       section: :head,
+                       nodes: [%GridTableCell{column: 0}, %GridTableCell{column: 1}]
+                     },
+                     %GridTableRow{
+                       section: :body,
+                       nodes: [
+                         %GridTableCell{column: 0, colspan: 1, rowspan: 1},
+                         %GridTableCell{
+                           column: 1,
+                           colspan: 1,
+                           rowspan: 2,
+                           nodes: [%Paragraph{nodes: [%Text{literal: "d"} | _]}]
+                         }
+                       ]
+                     },
+                     %GridTableRow{section: :body, nodes: [%GridTableCell{column: 0}]},
+                     %GridTableRow{
+                       section: :foot,
+                       nodes: [%GridTableCell{column: 0, colspan: 2, rowspan: 1}]
+                     }
+                   ]
+                 }
+               ]
+             } = MDExNative.parse_document!(@grid_table, @options)
+    end
+
+    test "render to HTML from Markdown and from the AST, and back to CommonMark" do
+      document = MDExNative.parse_document!(@grid_table, @options)
+      html = MDExNative.markdown_to_html!(@grid_table, @options)
+
+      assert html =~
+               ~s(<thead>\n<tr>\n<th align="left">a</th>\n<th align="right">b</th>\n</tr>\n</thead>)
+
+      assert html =~ ~s(<td rowspan="2" align="right">d\nd\nd</td>)
+      assert html =~ ~s(<tfoot>\n<tr>\n<td colspan="2" align="left">f</td>\n</tr>\n</tfoot>)
+      refute html =~ "<colgroup>"
+
+      assert MDExNative.document_to_html!(document, @options) == html
+
+      commonmark = MDExNative.document_to_commonmark!(document, @options)
+      assert MDExNative.markdown_to_html!(commonmark, @options) == html
+
+      assert MDExNative.markdown_to_html!(@grid_table,
+               extension: [grid_table: true],
+               render: [grid_table_widths: true]
+             ) =~
+               ~s(<colgroup>\n<col style="width:33.33%" />\n<col style="width:66.67%" />\n</colgroup>)
+    end
+
+    test "writes column widths in the grid_table_width_unit" do
+      render = fn render ->
+        MDExNative.markdown_to_html!(@grid_table,
+          extension: [grid_table: true],
+          render: render
+        )
+      end
+
+      assert render.(grid_table_widths: true, grid_table_width_unit: :ch) =~
+               ~s(<colgroup>\n<col style="width:3ch" />\n<col style="width:6ch" />\n</colgroup>)
+
+      assert render.(grid_table_widths: true, grid_table_width_unit: :percent) ==
+               render.(grid_table_widths: true)
+
+      refute render.(grid_table_width_unit: :ch) =~ "<colgroup>"
+    end
+
+    test "is opt-in" do
+      assert MDExNative.markdown_to_html!(@grid_table) =~ "<p>+---+------+\n"
+    end
+  end
+
+  describe "link reference definitions" do
+    @markdown "[Foo  Bar]: https://x.com \"T\"\n\n[foo bar]\n"
+
+    test "are consumed by default" do
+      assert %{nodes: [%Paragraph{}]} = MDExNative.parse_document!(@markdown)
+    end
+
+    test "stay in the AST with leave_link_reference_definitions and round-trip" do
+      options = [parse: [leave_link_reference_definitions: true]]
+      document = MDExNative.parse_document!(@markdown, options)
+
+      assert %{
+               nodes: [
+                 %LinkReferenceDefinition{
+                   label: "Foo Bar",
+                   url: "https://x.com",
+                   title: "T",
+                   sourcepos: %{start: {1, 1}, end: {1, 29}}
+                 },
+                 %Paragraph{}
+               ]
+             } = document
+
+      assert MDExNative.document_to_html!(document, options) ==
+               ~s(<p><a href="https://x.com" title="T">foo bar</a></p>\n)
+
+      assert MDExNative.document_to_commonmark!(document, options) ==
+               ~s{[Foo Bar]: https://x.com "T"\n\n[foo bar](https://x.com "T")\n}
+    end
+
+    test "stay in block quotes and list items with the label as written" do
+      markdown = "> [a\\]b]: /u 'q\"t'\n\n- [c]: /v\n"
+      options = [parse: [leave_link_reference_definitions: true]]
+
+      assert %{
+               nodes: [
+                 %BlockQuote{
+                   nodes: [%LinkReferenceDefinition{label: "a\\]b", url: "/u", title: "q\"t"}]
+                 },
+                 %MDEx.List{
+                   nodes: [%ListItem{nodes: [%LinkReferenceDefinition{label: "c"}]}]
+                 }
+               ]
+             } = document = MDExNative.parse_document!(markdown, options)
+
+      assert MDExNative.document_to_commonmark!(document, options) ==
+               ~s(> [a\\]b]: /u "q\\"t"\n\n- [c]: /v\n)
+    end
+
+    test "built in Elixir write a normalized label and leave resolved links alone" do
+      document = %{
+        sourcepos: %MDEx.Sourcepos{},
+        nodes: [
+          %LinkReferenceDefinition{label: "  Foo\n  Bar ", url: "/new", title: "T"},
+          %Paragraph{
+            nodes: [%Link{url: "/old", title: "", nodes: [%Text{literal: "foo bar"}]}]
+          }
+        ]
+      }
+
+      assert MDExNative.document_to_html!(document) ==
+               ~s(<p><a href="/old">foo bar</a></p>\n)
+
+      assert MDExNative.document_to_commonmark!(document) ==
+               ~s{[Foo Bar]: /new "T"\n\n[foo bar](/old)\n}
+
+      assert MDExNative.document_to_xml!(document) =~
+               ~s(<link_reference_definition label="Foo Bar" destination="/new" title="T" />)
+    end
+  end
+
+  describe "math blocks" do
+    @options [extension: [math_dollars: true, math_dollars_block: true]]
+
+    test "parse lines between $$ fences as display math and round-trip through the AST" do
+      markdown = "$$\nx = *1*\n\ny\n$$\n"
+      document = MDExNative.parse_document!(markdown, @options)
+
+      assert %{
+               nodes: [
+                 %MathBlock{
+                   literal: "x = *1*\n\ny\n",
+                   closed: true,
+                   fence_offset: 0,
+                   sourcepos: %{start: {1, 1}, end: {5, 2}}
+                 }
+               ]
+             } = document
+
+      html = ~s(<div data-math-style="display">\nx = *1*\n\ny\n</div>\n)
+      assert MDExNative.markdown_to_html!(markdown, @options) == html
+      assert MDExNative.document_to_html!(document, @options) == html
+      assert MDExNative.document_to_commonmark!(document, @options) == markdown
+    end
+
+    test "run to the end of the document when unclosed" do
+      assert %{nodes: [%MathBlock{literal: "x\n", closed: false}]} =
+               MDExNative.parse_document!("$$\nx\n", @options)
+    end
+
+    test "need math_dollars too" do
+      assert %{nodes: [%Paragraph{}]} =
+               MDExNative.parse_document!("$$\nx\n$$\n",
+                 extension: [math_dollars_block: true]
+               )
+    end
+  end
+
+  test "a nested MDEx.Document renders in place of it, and a nested bare map returns DecodeError" do
+    paragraph = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "inner"}]}
+    heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "t"}]}
+    nested = %{__struct__: MDEx.Document, nodes: [paragraph], sourcepos: %MDEx.Sourcepos{}}
+    document = %{nodes: [heading, nested], sourcepos: %MDEx.Sourcepos{}}
+    bare = %{document | nodes: [heading, %{nodes: [paragraph], sourcepos: %MDEx.Sourcepos{}}]}
+
+    assert MDExNative.document_to_html(document, []) == {:ok, "<h1>t</h1>\n<p>inner</p>\n"}
+    assert MDExNative.document_to_commonmark(document, []) == {:ok, "# t\n\ninner\n"}
+
+    assert MDExNative.document_to_xml(document, []) ==
+             {:ok,
+              "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">t</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <text xml:space=\"preserve\">inner</text>\n    </paragraph>\n  </document>\n</document>\n"}
+
+    for function <- [:document_to_html, :document_to_xml, :document_to_commonmark] do
+      assert {:error, %MDEx.DecodeError{}} = apply(MDExNative, function, [bare, []])
+    end
+  end
+
+  describe "invalid input" do
+    test "returns an error for Markdown that isn't valid UTF-8" do
+      for fun <- [:parse_document, :markdown_to_html, :markdown_to_xml] do
+        assert {:error, %MDEx.InvalidInputError{}} =
+                 apply(MDExNative, fun, [<<255, ?a>>, []])
+      end
+    end
+
+    test "returns an error for a document it cannot decode" do
+      document = %{
+        sourcepos: %MDEx.Sourcepos{},
+        nodes: [%Heading{nodes: [%Text{literal: "x"}], level: -1}]
+      }
+
+      for fun <- [:document_to_html, :document_to_xml, :document_to_commonmark],
+          root <- [document, %{nodes: [%Paragraph{nodes: [%Text{literal: "x"}]}]}] do
+        assert {:error, %MDEx.DecodeError{}} =
+                 apply(MDExNative, fun, [root, []])
+      end
+    end
+  end
+
+  describe "heading levels" do
+    test "renders levels 1 to 6" do
+      for level <- 1..6 do
+        document = %{
+          sourcepos: %MDEx.Sourcepos{},
+          nodes: [%Heading{nodes: [%Text{literal: "x"}], level: level}]
+        }
+
+        assert MDExNative.document_to_html!(document) == "<h#{level}>x</h#{level}>\n"
+      end
+    end
+
+    test "rejects levels outside 1 to 6 instead of truncating them" do
+      for level <- [0, 7, 300, -1] do
+        document = %{
+          sourcepos: %MDEx.Sourcepos{},
+          nodes: [%Heading{nodes: [%Text{literal: "x"}], level: level}]
+        }
+
+        assert {:error, %MDEx.DecodeError{}} =
+                 MDExNative.document_to_html(document)
+      end
+    end
+  end
+
+  describe "parse time limit" do
+    @slow_markdown String.duplicate("a *b* [c](d) ", 50_000)
+
+    test "a parse past its time limit returns an error without partial output" do
+      for function <- [:parse_document, :markdown_to_html, :markdown_to_xml] do
+        assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1} = error} =
+                 apply(MDExNative, function, [@slow_markdown, [budget: [parse_time: 1]]])
+
+        assert Exception.message(error) == "Markdown parsing exceeded its 1 ms time limit"
+
+        assert_raise MDEx.ParseTimeExceededError, fn ->
+          apply(MDExNative, :"#{function}!", [@slow_markdown, [budget: [parse_time: 1]]])
+        end
+      end
+    end
+
+    test "zero, nil, and a generous limit leave the output unchanged" do
+      {:ok, html} = MDExNative.markdown_to_html(@slow_markdown)
+
+      for budget <- [
+            [parse_time: 0],
+            [parse_time: 60_000],
+            [parse_time: nil],
+            nil
+          ] do
+        assert MDExNative.markdown_to_html(@slow_markdown, budget: budget) == {:ok, html}
+      end
+    end
+
+    test "rejects a parse time that is not a non-negative integer" do
+      for parse_time <- [-1, 1.5, "1000"] do
+        assert {:error, %NimbleOptions.ValidationError{keys_path: [:budget], key: :parse_time}} =
+                 MDExNative.markdown_to_html("# Hi", budget: [parse_time: parse_time])
+      end
+    end
+
+    test "rejects a budget that is not a keyword list" do
+      for budget <- [1_000, "1000", :fast] do
+        assert {:error, %NimbleOptions.ValidationError{key: :budget}} =
+                 MDExNative.markdown_to_html("# Hi", budget: budget)
+      end
+    end
+  end
+
+  describe "parse memory limit" do
+    @large_markdown String.duplicate("a *b* [c](d) ", 50_000)
+
+    test "a parse past its memory limit returns an error without partial output" do
+      for function <- [:parse_document, :markdown_to_html, :markdown_to_xml] do
+        assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000} = error} =
+                 apply(MDExNative, function, [
+                   @large_markdown,
+                   [budget: [parse_memory: 1_000]]
+                 ])
+
+        assert Exception.message(error) ==
+                 "Markdown parsing exceeded its 1000 byte memory limit"
+
+        assert_raise MDEx.ParseMemoryExceededError, fn ->
+          apply(MDExNative, :"#{function}!", [
+            @large_markdown,
+            [budget: [parse_memory: 1_000]]
+          ])
+        end
+      end
+    end
+
+    test "zero, nil, and a generous memory limit leave the output unchanged" do
+      {:ok, html} = MDExNative.markdown_to_html(@large_markdown)
+
+      for budget <- [[parse_memory: 0], [parse_memory: 1_000_000_000], [parse_memory: nil]] do
+        assert MDExNative.markdown_to_html(@large_markdown, budget: budget) ==
+                 {:ok, html}
+      end
+    end
+
+    test "reports whichever limit the parse exceeded" do
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000}} =
+               MDExNative.markdown_to_html(@large_markdown,
+                 budget: [parse_time: 60_000, parse_memory: 1_000]
+               )
+
+      assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1}} =
+               MDExNative.markdown_to_html(@large_markdown,
+                 budget: [parse_time: 1, parse_memory: 1_000_000_000]
+               )
+    end
+
+    test "counts memory the parse frees before it finishes" do
+      markdown = "[a]: /" <> String.duplicate("x", 100_000)
+
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 65_536}} =
+               MDExNative.parse_document(markdown, budget: [parse_memory: 65_536])
+    end
+
+    test "rejects a memory limit that is not a non-negative integer" do
+      for parse_memory <- [-1, 1.5, "1000"] do
+        assert {:error, %NimbleOptions.ValidationError{keys_path: [:budget], key: :parse_memory}} =
+                 MDExNative.markdown_to_html("# Hi", budget: [parse_memory: parse_memory])
+      end
+    end
+  end
+
+  describe "wikilink embeds" do
+    test "preserves embed flags and both title conventions through all renderers" do
+      for {option, target} <- [
+            wikilinks_title_after_pipe: "page|Label",
+            wikilinks_title_before_pipe: "Label|page"
+          ] do
+        options = [extension: [{option, true}]]
+        markdown = "![[#{target}]] [[#{target}]]"
+        document = MDExNative.parse_document!(markdown, options)
+
+        assert %{
+                 nodes: [
+                   %Paragraph{
+                     nodes: [
+                       %WikiLink{url: "page", embed: true, nodes: [%Text{literal: "Label"}]},
+                       %Text{literal: " "},
+                       %WikiLink{url: "page", embed: false}
+                     ]
+                   }
+                 ]
+               } = document
+
+        html =
+          ~s(<p><a href="page" data-wikilink="true">Label</a> <a href="page" data-wikilink="true">Label</a></p>\n)
+
+        assert MDExNative.markdown_to_html!(markdown, options) == html
+        assert MDExNative.document_to_html!(document, options) == html
+        assert MDExNative.document_to_commonmark!(document, options) == markdown <> "\n"
+
+        xml = MDExNative.markdown_to_xml!(markdown, options)
+        assert xml =~ ~s(<wikilink destination="page" embed="true">)
+        assert xml =~ ~s(<wikilink destination="page" embed="false">)
+        assert MDExNative.document_to_xml!(document, options) == xml
+
+        ignore = [extension: [{option, true}, {:wikilinks_ignore_embeds, true}]]
+
+        assert MDExNative.markdown_to_html!(markdown, ignore) ==
+                 ~s(<p>![[#{target}]] <a href="page" data-wikilink="true">Label</a></p>\n)
+      end
+    end
+  end
+
+  test "renders wide tables with correct alignment across rows and separate tables" do
+    columns = 1024
+    header = Enum.map_join(1..columns, "|", &"h#{&1}")
+
+    separators =
+      Enum.map_join(1..columns, "|", fn i -> if rem(i, 2) == 1, do: ":--", else: "--:" end)
+
+    row = Enum.map_join(1..columns, "|", &"v#{&1}")
+    markdown = "#{header}\n#{separators}\n#{row}\n#{row}\n\ncenter\n:--:\nlast\n"
+    options = [extension: [table: true]]
+
+    headers =
+      Enum.map_join(1..columns, fn i ->
+        alignment = if rem(i, 2) == 1, do: "left", else: "right"
+        ~s(<th align="#{alignment}">h#{i}</th>\n)
+      end)
+
+    cells =
+      Enum.map_join(1..columns, fn i ->
+        alignment = if rem(i, 2) == 1, do: "left", else: "right"
+        ~s(<td align="#{alignment}">v#{i}</td>\n)
+      end)
+
+    expected =
+      "<table>\n<thead>\n<tr>\n#{headers}</tr>\n</thead>\n<tbody>\n" <>
+        "<tr>\n#{cells}</tr>\n<tr>\n#{cells}</tr>\n</tbody>\n</table>\n" <>
+        "<table>\n<thead>\n<tr>\n<th align=\"center\">center</th>\n</tr>\n</thead>\n" <>
+        "<tbody>\n<tr>\n<td align=\"center\">last</td>\n</tr>\n</tbody>\n</table>\n"
+
+    assert MDExNative.markdown_to_html!(markdown, options) == expected
+    document = MDExNative.parse_document!(markdown, options)
+    assert MDExNative.document_to_html!(document, options) == expected
+  end
+
+  test "renders heading anchors using Comrak 0.54 markup" do
+    assert MDExNative.markdown_to_html!("# Hello",
+             extension: [header_id_prefix: "user-content-"]
+           ) ==
+             ~s(<h1 id="user-content-hello">Hello) <>
+               ~s(<a href="#hello" aria-label="Link to heading 'Hello'" ) <>
+               ~s(data-heading-content="Hello" class="anchor"></a></h1>\n)
+  end
+
+  test "renders LaTeX-delimited math when math_latex is enabled" do
+    markdown = ~S"Inline \(1 + 2\) and display \[x = y\]"
+
+    assert MDExNative.markdown_to_html!(markdown, extension: [math_latex: true]) ==
+             "<p>Inline <span data-math-style=\"inline\">1 + 2</span> and display " <>
+               "<span data-math-style=\"display\">x = y</span></p>\n"
+
+    assert MDExNative.markdown_to_html!(markdown) ==
+             "<p>Inline (1 + 2) and display [x = y]</p>\n"
+  end
+
+  test "parses supported node attributes into the document AST" do
+    markdown = ~S"""
+    # Heading {#title .primary data-level=1}
+
+    ```elixir {#sample .wide data-ratio=100%}
+    :ok
+    ```
+
+    `code`{.language-elixir}
+
+    [link](https://example.com){#docs .external rel=nofollow} ![image](image.png){width=100%}
+    """
+
+    document =
+      MDExNative.parse_document!(markdown,
+        extension: [
+          header_attributes: true,
+          fenced_code_attributes: true,
+          inline_code_attributes: true,
+          link_attributes: true
+        ]
+      )
+
+    assert %{
+             nodes: [
+               %Heading{
+                 attrs: %Attributes{
+                   id: "title",
+                   classes: ["primary"],
+                   pairs: [{"data-level", "1"}]
+                 }
+               },
+               %CodeBlock{
+                 info: "elixir",
+                 attrs: %Attributes{
+                   id: "sample",
+                   classes: ["wide"],
+                   pairs: [{"data-ratio", "100%"}]
+                 }
+               },
+               %Paragraph{nodes: [%Code{attrs: %Attributes{classes: ["language-elixir"]}}]},
+               %Paragraph{
+                 nodes: [
+                   %Link{
+                     attrs: %Attributes{
+                       id: "docs",
+                       classes: ["external"],
+                       pairs: [{"rel", "nofollow"}]
+                     }
+                   },
+                   _,
+                   %Image{attrs: %Attributes{pairs: [{"width", "100%"}]}}
+                 ]
+               }
+             ]
+           } = document
+  end
+
+  test "renders node attributes on links and images when unsafe" do
+    markdown =
+      "[link](https://example.com){#docs .external rel=nofollow} `code`{.lang} ![i](i.png){width=1}"
+
+    extension = [inline_code_attributes: true, link_attributes: true]
+
+    assert MDExNative.markdown_to_html!(markdown,
+             extension: extension,
+             render: [unsafe: true]
+           ) ==
+             ~s(<p><a href="https://example.com" id="docs" class="external" rel="nofollow">link</a> ) <>
+               ~s(<code>code</code> ) <>
+               ~s(<img src="i.png" alt="i" width="1" /></p>\n)
+
+    assert MDExNative.markdown_to_html!(markdown, extension: extension) ==
+             ~s(<p><a href="https://example.com">link</a> <code>code</code> <img src="i.png" alt="i" /></p>\n)
+  end
+
+  test "renders node attributes on every supported node with render.attributes" do
+    markdown = """
+    # Title {#t .c}
+
+    ```rust {#main .n}
+    fn main() {}
+    ```
+
+    [a](/u "T"){href=/v title=O .x} `c`{.y} ![i](i.png){width=1}
+    """
+
+    extension = [
+      header_attributes: true,
+      fenced_code_attributes: true,
+      inline_code_attributes: true,
+      link_attributes: true
+    ]
+
+    html =
+      ~s(<h1 id="t" class="c">Title</h1>\n) <>
+        ~s|<pre class="n" id="main"><code class="language-rust">fn main() {}\n</code></pre>\n| <>
+        ~s(<p><a href="/u" title="T" class="x">a</a> <code class="y">c</code> <img src="i.png" alt="i" width="1" /></p>\n)
+
+    assert MDExNative.markdown_to_html!(markdown,
+             extension: extension,
+             render: [unsafe: true, attributes: true]
+           ) == html
+
+    document = MDExNative.parse_document!(markdown, extension: extension)
+
+    assert MDExNative.document_to_html!(document, render: [unsafe: true, attributes: true]) ==
+             html
+
+    assert MDExNative.markdown_to_html!(markdown,
+             extension: extension,
+             render: [unsafe: true]
+           ) ==
+             ~s|<h1>Title</h1>\n<pre><code class="language-rust">fn main() {}\n</code></pre>\n| <>
+               ~s(<p><a href="/u" title="T" class="x">a</a> <code>c</code> <img src="i.png" alt="i" width="1" /></p>\n)
+
+    assert MDExNative.markdown_to_html!(markdown,
+             extension: extension,
+             render: [attributes: true]
+           ) ==
+             ~s|<h1>Title</h1>\n<pre><code class="language-rust">fn main() {}\n</code></pre>\n| <>
+               ~s(<p><a href="/u" title="T">a</a> <code>c</code> <img src="i.png" alt="i" /></p>\n)
+
+    assert MDExNative.document_to_commonmark!(document, extension: extension) ==
+             ~s|# Title {#t .c}\n\n```rust {#main .n}\nfn main() {}\n```\n\n| <>
+               ~s|[a](/u "T"){.x href="/v" title=O} `c`{.y} ![i](i.png){width=1}\n|
+  end
+
+  test "renders node attributes set on a document, skipping unsafe keys" do
+    document = %{
+      sourcepos: %MDEx.Sourcepos{},
+      nodes: [
+        %Paragraph{
+          nodes: [
+            %Link{
+              url: "https://example.com",
+              title: "",
+              nodes: [%Text{literal: "link"}],
+              attrs: %Attributes{pairs: [{"target", "_blank"}, {~s(bad" onclick="x), "y"}]}
+            }
+          ]
+        }
+      ]
+    }
+
+    for render <- [[unsafe: true], [unsafe: true, attributes: true]] do
+      assert MDExNative.document_to_html!(document, render: render) ==
+               ~s(<p><a href="https://example.com" target="_blank">link</a></p>\n)
+    end
+
+    assert MDExNative.document_to_html!(document) ==
+             ~s(<p><a href="https://example.com">link</a></p>\n)
+
+    assert MDExNative.document_to_commonmark!(document, extension: [link_attributes: true]) ==
+             "[link](https://example.com){target=_blank}\n"
+  end
+
+  test "renders alerts with semantic HTML" do
+    markdown = "> [!note]\n> Something of note"
+
+    assert MDExNative.markdown_to_html!(markdown,
+             extension: [alerts: true],
+             render: [alert_style: :semantic]
+           ) ==
+             "<aside class=\"admonition note\">\n" <>
+               "<p class=\"admonition-title\">Note</p>\n" <>
+               "<p>Something of note</p>\n" <>
+               "</aside>\n"
+  end
+
+  test "renders markdown with sanitize keyword options" do
+    assert MDExNative.markdown_to_html!("<h1>Title</h1><p>Content</p>",
+             render: [unsafe: true],
+             sanitize: [rm_tags: ["h1"]]
+           ) == "Title<p>Content</p>\n"
+  end
+
+  test "render functions return rendered strings" do
+    assert MDExNative.markdown_to_html!("**bold**") == "<p><strong>bold</strong></p>\n"
+    assert MDExNative.markdown_to_xml!("# Hello") =~ ~s(<heading level="1">)
+  end
+
+  test "preserves curly braces in code by default" do
+    markdown = """
+    Inline `%{}`.
+
+    ```elixir
+    %{}
+    ```
+    """
+
+    assert MDExNative.markdown_to_html!(markdown) ==
+             "<p>Inline <code>%{}</code>.</p>\n" <>
+               "<pre><code class=\"language-elixir\">%{}\n</code></pre>\n"
+  end
+
+  test "escapes curly braces in code when phoenix_heex is enabled" do
+    markdown = """
+    Inline `%{}`.
+
+    ```elixir
+    %{}
+    ```
+    """
+
+    assert MDExNative.markdown_to_html!(markdown, extension: [phoenix_heex: true]) ==
+             "<p>Inline <code>%&lbrace;&rbrace;</code>.</p>\n" <>
+               "<pre><code class=\"language-elixir\">%&lbrace;&rbrace;\n</code></pre>\n"
+  end
+
+  test "renders parsed documents" do
+    document = MDExNative.parse_document!("# Hello")
+
+    assert MDExNative.document_to_html!(document) == "<h1>Hello</h1>\n"
+    assert MDExNative.document_to_xml!(document) =~ ~s(<heading level="1">)
+    assert MDExNative.document_to_commonmark!(document) == "# Hello\n"
+  end
+
+  test "document_to_html escapes curly braces in code only when phoenix_heex is enabled" do
+    document = %{
+      sourcepos: %MDEx.Sourcepos{},
+      nodes: [
+        %MDEx.CodeBlock{
+          info: "elixir",
+          literal: "%{}\n"
+        }
+      ]
+    }
+
+    assert MDExNative.document_to_html!(document) ==
+             "<pre><code class=\"language-elixir\">%{}\n</code></pre>\n"
+
+    assert MDExNative.document_to_html!(document, extension: [phoenix_heex: true]) ==
+             "<pre><code class=\"language-elixir\">%&lbrace;&rbrace;\n</code></pre>\n"
+  end
+
+  test "parses a mixed markdown document and renders it from the document AST" do
+    markdown = """
+    # Release Notes
+
+    Intro with **bold**, _emphasis_, [a link](https://example.com), and `inline code`.
+
+    > A quote with nested content.
+    >
+    > - quoted item
+    > - another quoted item
+
+    1. first
+    2. second
+
+    - [x] shipped
+    - [ ] pending
+
+    ```elixir
+    IO.puts("hello")
+    ```
+
+    | Name | Value |
+    | ---- | ----- |
+    | one  | 1     |
+    | two  | 2     |
+    """
+
+    options = [extension: [tasklist: true, table: true]]
+    document = MDExNative.parse_document!(markdown, options)
+
+    assert document == %{
+             sourcepos: %MDEx.Sourcepos{},
+             nodes: [
+               %MDEx.Heading{
+                 nodes: [
+                   %MDEx.Text{
+                     literal: "Release Notes",
+                     sourcepos: %MDEx.Sourcepos{start: {1, 3}, end: {1, 15}}
+                   }
+                 ],
+                 level: 1,
+                 setext: false,
+                 closed: false,
+                 sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 15}}
+               },
+               %MDEx.Paragraph{
+                 nodes: [
+                   %MDEx.Text{
+                     literal: "Intro with ",
+                     sourcepos: %MDEx.Sourcepos{start: {3, 1}, end: {3, 11}}
+                   },
+                   %MDEx.Strong{
+                     nodes: [
+                       %MDEx.Text{
+                         literal: "bold",
+                         sourcepos: %MDEx.Sourcepos{start: {3, 14}, end: {3, 17}}
+                       }
+                     ],
+                     sourcepos: %MDEx.Sourcepos{start: {3, 12}, end: {3, 19}}
+                   },
+                   %MDEx.Text{
+                     literal: ", ",
+                     sourcepos: %MDEx.Sourcepos{start: {3, 20}, end: {3, 21}}
+                   },
+                   %MDEx.Emph{
+                     nodes: [
+                       %MDEx.Text{
+                         literal: "emphasis",
+                         sourcepos: %MDEx.Sourcepos{start: {3, 23}, end: {3, 30}}
+                       }
+                     ],
+                     sourcepos: %MDEx.Sourcepos{start: {3, 22}, end: {3, 31}}
+                   },
+                   %MDEx.Text{
+                     literal: ", ",
+                     sourcepos: %MDEx.Sourcepos{start: {3, 32}, end: {3, 33}}
+                   },
+                   %MDEx.Link{
+                     nodes: [
+                       %MDEx.Text{
+                         literal: "a link",
+                         sourcepos: %MDEx.Sourcepos{start: {3, 35}, end: {3, 40}}
+                       }
+                     ],
+                     url: "https://example.com",
+                     title: "",
+                     sourcepos: %MDEx.Sourcepos{start: {3, 34}, end: {3, 62}}
+                   },
+                   %MDEx.Text{
+                     literal: ", and ",
+                     sourcepos: %MDEx.Sourcepos{start: {3, 63}, end: {3, 68}}
+                   },
+                   %MDEx.Code{
+                     num_backticks: 1,
+                     literal: "inline code",
+                     sourcepos: %MDEx.Sourcepos{start: {3, 69}, end: {3, 81}}
+                   },
+                   %MDEx.Text{
+                     literal: ".",
+                     sourcepos: %MDEx.Sourcepos{start: {3, 82}, end: {3, 82}}
+                   }
+                 ],
+                 sourcepos: %MDEx.Sourcepos{start: {3, 1}, end: {3, 82}}
+               },
+               %MDEx.BlockQuote{
+                 nodes: [
+                   %MDEx.Paragraph{
+                     nodes: [
+                       %MDEx.Text{
+                         literal: "A quote with nested content.",
+                         sourcepos: %MDEx.Sourcepos{start: {5, 3}, end: {5, 30}}
+                       }
+                     ],
+                     sourcepos: %MDEx.Sourcepos{start: {5, 3}, end: {5, 30}}
+                   },
+                   %MDEx.List{
+                     nodes: [
+                       %MDEx.ListItem{
+                         nodes: [
+                           %MDEx.Paragraph{
+                             nodes: [
+                               %MDEx.Text{
+                                 literal: "quoted item",
+                                 sourcepos: %MDEx.Sourcepos{
+                                   start: {7, 5},
+                                   end: {7, 15}
+                                 }
+                               }
+                             ],
+                             sourcepos: %MDEx.Sourcepos{start: {7, 5}, end: {7, 15}}
+                           }
+                         ],
+                         list_type: :bullet,
+                         marker_offset: 0,
+                         padding: 2,
+                         start: 1,
+                         delimiter: :period,
+                         bullet_char: "-",
+                         tight: false,
+                         is_task_list: false,
+                         sourcepos: %MDEx.Sourcepos{start: {7, 3}, end: {7, 15}}
+                       },
+                       %MDEx.ListItem{
+                         nodes: [
+                           %MDEx.Paragraph{
+                             nodes: [
+                               %MDEx.Text{
+                                 literal: "another quoted item",
+                                 sourcepos: %MDEx.Sourcepos{
+                                   start: {8, 5},
+                                   end: {8, 23}
+                                 }
+                               }
+                             ],
+                             sourcepos: %MDEx.Sourcepos{start: {8, 5}, end: {8, 23}}
+                           }
+                         ],
+                         list_type: :bullet,
+                         marker_offset: 0,
+                         padding: 2,
+                         start: 1,
+                         delimiter: :period,
+                         bullet_char: "-",
+                         tight: false,
+                         is_task_list: false,
+                         sourcepos: %MDEx.Sourcepos{start: {8, 3}, end: {8, 23}}
+                       }
+                     ],
+                     list_type: :bullet,
+                     marker_offset: 0,
+                     padding: 2,
+                     start: 1,
+                     delimiter: :period,
+                     bullet_char: "-",
+                     tight: true,
+                     is_task_list: false,
+                     sourcepos: %MDEx.Sourcepos{start: {7, 3}, end: {8, 23}}
+                   }
+                 ],
+                 sourcepos: %MDEx.Sourcepos{start: {5, 1}, end: {8, 23}}
+               },
+               %MDEx.List{
+                 nodes: [
+                   %MDEx.ListItem{
+                     nodes: [
+                       %MDEx.Paragraph{
+                         nodes: [
+                           %MDEx.Text{
+                             literal: "first",
+                             sourcepos: %MDEx.Sourcepos{start: {10, 4}, end: {10, 8}}
+                           }
+                         ],
+                         sourcepos: %MDEx.Sourcepos{start: {10, 4}, end: {10, 8}}
+                       }
+                     ],
+                     list_type: :ordered,
+                     marker_offset: 0,
+                     padding: 3,
+                     start: 1,
+                     delimiter: :period,
+                     bullet_char: "",
+                     tight: false,
+                     is_task_list: false,
+                     sourcepos: %MDEx.Sourcepos{start: {10, 1}, end: {10, 8}}
+                   },
+                   %MDEx.ListItem{
+                     nodes: [
+                       %MDEx.Paragraph{
+                         nodes: [
+                           %MDEx.Text{
+                             literal: "second",
+                             sourcepos: %MDEx.Sourcepos{start: {11, 4}, end: {11, 9}}
+                           }
+                         ],
+                         sourcepos: %MDEx.Sourcepos{start: {11, 4}, end: {11, 9}}
+                       }
+                     ],
+                     list_type: :ordered,
+                     marker_offset: 0,
+                     padding: 3,
+                     start: 2,
+                     delimiter: :period,
+                     bullet_char: "",
+                     tight: false,
+                     is_task_list: false,
+                     sourcepos: %MDEx.Sourcepos{start: {11, 1}, end: {11, 9}}
+                   }
+                 ],
+                 list_type: :ordered,
+                 marker_offset: 0,
+                 padding: 3,
+                 start: 1,
+                 delimiter: :period,
+                 bullet_char: "",
+                 tight: true,
+                 is_task_list: false,
+                 sourcepos: %MDEx.Sourcepos{start: {10, 1}, end: {11, 9}}
+               },
+               %MDEx.List{
+                 nodes: [
+                   %MDEx.TaskItem{
+                     nodes: [
+                       %MDEx.Paragraph{
+                         nodes: [
+                           %MDEx.Text{
+                             literal: "shipped",
+                             sourcepos: %MDEx.Sourcepos{
+                               start: {13, 7},
+                               end: {13, 13}
+                             }
+                           }
+                         ],
+                         sourcepos: %MDEx.Sourcepos{start: {13, 7}, end: {13, 13}}
+                       }
+                     ],
+                     checked: true,
+                     marker: "x",
+                     sourcepos: %MDEx.Sourcepos{start: {13, 1}, end: {13, 13}}
+                   },
+                   %MDEx.TaskItem{
+                     nodes: [
+                       %MDEx.Paragraph{
+                         nodes: [
+                           %MDEx.Text{
+                             literal: "pending",
+                             sourcepos: %MDEx.Sourcepos{
+                               start: {14, 7},
+                               end: {14, 13}
+                             }
+                           }
+                         ],
+                         sourcepos: %MDEx.Sourcepos{start: {14, 7}, end: {14, 13}}
+                       }
+                     ],
+                     checked: false,
+                     marker: "",
+                     sourcepos: %MDEx.Sourcepos{start: {14, 1}, end: {14, 13}}
+                   }
+                 ],
+                 list_type: :bullet,
+                 marker_offset: 0,
+                 padding: 2,
+                 start: 1,
+                 delimiter: :period,
+                 bullet_char: "-",
+                 tight: true,
+                 is_task_list: true,
+                 sourcepos: %MDEx.Sourcepos{start: {13, 1}, end: {14, 13}}
+               },
+               %MDEx.CodeBlock{
+                 nodes: [],
+                 fenced: true,
+                 fence_char: "`",
+                 fence_length: 3,
+                 fence_offset: 0,
+                 info: "elixir",
+                 literal: "IO.puts(\"hello\")\n",
+                 closed: true,
+                 sourcepos: %MDEx.Sourcepos{start: {16, 1}, end: {18, 3}}
+               },
+               %MDEx.Table{
+                 nodes: [
+                   %MDEx.TableRow{
+                     nodes: [
+                       %MDEx.TableCell{
+                         nodes: [
+                           %MDEx.Text{
+                             literal: "Name",
+                             sourcepos: %MDEx.Sourcepos{start: {20, 3}, end: {20, 6}}
+                           }
+                         ],
+                         sourcepos: %MDEx.Sourcepos{start: {20, 2}, end: {20, 7}}
+                       },
+                       %MDEx.TableCell{
+                         nodes: [
+                           %MDEx.Text{
+                             literal: "Value",
+                             sourcepos: %MDEx.Sourcepos{
+                               start: {20, 10},
+                               end: {20, 14}
+                             }
+                           }
+                         ],
+                         sourcepos: %MDEx.Sourcepos{start: {20, 9}, end: {20, 15}}
+                       }
+                     ],
+                     header: true,
+                     sourcepos: %MDEx.Sourcepos{start: {20, 1}, end: {20, 16}}
+                   },
+                   %MDEx.TableRow{
+                     nodes: [
+                       %MDEx.TableCell{
+                         nodes: [
+                           %MDEx.Text{
+                             literal: "one",
+                             sourcepos: %MDEx.Sourcepos{start: {22, 3}, end: {22, 5}}
+                           }
+                         ],
+                         sourcepos: %MDEx.Sourcepos{start: {22, 2}, end: {22, 7}}
+                       },
+                       %MDEx.TableCell{
+                         nodes: [
+                           %MDEx.Text{
+                             literal: "1",
+                             sourcepos: %MDEx.Sourcepos{
+                               start: {22, 10},
+                               end: {22, 10}
+                             }
+                           }
+                         ],
+                         sourcepos: %MDEx.Sourcepos{start: {22, 9}, end: {22, 15}}
+                       }
+                     ],
+                     header: false,
+                     sourcepos: %MDEx.Sourcepos{start: {22, 1}, end: {22, 16}}
+                   },
+                   %MDEx.TableRow{
+                     nodes: [
+                       %MDEx.TableCell{
+                         nodes: [
+                           %MDEx.Text{
+                             literal: "two",
+                             sourcepos: %MDEx.Sourcepos{start: {23, 3}, end: {23, 5}}
+                           }
+                         ],
+                         sourcepos: %MDEx.Sourcepos{start: {23, 2}, end: {23, 7}}
+                       },
+                       %MDEx.TableCell{
+                         nodes: [
+                           %MDEx.Text{
+                             literal: "2",
+                             sourcepos: %MDEx.Sourcepos{
+                               start: {23, 10},
+                               end: {23, 10}
+                             }
+                           }
+                         ],
+                         sourcepos: %MDEx.Sourcepos{start: {23, 9}, end: {23, 15}}
+                       }
+                     ],
+                     header: false,
+                     sourcepos: %MDEx.Sourcepos{start: {23, 1}, end: {23, 16}}
+                   }
+                 ],
+                 alignments: [:none, :none],
+                 num_columns: 2,
+                 num_rows: 3,
+                 num_nonempty_cells: 6,
+                 sourcepos: %MDEx.Sourcepos{start: {20, 1}, end: {23, 16}}
+               }
+             ],
+             sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {23, 16}}
+           }
+
+    assert MDExNative.document_to_html!(document, options) ==
+             MDExNative.markdown_to_html!(markdown, options)
+  end
+
+  test "parses deeply nested documents without crashing the NIF" do
+    markdown = String.duplicate("> ", 5_000) <> "boom"
+    assert %{} = MDExNative.parse_document!(markdown)
+  end
+
+  test "renders deeply nested manually constructed documents without crashing the NIF" do
+    text = %MDEx.Text{literal: "boom"}
+
+    nodes = [
+      Enum.reduce(1..5_000, text, fn _, child ->
+        %MDEx.BlockQuote{nodes: [child]}
+      end)
+    ]
+
+    document = %{sourcepos: %MDEx.Sourcepos{}, nodes: nodes}
+
+    assert is_binary(MDExNative.document_to_html!(document))
+  end
+
+  test "document_to_html renders arbitrary escaped tag literals as text" do
+    document = %{
+      sourcepos: %MDEx.Sourcepos{},
+      nodes: [
+        %Paragraph{
+          nodes: [%EscapedTag{literal: "<script>alert(1)</script>"}]
+        }
+      ]
+    }
+
+    assert MDExNative.document_to_html!(document, render: [unsafe: true], sanitize: nil) ==
+             "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>\n"
+  end
+
+  test "document_to_html preserves Comrak escaped tag delimiter tokens" do
+    document = %{
+      sourcepos: %MDEx.Sourcepos{},
+      nodes: [
+        %Paragraph{
+          nodes: [
+            %EscapedTag{
+              literal: "|",
+              nodes: [%MDEx.Text{literal: "spoiler"}]
+            }
+          ]
+        }
+      ]
+    }
+
+    assert MDExNative.document_to_html!(document, render: [unsafe: true], sanitize: nil) ==
+             "<p>|spoiler|</p>\n"
+  end
+
+  describe "escaped character spans" do
+    @escaped_options [parse: [escaped_char_spans: true], render: [escaped_char_spans: true]]
+
+    test "parse_document nests the escaped character in the declared :nodes field" do
+      assert %{
+               nodes: [
+                 %Paragraph{
+                   nodes: [
+                     %Escaped{nodes: [%Text{literal: "*"}]},
+                     %Text{literal: "escaped"},
+                     %Escaped{nodes: [%Text{literal: "*"}]}
+                   ]
+                 }
+               ]
+             } = MDExNative.parse_document!(~S(\*escaped\*), @escaped_options)
+    end
+
+    test "Escaped children survive struct reconstruction" do
+      document = MDExNative.parse_document!(~S(\*escaped\*), @escaped_options)
+      escaped = document.nodes |> hd() |> Map.fetch!(:nodes) |> hd()
+
+      rebuilt = struct(Escaped, Map.from_struct(escaped))
+
+      assert rebuilt == escaped
+      assert %Escaped{nodes: [%Text{literal: "*"}]} = rebuilt
+    end
+
+    test "document_to_commonmark and document_to_xml round trip the escaped character" do
+      document = MDExNative.parse_document!(~S(\*escaped\*), @escaped_options)
+      xml = MDExNative.document_to_xml!(document, @escaped_options)
+
+      assert MDExNative.document_to_commonmark!(document, @escaped_options) ==
+               "\\*escaped\\*\n"
+
+      assert xml =~ ~r{<escaped>\s*<text xml:space="preserve">\*</text>\s*</escaped>}
+      refute xml =~ "<escaped />"
+    end
+
+    test "renders a manually built Escaped node" do
+      document = %{
+        sourcepos: %MDEx.Sourcepos{},
+        nodes: [%Paragraph{nodes: [%Escaped{nodes: [%Text{literal: "*"}]}]}]
+      }
+
+      assert MDExNative.document_to_commonmark!(document, @escaped_options) == "\\*\n"
+
+      assert MDExNative.document_to_html!(document, @escaped_options) ==
+               "<p><span data-escaped-char>*</span></p>\n"
+    end
+  end
+
+  test "parses code fence info with language only" do
+    assert MDExNative.parse_code_fence_info("elixir") == %{
+             language: "elixir",
+             metadata: "",
+             attributes: %{}
+           }
+  end
+
+  test "raises when lumis is requested but no syntax highlighter is compiled" do
+    error =
+      assert_raise MDEx.SyntaxHighlightError, fn ->
+        MDExNative.markdown_to_html!(@code_block_markdown,
+          syntax_highlight: [
+            engine: :lumis,
+            opts: [
+              formatter:
+                {:html_inline, theme: "catppuccin_macchiato", pre_class: "code-block-example"}
+            ]
+          ]
+        )
+      end
+
+    assert error.message =~ "Lumis is not enabled."
+    assert error.message =~ "config :mdex_native, syntax_highlighter: :lumis"
+  end
+
+  test "keeps Syntect options off the Lumis conversion path" do
+    assert MDExNative.markdown_to_html!(@code_block_markdown,
+             syntax_highlight: [engine: :syntect, opts: [theme: "InspiredGitHub"]]
+           ) =~ "syntax-highlighting"
+  rescue
+    error in MDEx.SyntaxHighlightError -> assert error.message =~ "Syntect is not enabled."
+  end
+
+  test "non-bang functions return ok and error tuples" do
+    {:ok, document} = MDExNative.parse_document("# Hi")
+    assert %{nodes: [%Heading{}]} = document
+
+    assert MDExNative.markdown_to_html("# Hi") == {:ok, "<h1>Hi</h1>\n"}
+    assert {:ok, "<?xml" <> _} = MDExNative.markdown_to_xml("# Hi")
+    assert MDExNative.document_to_html(document) == {:ok, "<h1>Hi</h1>\n"}
+    assert {:ok, "<?xml" <> _} = MDExNative.document_to_xml(document)
+    assert MDExNative.document_to_commonmark(document) == {:ok, "# Hi\n"}
+
+    for engine <- [:lumis, :syntect] do
+      options = [syntax_highlight: [engine: engine]]
+
+      assert {:error, %MDEx.SyntaxHighlightError{message: message}} =
+               MDExNative.markdown_to_html(@code_block_markdown, options)
+
+      assert message =~ "is not enabled."
+
+      assert {:error, %MDEx.SyntaxHighlightError{}} =
+               MDExNative.document_to_html(
+                 MDExNative.parse_document!(@code_block_markdown),
+                 options
+               )
+    end
+  end
+
+  test "raises when syntect is requested but no syntax highlighter is compiled" do
+    error =
+      assert_raise MDEx.SyntaxHighlightError, fn ->
+        MDExNative.markdown_to_html!(@code_block_markdown,
+          syntax_highlight: [engine: :syntect]
+        )
+      end
+
+    assert error.message =~ "Syntect is not enabled."
+    assert error.message =~ "config :mdex_native, syntax_highlighter: :syntect"
+  end
+
+  test "does not syntax highlight when syntax_highlight is absent" do
+    assert MDExNative.markdown_to_html!(@code_block_markdown) ==
+             "<pre><code class=\"language-elixir\">IO.puts(&quot;Hello&quot;)\n</code></pre>\n"
+  end
+
+  test "does not syntax highlight when syntax_highlight is nil" do
+    assert MDExNative.markdown_to_html!(@code_block_markdown, syntax_highlight: nil) ==
+             "<pre><code class=\"language-elixir\">IO.puts(&quot;Hello&quot;)\n</code></pre>\n"
+  end
+
+  test "does not syntax highlight when syntax_highlight is false" do
+    assert MDExNative.markdown_to_html!(@code_block_markdown, syntax_highlight: false) ==
+             "<pre><code class=\"language-elixir\">IO.puts(&quot;Hello&quot;)\n</code></pre>\n"
+  end
+
+  describe "MDExNative.SyntaxHighlight.legacy/1" do
+    test "reads the Lumis 0.10 wire format back into the options a caller writes" do
+      theme = %{__struct__: Lumis.Theme, name: "dracula"}
+
+      wire = %{
+        engine: :lumis,
+        opts: %{
+          language: nil,
+          rainbow_brackets: true,
+          formatter:
+            {:html_inline,
+             %{
+               structure: :block,
+               theme: {:string, "dracula"},
+               pre_class: nil,
+               pre_attrs: [{"id", "x"}],
+               code_attrs: [],
+               italic: false,
+               include_highlights: false,
+               highlight_lines: %{
+                 __struct__: Lumis.HTMLInlineHighlightLines,
+                 lines: [{:single, 1}, {:range, %{start: 3, end: 9, step: 2}}],
+                 style: {:style, %{style: "color: red"}},
+                 class: nil
+               },
+               line_numbers: false,
+               header: %{__struct__: Lumis.HTMLElement, open_tag: "<div>", close_tag: "</div>"}
+             }}
+        }
+      }
+
+      assert %{engine: :lumis, opts: %{rainbow_brackets: true, formatter: {:html_inline, opts}}} =
+               MDExNative.SyntaxHighlight.legacy(wire)
+
+      assert opts[:theme] == "dracula"
+      assert opts[:pre_attrs] == [{"id", "x"}]
+      assert opts[:highlight_lines] == %{lines: [1, 3..9//2], style: "color: red", class: nil}
+      assert opts[:header] == %{open_tag: "<div>", close_tag: "</div>"}
+
+      assert %{opts: %{formatter: {:html_inline, opts}}} =
+               MDExNative.SyntaxHighlight.legacy(
+                 put_in(wire, [:opts, :formatter], {:html_inline, %{theme: {:theme, theme}}})
+               )
+
+      assert opts == [theme: theme]
+    end
+
+    test "keeps a linked formatter's highlight lines without a style" do
+      wire = %{
+        formatter:
+          {:html_linked,
+           %{
+             highlight_lines: %{
+               __struct__: Lumis.HTMLLinkedHighlightLines,
+               lines: [{:single, 2}],
+               class: "l-highlighted"
+             }
+           }}
+      }
+
+      assert %{formatter: {:html_linked, [highlight_lines: highlight_lines]}} =
+               MDExNative.SyntaxHighlight.legacy(wire)
+
+      assert highlight_lines == %{lines: [2], class: "l-highlighted"}
+    end
+
+    test "reads multi-theme ids and a terminal background" do
+      theme = %{__struct__: Lumis.Theme, name: "github_light"}
+
+      assert %{opts: %{formatter: {:html_multi_themes, [themes: [light: ^theme]]}}} =
+               MDExNative.SyntaxHighlight.legacy(%{
+                 opts: %{formatter: {:html_multi_themes, %{themes: %{"light" => theme}}}}
+               })
+
+      assert %{opts: %{formatter: {:terminal, [background: "#ffffff"]}}} =
+               MDExNative.SyntaxHighlight.legacy(%{
+                 opts: %{formatter: {:terminal, %{background: {:string, "#ffffff"}}}}
+               })
+    end
+
+    test "reads the wire format inside a keyword :syntax_highlight too" do
+      wire = %{
+        formatter: {:html_inline, %{theme: {:string, "dracula"}, pre_attrs: [{"id", "x"}]}}
+      }
+
+      options = MDExNative.SyntaxHighlight.legacy(%{engine: :lumis, opts: wire})
+      assert %{opts: %{formatter: {:html_inline, opts}}} = options
+      assert Enum.sort(opts) == [pre_attrs: [{"id", "x"}], theme: "dracula"]
+    end
+
+    test "leaves options in the shape a caller writes alone" do
+      options = %{engine: :syntect, opts: %{theme: "Catppuccin Macchiato"}}
+      assert MDExNative.SyntaxHighlight.legacy(options) == options
+    end
+  end
+end
