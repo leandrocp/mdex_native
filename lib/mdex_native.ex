@@ -5,12 +5,12 @@ defmodule MDExNative do
 
                ## Return values
 
-               `parse_document/2`, `markdown_to_html/2`, `markdown_to_xml/2`, and the
-               `document_to_*` functions return `{:ok, result}` or `{:error, exception}`.
+               `parse_document/2`, `to_html/2`, `to_xml/2` and `to_markdown/2` return
+               `{:ok, result}` or `{:error, exception}`.
                A failed or unavailable syntax highlighter is a `MDEx.SyntaxHighlightError`.
                Markdown that isn't valid UTF-8 is a `MDEx.InvalidInputError`, and a document
                with a node or field that the NIF can't decode is a `MDEx.DecodeError`.
-               Each has a bang variant, such as `markdown_to_html!/2`, that returns the result
+               Each has a bang variant, such as `to_html!/2`, that returns the result
                or raises the exception. Invalid options are a `NimbleOptions.ValidationError`;
                see `MDExNative.Options`.
 
@@ -79,16 +79,16 @@ defmodule MDExNative do
 
                ## Examples
 
-                   iex> MDExNative.markdown_to_html("# Hello")
+                   iex> MDExNative.to_html("# Hello")
                    {:ok, "<h1>Hello</h1>\n"}
 
-                   iex> MDExNative.markdown_to_html("- [x] done", extension: [tasklist: true])
+                   iex> MDExNative.to_html("- [x] done", extension: [tasklist: true])
                    {:ok, "<ul>\n<li><input type=\"checkbox\" checked=\"\" disabled=\"\" /> done</li>\n</ul>\n"}
 
                    iex> MDExNative.anchorize("Hello World")
                    "hello-world"
 
-                   iex> MDExNative.markdown_to_html("Visible %%hidden%% text", extension: [ofm_comments: true])
+                   iex> MDExNative.to_html("Visible %%hidden%% text", extension: [ofm_comments: true])
                    {:ok, "<p>Visible  text</p>\n"}
                """
 
@@ -107,13 +107,6 @@ defmodule MDExNative do
 
   @typedoc "Rendered CommonMark XML."
   @type xml :: String.t()
-
-  @typedoc "Parsed fenced code block info string."
-  @type code_fence_info :: %{
-          language: String.t(),
-          metadata: String.t(),
-          attributes: %{String.t() => String.t() | true}
-        }
 
   @typedoc """
   HTML sanitizer mode.
@@ -299,7 +292,7 @@ defmodule MDExNative do
   end
 
   @doc ~S"""
-  Converts Markdown to HTML.
+  Converts Markdown or a document, such as one `parse_document/2` returns, to HTML.
 
   ## Options
 
@@ -343,26 +336,35 @@ defmodule MDExNative do
 
   ## Examples
 
-      iex> MDExNative.markdown_to_html("**bold**")
+      iex> MDExNative.to_html("**bold**")
       {:ok, "<p><strong>bold</strong></p>\n"}
 
-      iex> MDExNative.markdown_to_html("- [x] done", extension: [tasklist: true])
+      iex> MDExNative.to_html("- [x] done", extension: [tasklist: true])
       {:ok, "<ul>\n<li><input type=\"checkbox\" checked=\"\" disabled=\"\" /> done</li>\n</ul>\n"}
 
-      iex> MDExNative.markdown_to_html("<h1>Title</h1><p>Content</p>", render: [unsafe: true], sanitize: [rm_tags: ["h1"]])
+      iex> MDExNative.to_html("<h1>Title</h1><p>Content</p>", render: [unsafe: true], sanitize: [rm_tags: ["h1"]])
       {:ok, "Title<p>Content</p>\n"}
 
       # default disabled syntax highlighter
       iex> markdown = "```rust\nfn main() {}\n```"
-      iex> MDExNative.markdown_to_html(markdown)
+      iex> MDExNative.to_html(markdown)
       {:ok, "<pre><code class=\"language-rust\">fn main() {}\n</code></pre>\n"}
+
+      iex> {:ok, document} = MDExNative.parse_document("# Hello")
+      iex> MDExNative.to_html(document)
+      {:ok, "<h1>Hello</h1>\n"}
 
   """
   @impl true
-  @spec markdown_to_html(markdown(), MDExNative.options()) ::
+  @spec to_html(markdown() | MDEx.Parser.document(), MDExNative.options()) ::
           {:ok, html()}
-          | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
-  def markdown_to_html(markdown, options \\ []) when is_binary(markdown) do
+          | {:error,
+             NimbleOptions.ValidationError.t()
+             | MDEx.Parser.markdown_error()
+             | MDEx.Parser.document_error()}
+  def to_html(source, options \\ [])
+
+  def to_html(markdown, options) when is_binary(markdown) do
     with {:ok, options} <- native_options(options) do
       markdown
       |> MDExNative.Native.markdown_to_html_with_options(options)
@@ -370,22 +372,7 @@ defmodule MDExNative do
     end
   end
 
-  @doc """
-  Same as `markdown_to_html/2` but raises the error instead of returning it.
-  """
-  @spec markdown_to_html!(markdown(), MDExNative.options()) :: html()
-  def markdown_to_html!(markdown, options \\ []) when is_binary(markdown) do
-    markdown |> markdown_to_html(options) |> unwrap!()
-  end
-
-  @doc ~S"""
-  Converts a document, such as one `parse_document/2` returns, to HTML.
-  """
-  @impl true
-  @spec document_to_html(MDEx.Parser.document(), MDExNative.options()) ::
-          {:ok, html()}
-          | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
-  def document_to_html(document, options \\ []) when is_map(document) do
+  def to_html(document, options) when is_map(document) do
     with {:ok, options} <- native_options(options) do
       document
       |> MDExNative.Native.document_to_html_with_options(options)
@@ -394,29 +381,34 @@ defmodule MDExNative do
   end
 
   @doc """
-  Same as `document_to_html/2` but raises the error instead of returning it.
+  Same as `to_html/2` but raises the error instead of returning it.
   """
-  @spec document_to_html!(MDEx.Parser.document(), MDExNative.options()) :: html()
-  def document_to_html!(document, options \\ []) when is_map(document) do
-    document |> document_to_html(options) |> unwrap!()
+  @spec to_html!(markdown() | MDEx.Parser.document(), MDExNative.options()) :: html()
+  def to_html!(source, options \\ []) when is_binary(source) or is_map(source) do
+    source |> to_html(options) |> unwrap!()
   end
 
   @doc ~S"""
-  Converts Markdown to XML.
+  Converts Markdown or a document, such as one `parse_document/2` returns, to XML.
 
   ## Examples
 
-      iex> MDExNative.markdown_to_xml("# Hello")
+      iex> MDExNative.to_xml("# Hello")
       {:ok, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">Hello</text>\n  </heading>\n</document>\n"}
 
-      iex> MDExNative.markdown_to_xml("# Hello", render: [sourcepos: true])
+      iex> MDExNative.to_xml("# Hello", render: [sourcepos: true])
       {:ok, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-1:7\" level=\"1\">\n    <text sourcepos=\"1:3-1:7\" xml:space=\"preserve\">Hello</text>\n  </heading>\n</document>\n"}
   """
   @impl true
-  @spec markdown_to_xml(markdown(), MDExNative.options()) ::
+  @spec to_xml(markdown() | MDEx.Parser.document(), MDExNative.options()) ::
           {:ok, xml()}
-          | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
-  def markdown_to_xml(markdown, options \\ []) when is_binary(markdown) do
+          | {:error,
+             NimbleOptions.ValidationError.t()
+             | MDEx.Parser.markdown_error()
+             | MDEx.Parser.document_error()}
+  def to_xml(source, options \\ [])
+
+  def to_xml(markdown, options) when is_binary(markdown) do
     with {:ok, options} <- native_options(options) do
       markdown
       |> MDExNative.Native.markdown_to_xml_with_options(options)
@@ -424,22 +416,7 @@ defmodule MDExNative do
     end
   end
 
-  @doc """
-  Same as `markdown_to_xml/2` but raises the error instead of returning it.
-  """
-  @spec markdown_to_xml!(markdown(), MDExNative.options()) :: xml()
-  def markdown_to_xml!(markdown, options \\ []) when is_binary(markdown) do
-    markdown |> markdown_to_xml(options) |> unwrap!()
-  end
-
-  @doc ~S"""
-  Converts a document, such as one `parse_document/2` returns, to XML.
-  """
-  @impl true
-  @spec document_to_xml(MDEx.Parser.document(), MDExNative.options()) ::
-          {:ok, xml()}
-          | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
-  def document_to_xml(document, options \\ []) when is_map(document) do
+  def to_xml(document, options) when is_map(document) do
     with {:ok, options} <- native_options(options) do
       document
       |> MDExNative.Native.document_to_xml_with_options(options)
@@ -448,21 +425,21 @@ defmodule MDExNative do
   end
 
   @doc """
-  Same as `document_to_xml/2` but raises the error instead of returning it.
+  Same as `to_xml/2` but raises the error instead of returning it.
   """
-  @spec document_to_xml!(MDEx.Parser.document(), MDExNative.options()) :: xml()
-  def document_to_xml!(document, options \\ []) when is_map(document) do
-    document |> document_to_xml(options) |> unwrap!()
+  @spec to_xml!(markdown() | MDEx.Parser.document(), MDExNative.options()) :: xml()
+  def to_xml!(source, options \\ []) when is_binary(source) or is_map(source) do
+    source |> to_xml(options) |> unwrap!()
   end
 
   @doc ~S"""
   Converts a document, such as one `parse_document/2` returns, to CommonMark.
   """
   @impl true
-  @spec document_to_commonmark(MDEx.Parser.document(), MDExNative.options()) ::
+  @spec to_markdown(MDEx.Parser.document(), MDExNative.options()) ::
           {:ok, markdown()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
-  def document_to_commonmark(document, options \\ []) when is_map(document) do
+  def to_markdown(document, options \\ []) when is_map(document) do
     with {:ok, options} <- native_options(options) do
       document
       |> MDExNative.Native.document_to_commonmark_with_options(options)
@@ -471,12 +448,11 @@ defmodule MDExNative do
   end
 
   @doc """
-  Same as `document_to_commonmark/2` but raises the error instead of returning it.
+  Same as `to_markdown/2` but raises the error instead of returning it.
   """
-  @spec document_to_commonmark!(MDEx.Parser.document(), MDExNative.options()) ::
-          markdown()
-  def document_to_commonmark!(document, options \\ []) when is_map(document) do
-    document |> document_to_commonmark(options) |> unwrap!()
+  @spec to_markdown!(MDEx.Parser.document(), MDExNative.options()) :: markdown()
+  def to_markdown!(document, options \\ []) when is_map(document) do
+    document |> to_markdown(options) |> unwrap!()
   end
 
   @doc ~S"""
@@ -514,61 +490,6 @@ defmodule MDExNative do
   @spec dangerous_url?(String.t()) :: boolean()
   def dangerous_url?(url) when is_binary(url) do
     MDExNative.Native.dangerous_url(url)
-  end
-
-  @doc ~S"""
-  Parses a fenced code block info string into generic parts.
-
-  The first word is returned as the language, the remaining text is preserved as
-  metadata, and shell-like tokens in the metadata are exposed as attributes.
-
-  ## Examples
-
-      iex> MDExNative.parse_code_fence_info(~s(elixir pre_class="demo" highlight_lines=2 include_highlights))
-      %{
-        language: "elixir",
-        metadata: ~s(pre_class="demo" highlight_lines=2 include_highlights),
-        attributes: %{
-          "pre_class" => "demo",
-          "highlight_lines" => "2",
-          "include_highlights" => true
-        }
-      }
-
-      iex> MDExNative.parse_code_fence_info("")
-      %{language: "", metadata: "", attributes: %{}}
-
-  """
-  @spec parse_code_fence_info(String.t() | nil) :: code_fence_info()
-  def parse_code_fence_info(info) when is_binary(info) or is_nil(info) do
-    {language, metadata} = split_code_fence_info(info || "")
-
-    %{
-      language: language,
-      metadata: metadata,
-      attributes: code_fence_attributes(metadata)
-    }
-  end
-
-  @spec split_code_fence_info(String.t()) :: {String.t(), String.t()}
-  defp split_code_fence_info(info) do
-    case String.split(info, ~r/\s+/, parts: 2, trim: true) do
-      [language, metadata] -> {language, metadata}
-      [language] -> {language, ""}
-      [] -> {"", ""}
-    end
-  end
-
-  @spec code_fence_attributes(String.t()) :: %{String.t() => String.t() | true}
-  defp code_fence_attributes(metadata) do
-    metadata
-    |> OptionParser.split()
-    |> Map.new(fn token ->
-      case String.split(token, "=", parts: 2) do
-        [key, value] -> {key, value}
-        [key] -> {key, true}
-      end
-    end)
   end
 
   @spec native_options(MDExNative.options()) ::

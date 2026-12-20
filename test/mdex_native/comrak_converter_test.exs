@@ -149,13 +149,13 @@ defmodule MDExNative.ComrakConverterTest do
     assert ComrakConverter.from_comrak(comrak) == document
 
     assert MDExNative.Comrak.document_to_html!(comrak, @options) ==
-             MDExNative.markdown_to_html!(@markdown, @options)
+             MDExNative.to_html!(@markdown, @options)
 
     assert MDExNative.Comrak.document_to_commonmark!(comrak, @options) ==
-             MDExNative.document_to_commonmark!(document, @options)
+             MDExNative.to_markdown!(document, @options)
 
     assert MDExNative.Comrak.document_to_xml!(comrak, @options) ==
-             MDExNative.markdown_to_xml!(@markdown, @options)
+             MDExNative.to_xml!(@markdown, @options)
   end
 
   test "a nested MDExNative.Comrak.Document renders as a document" do
@@ -174,7 +174,7 @@ defmodule MDExNative.ComrakConverterTest do
              MDExNative.Comrak.markdown_to_html(<<255>>)
 
     assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8}} =
-             MDExNative.markdown_to_html(<<255>>)
+             MDExNative.to_html(<<255>>)
 
     bad = %MDExNative.Comrak.Document{nodes: [%MDExNative.Comrak.Text{literal: nil}]}
 
@@ -182,7 +182,7 @@ defmodule MDExNative.ComrakConverterTest do
              MDExNative.Comrak.document_to_html(bad)
 
     assert {:error, %MDEx.DecodeError{}} =
-             MDExNative.document_to_html(ComrakConverter.from_comrak(bad))
+             MDExNative.to_html(ComrakConverter.from_comrak(bad))
 
     assert {:error, %NimbleOptions.ValidationError{}} =
              MDExNative.Comrak.markdown_to_html("a", unknown: true)
@@ -201,7 +201,7 @@ defmodule MDExNative.ComrakConverterTest do
              )
 
     assert {:error, %MDEx.SyntaxHighlightError{message: ^message}} =
-             MDExNative.markdown_to_html("```rust\nfn x() {}\n```",
+             MDExNative.to_html("```rust\nfn x() {}\n```",
                syntax_highlight: [engine: :syntect]
              )
   end

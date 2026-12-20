@@ -69,13 +69,13 @@ artifacts support OTP 22 and newer.
 Markdown parsing and rendering.
 
 ```elixir
-html = MDExNative.markdown_to_html!("# Hello")
+html = MDExNative.to_html!("# Hello")
 ```
 
 Comrak options are accepted as a keyword list, a map or an `%MDExNative.Options{}` struct from `MDExNative.Options.validate/1`, which skips checking them again on each call. See [`comrak::Options`](https://docs.rs/comrak/latest/comrak/struct.Options.html). MDExNative also accepts `:sanitize` and `:syntax_highlight`.
 
 ```elixir
-html = MDExNative.markdown_to_html!("- [x] done", extension: [tasklist: true])
+html = MDExNative.to_html!("- [x] done", extension: [tasklist: true])
 ```
 
 It also exposes XML, CommonMark, AST parsing, and heading anchor helpers, and returns the node structs and exceptions of `MDEx`. See the moduledoc.
