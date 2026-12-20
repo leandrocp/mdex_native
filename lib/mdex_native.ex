@@ -92,6 +92,8 @@ defmodule MDExNative do
                    {:ok, "<p>Visible  text</p>"}
                """
 
+  import MDEx.Fragment, only: [is_fragment: 1]
+
   @behaviour MDEx.Parser
 
   @compile {:no_warn_undefined, Lumis}
@@ -595,7 +597,7 @@ defmodule MDExNative do
         ) :: {:ok, MDEx.Root.t()} | :error
   defp document_source(source) do
     cond do
-      MDEx.Fragment.fragment?(source) ->
+      is_fragment(source) ->
         {:ok, %{nodes: List.wrap(source), sourcepos: %MDEx.Sourcepos{}}}
 
       is_struct(source, MDEx.Document) ->
