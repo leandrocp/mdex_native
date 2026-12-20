@@ -51,7 +51,7 @@ defmodule MDExNative.Ammonia do
       ~s|Title<section data-kind="note">Content</section>|
 
   """
-  @doc deprecated: "Use MDExNative.safe_html/1 instead."
+  @deprecated "Use MDExNative.safe_html/1 instead."
   @spec safe_html(String.t(), options()) :: String.t()
   def safe_html(html, opts \\ []) when is_binary(html) and is_list(opts) do
     MDExNative.safe_html(html, opts)
