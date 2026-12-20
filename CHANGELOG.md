@@ -20,6 +20,7 @@ Use this release with MDEx 0.16.0 or later. MDEx 0.15.2 and earlier define the m
 ### Deprecations
 
 - `MDExNative.Comrak`, its `MDExNative.Comrak.*` node structs and the `MDExNative.InvalidInputError`, `MDExNative.ParseTimeExceededError`, `MDExNative.ParseMemoryExceededError` and `MDExNative.SyntaxHighlightError` exceptions are deprecated. They keep working as in 0.4.0. To migrate, call `MDExNative.to_html/2` in place of `markdown_to_html/2` and `document_to_html/2`, `MDExNative.to_xml/2` in place of `markdown_to_xml/2` and `document_to_xml/2`, `MDExNative.to_markdown/2` in place of `document_to_commonmark/2`, and the function of the same name on `MDExNative` for the others, and match on the `MDEx` structs and exceptions. The new functions drop the trailing line ending of the result, as MDEx does, so they return one `\n` less than the deprecated ones.
+- `MDExNative.Options` is deprecated with `MDExNative.Comrak`, which still takes it. The functions of `MDExNative` take `MDEx.Options` from mdex_core, as a struct, a keyword list or a map. To migrate, replace `MDExNative.Options.validate!/1` with `MDEx.Options.validate!/1`.
 - `MDExNative.Ammonia.safe_html/2` is deprecated. It keeps working as in 0.4.0. To migrate, call `MDExNative.safe_html(html, escape: [content: false])`, which returns the same HTML, and write `escape_content:` and `escape_curly_braces_in_code:` as `escape: [content: ..., curly_braces_in_code: ...]`.
 
 ## [0.4.0](https://github.com/leandrocp/mdex_native/compare/v0.3.8...v0.4.0) (2026-12-16)

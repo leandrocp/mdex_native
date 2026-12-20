@@ -70,13 +70,15 @@ defmodule MDExNative.Options do
             ]
           )
 
+  @moduledoc deprecated: "Use MDEx.Options from mdex_core, which every MDExNative function takes"
   @moduledoc """
-  Options for every function of `MDExNative`.
+  Options for every function of `MDExNative.Comrak`, which is deprecated with this module.
+  The functions of `MDExNative` take `MDEx.Options` from mdex_core.
 
   Validate options once with `validate!/1` and pass the struct to every call:
 
       options = MDExNative.Options.validate!(extension: [table: true])
-      MDExNative.to_html(markdown, options)
+      MDExNative.Comrak.markdown_to_html(markdown, options)
 
   A keyword list or a map works too, and is validated on each call. An invalid option returns
   `{:error, %NimbleOptions.ValidationError{}}`.
@@ -134,6 +136,9 @@ defmodule MDExNative.Options do
   @typedoc "One option, such as `extension: [table: true]`."
   @type option :: unquote(NimbleOptions.option_typespec(@schema))
 
+  @typedoc "Options as a `MDExNative.Options` struct, a keyword list or a map."
+  @type input :: t() | [option()] | map()
+
   defaults =
     Map.new(@groups, fn group ->
       {group, Map.new(Map.fetch!(contract, group), fn {key, spec} -> {key, spec[:default]} end)}
@@ -161,7 +166,7 @@ defmodule MDExNative.Options do
   @doc """
   Validates `options` and returns them as a struct, with comrak's default for every option left out.
   """
-  @spec validate(MDExNative.options()) ::
+  @spec validate(input()) ::
           {:ok, t()} | {:error, NimbleOptions.ValidationError.t()}
   def validate(%__MODULE__{} = options), do: {:ok, options}
 
@@ -177,7 +182,7 @@ defmodule MDExNative.Options do
   @doc """
   Same as `validate/1`, but raises `NimbleOptions.ValidationError`.
   """
-  @spec validate!(MDExNative.options()) :: t()
+  @spec validate!(input()) :: t()
   def validate!(options) do
     case validate(options) do
       {:ok, validated} -> validated
@@ -188,9 +193,22 @@ defmodule MDExNative.Options do
   # A struct goes to the NIF as it is. Other options are checked, and only the
   # keys given are sent, so the NIF leaves the rest at comrak's defaults.
   @doc false
-  @spec native(MDExNative.options() | not_options()) ::
-          {:ok, t() | map()} | {:error, NimbleOptions.ValidationError.t()}
+  @spec native(input() | MDEx.Options.t() | not_options()) ::
+          {:ok, t() | MDEx.Options.t() | map()} | {:error, NimbleOptions.ValidationError.t()}
   def native(%__MODULE__{} = options), do: {:ok, options}
+
+  def native(%MDEx.Options{syntax_highlight: syntax_highlight, sanitize: sanitize} = options) do
+    {:ok,
+     %{
+       options
+       | syntax_highlight:
+           if(syntax_highlight in [nil, false],
+             do: syntax_highlight,
+             else: native_syntax_highlight(syntax_highlight)
+           ),
+         sanitize: sanitize_value(sanitize)
+     }}
+  end
 
   def native(options) do
     with {:ok, validated} <- validate(options) do

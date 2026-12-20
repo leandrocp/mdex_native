@@ -9,7 +9,11 @@ defmodule MDExNative.Render do
           | :document_to_xml_with_options
           | :document_to_commonmark_with_options
 
-  @spec call(nif(), String.t() | MDEx.Parser.document(), MDExNative.options()) ::
+  @spec call(
+          nif(),
+          String.t() | MDEx.Parser.document(),
+          MDExNative.Options.input() | MDEx.Options.t()
+        ) ::
           {:ok, String.t() | MDEx.Parser.document()}
           | {:error,
              NimbleOptions.ValidationError.t()
@@ -21,8 +25,9 @@ defmodule MDExNative.Render do
     end
   end
 
-  @spec native_options(MDExNative.options()) ::
-          {:ok, MDExNative.Options.t()} | {:error, NimbleOptions.ValidationError.t()}
+  @spec native_options(MDExNative.Options.input() | MDEx.Options.t()) ::
+          {:ok, MDExNative.Options.t() | MDEx.Options.t() | map()}
+          | {:error, NimbleOptions.ValidationError.t()}
   defp native_options(options) do
     MDExNative.Application.configure_lumis_store()
     MDExNative.Options.native(options)

@@ -12,7 +12,7 @@ defmodule MDExNative do
                with a node or field that the NIF can't decode is a `MDEx.DecodeError`.
                Each has a bang variant, such as `to_html!/2`, that returns the result
                or raises the exception. Invalid options are a `NimbleOptions.ValidationError`;
-               see `MDExNative.Options`.
+               see `MDEx.Options`.
 
                The `:tagfilter` extension is deprecated but retains its existing behavior
                for compatibility. Use `:sanitize` to clean rendered HTML instead.
@@ -96,8 +96,8 @@ defmodule MDExNative do
 
   @compile {:no_warn_undefined, Lumis}
 
-  @typedoc "Options as a `MDExNative.Options` struct, a keyword list or a map."
-  @type options :: MDExNative.Options.t() | [MDExNative.Options.option()] | map()
+  @typedoc "Options as a `MDEx.Options` struct, a keyword list or a map."
+  @type options :: MDEx.Options.input()
 
   @typedoc "Markdown source text."
   @type markdown :: String.t()
@@ -181,17 +181,17 @@ defmodule MDExNative do
 
   @impl true
   @doc """
-  Validates the options and returns the `%MDExNative.Options{}` struct. See `MDExNative.Options`.
+  Validates the options and returns the `%MDEx.Options{}` struct. See `MDEx.Options`.
   """
   @spec validate_options(MDEx.Parser.options_input()) ::
-          {:ok, MDExNative.Options.t()} | {:error, NimbleOptions.ValidationError.t()}
-  defdelegate validate_options(options), to: MDExNative.Options, as: :validate
+          {:ok, MDEx.Options.t()} | {:error, NimbleOptions.ValidationError.t()}
+  defdelegate validate_options(options), to: MDEx.Options, as: :validate
 
   @impl true
   @doc """
   Same as `validate_options/1` but returns the struct or raises the `NimbleOptions.ValidationError`.
   """
-  @spec validate_options!(MDEx.Parser.options_input()) :: MDExNative.Options.t()
+  @spec validate_options!(MDEx.Parser.options_input()) :: MDEx.Options.t()
   def validate_options!(options), do: options |> validate_options() |> unwrap!()
 
   @impl true
@@ -547,7 +547,7 @@ defmodule MDExNative do
   end
 
   @spec unwrap!({:ok, value} | {:error, Exception.t()}) :: value
-        when value: String.t() | MDEx.Parser.document() | MDExNative.Options.t()
+        when value: String.t() | MDEx.Parser.document() | MDEx.Options.t()
   defp unwrap!({:ok, value}), do: value
   defp unwrap!({:error, error}), do: raise(error)
 
@@ -562,7 +562,9 @@ defmodule MDExNative do
              | MDEx.Parser.markdown_error()
              | MDEx.Parser.document_error()}
   defp render(nif, input, options) do
-    MDExNative.Render.call(nif, input, options)
+    with {:ok, options} <- MDEx.Options.validate(options) do
+      MDExNative.Render.call(nif, input, options)
+    end
   rescue
     error in ArgumentError -> syntax_highlight_error(error, __STACKTRACE__)
   end
@@ -605,7 +607,7 @@ defmodule MDExNative do
   @spec invalid_type(MDEx.InvalidInputError.input(), MDExNative.options()) ::
           {:error, NimbleOptions.ValidationError.t() | MDEx.InvalidInputError.t()}
   defp invalid_type(source, options) do
-    with {:ok, _options} <- MDExNative.Options.validate(options) do
+    with {:ok, _options} <- MDEx.Options.validate(options) do
       {:error, MDEx.InvalidInputError.exception(reason: :invalid_type, found: source)}
     end
   end
