@@ -304,7 +304,6 @@ defmodule MDExNativeTest do
         )
       end
 
-      # `ch` is each column's width between its borders in the source: 3 and 6.
       assert render.(grid_table_widths: true, grid_table_width_unit: :ch) =~
                ~s(<colgroup>\n<col style="width:3ch" />\n<col style="width:6ch" />\n</colgroup>)
 
@@ -554,8 +553,6 @@ defmodule MDExNativeTest do
   end
 
   describe "parse time limit" do
-    # Takes well over a millisecond to parse even in a release build, and every
-    # Comrak cancellation checkpoint after the deadline stops it.
     @slow_markdown String.duplicate("a *b* [c](d) ", 50_000)
 
     test "a parse past its time limit returns an error without partial output" do
@@ -600,7 +597,6 @@ defmodule MDExNativeTest do
   end
 
   describe "parse memory limit" do
-    # Parsing this holds far more than 1 KB and far less than 1 GB.
     @large_markdown String.duplicate("a *b* [c](d) ", 50_000)
 
     test "a parse past its memory limit returns an error without partial output" do
@@ -702,8 +698,6 @@ defmodule MDExNativeTest do
   end
 
   test "renders wide tables with correct alignment across rows and separate tables" do
-    # Exercise Comrak's table-cell index cache through our custom HTML formatter.
-    # Different alignments and table widths catch a stale index between rows/tables.
     columns = 1024
     header = Enum.map_join(1..columns, "|", &"h#{&1}")
 
@@ -866,7 +860,6 @@ defmodule MDExNativeTest do
     assert MDExNative.to_html!(document, render: [unsafe: true, attributes: true]) ==
              html
 
-    # Without `render.attributes`, only links and images carry them.
     assert MDExNative.to_html!(markdown,
              extension: extension,
              render: [unsafe: true]
@@ -1540,8 +1533,6 @@ defmodule MDExNativeTest do
              syntax_highlight: [engine: :syntect, opts: [theme: "InspiredGitHub"]]
            ) =~ "syntax-highlighting"
   rescue
-    # This NIF may be built without Syntect; the point is that `[theme: ...]`
-    # never reaches Lumis's validation.
     error in MDEx.SyntaxHighlightError -> assert error.message =~ "Syntect is not enabled."
   end
 
@@ -1555,7 +1546,6 @@ defmodule MDExNativeTest do
     assert {:ok, "<?xml" <> _} = MDExNative.to_xml(document)
     assert MDExNative.to_markdown(document) == {:ok, "# Hi"}
 
-    # Without a compiled highlighter, both engines fail the same way.
     for engine <- [:lumis, :syntect] do
       options = [syntax_highlight: [engine: engine]]
 
@@ -1700,7 +1690,6 @@ defmodule MDExNativeTest do
     end
   end
 
-  # What MDEx 0.14.1 sends after `Lumis.rust_options!/1` from Lumis 0.10.
   describe "MDExNative.SyntaxHighlight.legacy/1" do
     test "reads the Lumis 0.10 wire format back into the options a caller writes" do
       theme = %{__struct__: Lumis.Theme, name: "dracula"}
@@ -1782,7 +1771,6 @@ defmodule MDExNativeTest do
     end
 
     test "reads the wire format inside a keyword :syntax_highlight too" do
-      # `syntax_highlight: [engine: :lumis, opts: Lumis.rust_options!(...)]`
       wire = %{
         formatter: {:html_inline, %{theme: {:string, "dracula"}, pre_attrs: [{"id", "x"}]}}
       }
