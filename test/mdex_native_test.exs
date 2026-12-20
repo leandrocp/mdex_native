@@ -2264,6 +2264,21 @@ defmodule MDExNativeTest do
   end
 
   describe "safe_html/2 sanitize options" do
+    test "the default keeps class and filters style on span as MDEx's default sanitize options do" do
+      assert MDExNative.safe_html(~s|<span class="k" style="color:red;position:fixed">x</span>|,
+               escape: [content: false]
+             ) ==
+               ~s|<span class="k" style="color:red">x</span>|
+    end
+
+    test "a keyword list merges over MDEx's default sanitize options and keeps their link_rel" do
+      assert MDExNative.safe_html(~s|<a href="https://e.com/p">x</a>|,
+               sanitize: [rm_tags: ["h1"]],
+               escape: [content: false]
+             ) ==
+               ~s|<a href="https://e.com/p" rel="noopener noreferrer">x</a>|
+    end
+
     @attribute_fragments for tag <- ~w(code div pre span),
                              attribute <- [
                                ~s|class="x y"|,
