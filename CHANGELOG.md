@@ -2,6 +2,10 @@
 
 Use this release with MDEx 0.16.0 or later. MDEx 0.15.2 and earlier define the modules that this release takes from mdex_core, so `mix release` stops with `Duplicated modules` and some errors raise `KeyError`. To avoid this, run `mix deps.update mdex` to get MDEx 0.15.3, which keeps mdex_native 0.4.0. Or add `{:mdex_native, "0.4.0"}` to your `mix.exs`.
 
+### Breaking Changes
+
+- mdex_native requires Elixir 1.16 or later, as its dependency rustler_precompiled 0.10.1 does. On Elixir 1.15, keep `{:mdex_native, "0.4.0"}`. Mix then picks rustler_precompiled 0.10.1 and warns that it requires Elixir 1.16, and the NIF still loads. Add `{:rustler_precompiled, "~> 0.9.0"}` to remove the warning.
+
 ### Features
 
 - `MDExNative` implements the `MDEx.Parser` behaviour of mdex_core. Its functions match those of `MDExNative.Comrak`, with bang variants and `validate_options!/1`, and return the `MDEx` node structs and exceptions.
