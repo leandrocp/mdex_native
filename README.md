@@ -80,15 +80,13 @@ html = MDExNative.markdown_to_html!("- [x] done", extension: [tasklist: true])
 
 It also exposes XML, CommonMark, AST parsing, and heading anchor helpers, and returns the node structs and exceptions of `MDEx`. See the moduledoc.
 
-`MDExNative.Comrak`, its `MDExNative.Comrak.*` node structs and the `MDExNative.*Error` exceptions are deprecated.
-
-### [MDExNative.Ammonia](https://mdex-native.hexdocs.pm/MDExNative.Ammonia.html)
-
-HTML sanitization.
+`MDExNative.safe_html/2` sanitizes HTML with Ammonia:
 
 ```elixir
 html = ~s|<script>alert("xss")</script><p>Hello <strong>MDEx</strong></p>|
 
-MDExNative.Ammonia.safe_html(html)
+MDExNative.safe_html(html)
 #=> "<p>Hello <strong>MDEx</strong></p>"
 ```
+
+`MDExNative.Comrak`, its `MDExNative.Comrak.*` node structs and the `MDExNative.*Error` exceptions are deprecated.

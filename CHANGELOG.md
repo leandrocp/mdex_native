@@ -9,6 +9,7 @@ Use this release with MDEx 0.16.0 or later.
 ### Features
 
 - Implement MDEx.Parser and deprecate MDExNative.Comrak in [\#193](https://github.com/leandrocp/mdex_native/pull/193). To migrate, call the function of the same name on `MDExNative` and match on the `MDEx` structs and exceptions.
+- Add `MDExNative.safe_html/1` and deprecate `MDExNative.Ammonia.safe_html/2` in [\#194](https://github.com/leandrocp/mdex_native/pull/194). To migrate, call `MDExNative.safe_html/2`.
 
 ## [0.4.0](https://github.com/leandrocp/mdex_native/compare/v0.3.8...v0.4.0) (2026-12-16)
 
