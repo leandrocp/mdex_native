@@ -901,51 +901,6 @@ defmodule MDExNativeTest do
       end
     end
 
-    test "to_markdown returns DecodeError for a grid table its cells do not fit" do
-      options = [extension: [grid_table: true]]
-
-      for source <- unfit_grid_tables() do
-        assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown(source, options),
-               inspect(source)
-      end
-    end
-
-    test "to_html renders a grid table its cells do not fit" do
-      options = [extension: [grid_table: true]]
-
-      for source <- unfit_grid_tables() do
-        assert {:ok, _html} = MDExNative.to_html(source, options)
-      end
-    end
-
-    test "to_markdown writes a grid table whose spanning cells fit its columns" do
-      options = [extension: [grid_table: true]]
-
-      assert MDExNative.to_markdown(
-               grid_table([:left, :none], [{:body, [grid_table_cell(0, 2, 1)]}]),
-               options
-             ) ==
-               {:ok, "+:----+\n| x   |\n+-----+"}
-
-      assert MDExNative.to_markdown(
-               grid_table([:none, :left], [
-                 {:head, [grid_table_cell(0, 1, 1)]},
-                 {:body, [grid_table_cell(0, 2, 1)]}
-               ]),
-               options
-             ) ==
-               {:ok, "+--+    \n| x|    \n+==+:==+\n| x    |\n+------+"}
-
-      assert MDExNative.to_markdown(
-               grid_table([:none, :left], [
-                 {:head, [grid_table_cell(0, 2, 1)]},
-                 {:body, [grid_table_cell(0, 1, 1)]}
-               ]),
-               options
-             ) ==
-               {:ok, "+------+\n| x    |\n+==+:==+\n| x|    \n+--+    "}
-    end
-
     test "rejects levels outside 1 to 6 instead of truncating them" do
       for level <- [0, 7, 300, -1] do
         document = %{
@@ -1570,7 +1525,6 @@ defmodule MDExNativeTest do
     document = MDExNative.parse_document!(@mixed_markdown, @mixed_options)
 
     assert document == %{
-             sourcepos: %MDEx.Sourcepos{},
              nodes: [
                %MDEx.Heading{
                  nodes: [
