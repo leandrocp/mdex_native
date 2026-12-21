@@ -205,8 +205,8 @@ defmodule MDExNative do
 
   The options and defaults are those of `MDEx.safe_html/2`.
 
-  - `:sanitize` - `t:sanitize_option/0`, or `false`, which is the same as `nil` and turns the
-    sanitizer off. Defaults to `:clean`.
+  - `:sanitize` - `t:sanitize_option/0`, where `nil` means the default, or `false`, which turns
+    the sanitizer off. Defaults to `:clean`.
   - `:escape` - a keyword list of booleans:
     - `:content` - escapes the full sanitized HTML string. Defaults to `true`.
     - `:curly_braces_in_code` - escapes `{` and `}` inside `<code>` tags. Defaults to `true`.
@@ -246,7 +246,13 @@ defmodule MDExNative do
   def safe_html(html, options \\ []) when is_binary(html) do
     options = validate_safe_html_keys!(options, sanitize: :clean, escape: [])
     escape = validate_safe_html_keys!(options[:escape], content: true, curly_braces_in_code: true)
-    sanitize = if options[:sanitize] == false, do: nil, else: options[:sanitize]
+
+    sanitize =
+      case options[:sanitize] do
+        nil -> :clean
+        false -> nil
+        sanitize -> sanitize
+      end
 
     MDExNative.Native.safe_html(
       html,

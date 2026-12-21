@@ -1609,11 +1609,17 @@ defmodule MDExNativeTest do
                "a &amp; b<code>&lbrace;:ok&rbrace;</code>"
     end
 
-    test "sanitize: false is the same as sanitize: nil" do
+    test "sanitize: nil is the default sanitizer and sanitize: false turns it off" do
       for escape <- [[], [content: false], [content: false, curly_braces_in_code: false]] do
-        assert MDExNative.safe_html(@unsafe, sanitize: false, escape: escape) ==
-                 MDExNative.safe_html(@unsafe, sanitize: nil, escape: escape)
+        assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: escape) ==
+                 MDExNative.safe_html(@unsafe, escape: escape)
+
+        assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: escape) ==
+                 MDExNative.safe_html(@unsafe, sanitize: :clean, escape: escape)
       end
+
+      assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: [content: false]) ==
+               "<p>a &amp; b</p><code>&lbrace;:ok&rbrace;</code>"
 
       assert MDExNative.safe_html(@unsafe,
                sanitize: false,
