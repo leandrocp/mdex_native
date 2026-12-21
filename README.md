@@ -1,6 +1,6 @@
 # MDExNative
 
-Markdown Elixir Native.
+Markdown parser powered by NIFs.
 
 Used by:
 - [MDEx](https://github.com/leandrocp/mdex)

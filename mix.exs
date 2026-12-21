@@ -16,7 +16,7 @@ defmodule MDExNative.MixProject do
       aliases: aliases(),
       name: "MDExNative",
       homepage_url: @source_url,
-      description: "Markdown Elixir Native: Comrak, Ammonia, Lumis, and Syntect",
+      description: "Markdown parser powered by NIFs",
       test_coverage: [
         summary: [threshold: 80],
         ignore_modules: [MDExNative.ComptimeUtils, MDExNative.Native]
