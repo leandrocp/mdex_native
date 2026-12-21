@@ -1,6 +1,6 @@
 # MDExNative
 
-Markdown Elixir Native.
+Markdown parser in NIF: Comrak, Ammonia, Lumis, and Syntect.
 
 Used by:
 - [MDEx](https://github.com/leandrocp/mdex)
