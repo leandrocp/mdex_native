@@ -1,5 +1,6 @@
 defmodule MDExNativeTest do
   use ExUnit.Case
+  use ExUnitProperties
 
   alias MDEx.Attributes
   alias MDEx.BlockId
@@ -1895,7 +1896,7 @@ defmodule MDExNativeTest do
                "<p>a &amp; b</p><code>{:ok}</code>"
 
       assert MDExNative.safe_html(@unsafe,
-               sanitize: {:custom, %{tags: %{rm: ["p"]}}},
+               sanitize: [rm_tags: ["p"]],
                escape: [content: false]
              ) ==
                "a &amp; b<code>&lbrace;:ok&rbrace;</code>"
@@ -1907,7 +1908,7 @@ defmodule MDExNativeTest do
                  MDExNative.safe_html(@unsafe, escape: escape)
 
         assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: escape) ==
-                 MDExNative.safe_html(@unsafe, sanitize: :clean, escape: escape)
+                 MDExNative.safe_html(@unsafe, sanitize: [], escape: escape)
       end
 
       assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: [content: false]) ==
@@ -1978,6 +1979,111 @@ defmodule MDExNativeTest do
 
       assert_raise FunctionClauseError, fn ->
         MDExNative.Ammonia.safe_html(html, sanitize: false)
+      end
+    end
+  end
+
+  describe "safe_html/2 sanitize options" do
+    test "the default keeps class and filters style on span as MDEx's default sanitize options do" do
+      assert MDExNative.safe_html(~s|<span class="k" style="color:red;position:fixed">x</span>|,
+               escape: [content: false]
+             ) ==
+               ~s|<span class="k" style="color:red">x</span>|
+    end
+
+    test "a keyword list merges over MDEx's default sanitize options and keeps their link_rel" do
+      assert MDExNative.safe_html(~s|<a href="https://e.com/p">x</a>|,
+               sanitize: [rm_tags: ["h1"]],
+               escape: [content: false]
+             ) ==
+               ~s|<a href="https://e.com/p" rel="noopener noreferrer">x</a>|
+    end
+
+    @attribute_fragments for tag <- ~w(code div pre span),
+                             attribute <- [
+                               ~s|class="x y"|,
+                               ~s|style="color: red; position: fixed"|,
+                               ~s|tabindex="1"|,
+                               ~s|translate="no"|,
+                               ~s|data-line="3"|
+                             ],
+                             do: "<#{tag} #{attribute}>t</#{tag}>"
+
+    @migration_html ~s|<h1 id="h">T</h1><p title="p">a <a href="https://e.x/" rel="me">l</a> <a href="javascript:x">j</a> <a href="/r">r</a></p><x-y data-k="v">c</x-y><span class="s">s</span><pre><code class="language-elixir">x</code></pre><!-- c --><script>x</script><img src="ftp://e.x/i.png">|
+
+    test ":clean gives the bytes of MDEx.Options.clean_sanitize_options/0 for all attribute fragments joined" do
+      html = Enum.join(@attribute_fragments)
+
+      assert MDExNative.safe_html(html, sanitize: :clean, escape: [content: false]) ==
+               MDExNative.safe_html(html,
+                 sanitize: MDEx.Options.clean_sanitize_options(),
+                 escape: [content: false]
+               )
+    end
+
+    for html <- @attribute_fragments do
+      @html html
+
+      test ":clean gives the bytes of MDEx.Options.clean_sanitize_options/0 for #{html}" do
+        assert MDExNative.safe_html(@html, sanitize: :clean, escape: [content: false]) ==
+                 MDExNative.safe_html(@html,
+                   sanitize: MDEx.Options.clean_sanitize_options(),
+                   escape: [content: false]
+                 )
+      end
+    end
+
+    clean = MDEx.Options.clean_sanitize_options() ++ [link_rel: nil]
+
+    for {old, new} <- [
+          {:default, :clean},
+          {:clean, :clean},
+          {{:custom, %{}}, clean},
+          {[], clean},
+          {{:custom, %{tags: %{rm: ["h1"]}}}, Keyword.merge(clean, rm_tags: ["h1"])},
+          {[rm_tags: ["h1"]], Keyword.merge(clean, rm_tags: ["h1"])},
+          {{:custom, %{tags: %{set: ["p", "a"]}}}, Keyword.merge(clean, tags: ["p", "a"])},
+          {{:custom, %{tags: %{add: ["x-y"]}, tag_attributes: %{add: %{"x-y" => ["data-k"]}}}},
+           Keyword.merge(clean, add_tags: ["x-y"], add_tag_attributes: %{"x-y" => ["data-k"]})},
+          {[add_tags: ["x-y"], add_tag_attributes: %{"x-y" => ["data-k"]}],
+           Keyword.merge(clean, add_tags: ["x-y"], add_tag_attributes: %{"x-y" => ["data-k"]})},
+          {{:custom, %{generic_attributes: %{add: ["id"], rm: ["title"]}}},
+           Keyword.merge(clean,
+             add_generic_attributes: ["id"],
+             rm_generic_attributes: ["title"]
+           )},
+          {{:custom, %{url_schemes: %{rm: ["ftp"]}, url_relative: :deny}},
+           Keyword.merge(clean, rm_url_schemes: ["ftp"], url_relative: :deny)},
+          {{:custom, %{link_rel: "noopener", strip_comments: false}},
+           Keyword.merge(clean, link_rel: "noopener", strip_comments: false)},
+          {{:custom, %{clean_content_tags: %{add: ["x-y"]}}},
+           Keyword.merge(clean, add_clean_content_tags: ["x-y"])},
+          {{:custom, %{set_tag_attribute_values: %{add: %{"p" => %{"data-s" => "1"}}}}},
+           Keyword.merge(clean, set_tag_attribute_value: %{"p" => %{"data-s" => "1"}})},
+          {{:custom, %{allowed_classes: %{set: %{"span" => ["s"]}}}},
+           Keyword.merge(clean, allowed_classes: %{"span" => ["s"]})},
+          {{:custom, %{id_prefix: "u-", generic_attributes: %{add: ["id"]}}},
+           Keyword.merge(clean, id_prefix: "u-", add_generic_attributes: ["id"])}
+        ] do
+      @old old
+      @new new
+
+      test "MDExNative.safe_html/2 gives the bytes of the 0.4.0 MDExNative.Ammonia.safe_html/2 with sanitize: #{inspect(old)}" do
+        assert MDExNative.Ammonia.safe_html(@migration_html, sanitize: @old) ==
+                 MDExNative.safe_html(@migration_html, sanitize: @new, escape: [content: false])
+      end
+    end
+
+    property "safe_html/2 returns a string for valid sanitize options" do
+      check all(sanitize <- valid_sanitize_options(), max_runs: 200) do
+        assert is_binary(MDExNative.safe_html(@migration_html, sanitize: sanitize))
+      end
+    end
+
+    property "to_html/2 returns ok for valid sanitize options" do
+      check all(sanitize <- valid_sanitize_options(), max_runs: 200) do
+        assert {:ok, _html} =
+                 MDExNative.to_html(@migration_html, render: [unsafe: true], sanitize: sanitize)
       end
     end
   end
@@ -2076,5 +2182,36 @@ defmodule MDExNativeTest do
       options = %{engine: :syntect, opts: %{theme: "Catppuccin Macchiato"}}
       assert MDExNative.SyntaxHighlight.legacy(options) == options
     end
+  end
+
+  @spec valid_sanitize_options() :: StreamData.t(keyword())
+  defp valid_sanitize_options do
+    names = member_of(~w(a p span code div pre x-y h1 img section))
+    attributes = member_of(~w(class style href title data-k id rel src))
+    values = string(:alphanumeric, max_length: 4)
+
+    fixed_map(%{
+      add_tags: list_of(names, max_length: 3),
+      rm_tags: list_of(names, max_length: 2),
+      add_tag_attributes: map_of(names, list_of(attributes, max_length: 2), max_length: 2),
+      add_generic_attributes: list_of(attributes, max_length: 2),
+      set_tag_attribute_value:
+        map_of(names, map_of(attributes, values, length: 1), max_length: 2),
+      add_allowed_classes: map_of(names, list_of(values, max_length: 2), max_length: 2),
+      add_clean_content_tags: list_of(member_of(~w(x-y section)), max_length: 1),
+      link_rel: one_of([constant(nil), constant("noopener")]),
+      strip_comments: boolean(),
+      id_prefix: one_of([constant(nil), constant("u-")]),
+      url_relative:
+        one_of([
+          constant(:deny),
+          constant(:passthrough),
+          constant({:rewrite_with_base, "https://e.x/"}),
+          constant({:rewrite_with_root, {"https://e.x/", "d/"}})
+        ]),
+      filter_style_properties: one_of([constant(nil), constant(["color"])])
+    })
+    |> map(&Map.to_list/1)
+    |> filter(&match?({:ok, _sanitize}, MDEx.Options.validate_sanitize(&1)))
   end
 end

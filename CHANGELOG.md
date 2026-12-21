@@ -16,6 +16,10 @@ Use this release with MDEx 0.16.0 or later.
 - Return InvalidInputError for a source of the wrong type in [\#198](https://github.com/leandrocp/mdex_native/pull/198)
 - Render a node or a list of nodes as a document in [\#199](https://github.com/leandrocp/mdex_native/pull/199)
 - Take MDEx.Options and deprecate MDExNative.Options in [\#207](https://github.com/leandrocp/mdex_native/pull/207). To migrate, replace `MDExNative.Options.validate!/1` with `MDEx.Options.validate!/1`.
+- Take MDEx sanitize options and deprecate the old `sanitize:` forms in [\#208](https://github.com/leandrocp/mdex_native/pull/208). To migrate, rewrite each old form:
+  - `:default` becomes `:clean`.
+  - `{:custom, map}` and a 0.4.0 keyword list `keys` become `Keyword.merge(MDEx.Options.clean_sanitize_options() ++ [link_rel: nil], keys)`.
+  - In a map, `tags: %{set: a, add: b, rm: c}` becomes `tags: a, add_tags: b, rm_tags: c`, and the same holds for `clean_content_tags`, `tag_attributes`, `tag_attribute_values`, `generic_attribute_prefixes`, `generic_attributes`, `url_schemes` and `allowed_classes`. `set_tag_attribute_values: %{set: a, add: b, rm: c}` becomes `set_tag_attribute_values: a, set_tag_attribute_value: b, rm_set_tag_attribute_value: c`. `link_rel`, `url_relative`, `strip_comments`, `id_prefix` and `filter_style_properties` keep their names. Leave out a key that is `nil`.
 
 ### Bug Fixes
 

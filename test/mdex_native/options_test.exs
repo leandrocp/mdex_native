@@ -7,10 +7,75 @@ defmodule MDExNative.OptionsTest do
   @contract Options.contract()
   @groups [:extension, :parse, :render, :budget]
 
-  test "every entry of cases in priv/options.exs" do
-    for {options, expected} <- @contract.cases do
+  @cases_0_4_0 [
+    {[], :ok},
+    {%{}, :ok},
+    {[extension: [table: true], parse: [smart: true], render: [unsafe: true]], :ok},
+    {%{extension: %{table: true}, render: %{list_style: :star}}, :ok},
+    {[extension: nil, parse: nil, render: nil, budget: nil], :ok},
+    {[extension: [header_id_prefix: nil, front_matter_delimiter: "---"]], :ok},
+    {[render: [width: 0, ol_width: 18_446_744_073_709_551_615]], :ok},
+    {[budget: [parse_time: 100, parse_memory: nil]], :ok},
+    {[syntax_highlight: nil], :ok},
+    {[sanitize: nil], :ok},
+    {[sanitize: false], :ok},
+    {[sanitize: :default], :ok},
+    {[sanitize: :clean], :ok},
+    {[sanitize: {:custom, %{}}], :ok},
+    {[sanitize: {:custom, %{tags: %{rm: ["h1"]}}}], :ok},
+    {[sanitize: [rm_tags: ["h1"], add_tags: ["x-y"]]], :ok},
+    {[extension: [nope: true]], {:error, [:extension], [:nope]}},
+    {[nope: 1], {:error, [], [:nope]}},
+    {[extension: "x"], {:error, [], :extension}},
+    {%{"extension" => %{}}, {:error, [], nil}},
+    {nil, {:error, [], nil}},
+    {:x, {:error, [], nil}},
+    {[extension: [{:table, true} | :x]], {:error, [], :extension}},
+    {[extension: [{:table, true} | nil]], {:error, [], :extension}},
+    {[{:extension, []} | %{parse: []}], {:error, [], nil}},
+    {[sanitize: {:custom, %{"a" => 1}}], {:error, [], :sanitize}},
+    {[extension: [table: nil]], {:error, [:extension], :table}},
+    {[extension: [table: 1]], {:error, [:extension], :table}},
+    {[extension: [table: true], extension: [table: 1]], {:error, [:extension], :table}},
+    {[extension: [table: 1], extension: [table: true]], :ok},
+    {[extension: [table: 1, table: true]], :ok},
+    {[extension: [image_url_rewriter: <<255>>]], {:error, [:extension], :image_url_rewriter}},
+    {[extension: [header_id_prefix: :x]], {:error, [:extension], :header_id_prefix}},
+    {[parse: [default_info_string: 1]], {:error, [:parse], :default_info_string}},
+    {[render: [width: -1]], {:error, [:render], :width}},
+    {[render: [width: nil]], {:error, [:render], :width}},
+    {[render: [ol_width: 18_446_744_073_709_551_616]], {:error, [:render], :ol_width}},
+    {[render: [list_style: :x]], {:error, [:render], :list_style}},
+    {[render: [alert_style: nil]], {:error, [:render], :alert_style}},
+    {[budget: 1000], {:error, [], :budget}},
+    {[budget: [parse_time: -1]], {:error, [:budget], :parse_time}}
+  ]
+
+  for {options, expected} <- @contract.cases do
+    @options options
+    @expected expected
+
+    test "MDExNative.validate_options(#{inspect(options)}) returns #{inspect(expected)} as cases in priv/options.exs lists" do
       result =
-        case Options.validate(options) do
+        case MDExNative.validate_options(@options) do
+          {:ok, %MDEx.Options{}} ->
+            :ok
+
+          {:error, %NimbleOptions.ValidationError{keys_path: keys_path, key: key}} ->
+            {:error, keys_path, key}
+        end
+
+      assert result == @expected
+    end
+  end
+
+  for {options, expected} <- @cases_0_4_0 do
+    @options options
+    @expected expected
+
+    test "MDExNative.Options.validate(#{inspect(options)}) keeps its 0.4.0 result #{inspect(expected)}" do
+      result =
+        case Options.validate(@options) do
           {:ok, %Options{}} ->
             :ok
 
@@ -18,7 +83,7 @@ defmodule MDExNative.OptionsTest do
             {:error, keys_path, key}
         end
 
-      assert {options, result} == {options, expected}
+      assert result == @expected
     end
   end
 
@@ -73,8 +138,6 @@ defmodule MDExNative.OptionsTest do
         {"nil syntax_highlight and sanitize", [syntax_highlight: nil, sanitize: nil]},
         {"sanitize: :default", [sanitize: :default]},
         {"sanitize: :clean", [sanitize: :clean]},
-        {"a sanitize keyword list", [sanitize: [rm_tags: ["h1"], add_tags: ["x-y"]]]},
-        {"a {:custom, map} sanitize", [sanitize: {:custom, %{tags: %{rm: ["h1"]}}}]},
         {"a parse_time budget", [budget: [parse_time: 50]]}
       ] do
     @options options
@@ -83,6 +146,21 @@ defmodule MDExNative.OptionsTest do
       {:ok, native} = Options.native(MDEx.Options.validate!(@options))
 
       assert Map.delete(native, :__struct__) == Map.from_struct(Options.validate!(@options))
+    end
+  end
+
+  for {name, sanitize} <- [
+        {"a sanitize keyword list", [rm_tags: ["h1"], add_tags: ["x-y"]]},
+        {"a sanitize map", %{link_rel: nil, strip_comments: false}}
+      ] do
+    @sanitize sanitize
+
+    test "a MDEx.Options struct of #{name} reaches the NIF as the MDExNative.Options struct of it merged over the defaults" do
+      validated = MDEx.Options.validate!(sanitize: @sanitize)
+      {:ok, native} = Options.native(validated)
+
+      assert Map.delete(native, :__struct__) ==
+               Map.from_struct(Options.validate!(sanitize: Map.to_list(validated.sanitize)))
     end
   end
 

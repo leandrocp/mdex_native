@@ -109,7 +109,8 @@ defmodule MDExNative do
   @type xml :: String.t()
 
   @typedoc """
-  HTML sanitizer mode.
+  Deprecated: use `t:MDEx.Options.sanitize_input/0`. The `sanitize:` mode of
+  `MDExNative.Ammonia.safe_html/2`.
 
   - `nil` - disables sanitization.
   - `:clean` - uses [`ammonia::clean/1`](https://docs.rs/ammonia/latest/ammonia/fn.clean.html).
@@ -119,7 +120,8 @@ defmodule MDExNative do
   @type sanitize_option :: nil | :clean | sanitize_options()
 
   @typedoc """
-  Keyword options for Ammonia's builder.
+  Deprecated: use `t:MDEx.Options.sanitize_options/0`. Keyword options for Ammonia's builder,
+  as `MDExNative.Ammonia.safe_html/2` takes them.
 
   Keys map to Ammonia builder operations. For keys with `set`, `add`, and `rm`
   variants, the base key replaces the default set, `add_*` appends to it, and
@@ -166,7 +168,7 @@ defmodule MDExNative do
 
   @typedoc "Options for `safe_html/2`."
   @type safe_html_options :: [
-          sanitize: sanitize_option() | false,
+          sanitize: MDEx.Options.sanitize_input(),
           escape: [content: boolean(), curly_braces_in_code: boolean()]
         ]
 
@@ -205,8 +207,9 @@ defmodule MDExNative do
 
   The options and defaults are those of `MDEx.safe_html/2`.
 
-  - `:sanitize` - `t:sanitize_option/0`, where `nil` means the default, or `false`, which turns
-    the sanitizer off. Defaults to `:clean`.
+  - `:sanitize` - a keyword list or a map of the sanitize options of `MDEx.Options`, merged over
+    `MDEx.Options.default_sanitize_options/0`, `:clean` for ammonia's own allowlists, `nil` for the
+    defaults, or `false`, which turns the sanitizer off. Defaults to `nil`.
   - `:escape` - a keyword list of booleans, where `nil` means `true`. `escape: nil` gives the defaults:
     - `:content` - escapes the full sanitized HTML string. Defaults to `true`.
     - `:curly_braces_in_code` - escapes `{` and `}` inside `<code>` tags. Defaults to `true`.
@@ -244,26 +247,31 @@ defmodule MDExNative do
   """
   @spec safe_html(html(), safe_html_options() | MDEx.Parser.safe_html_options()) :: html()
   def safe_html(html, options \\ []) when is_binary(html) do
-    options = validate_safe_html_keys!(options, sanitize: :clean, escape: [])
+    options = validate_safe_html_keys!(options, sanitize: nil, escape: [])
 
     escape =
       if(options[:escape] == nil, do: [], else: options[:escape])
       |> validate_safe_html_keys!(content: true, curly_braces_in_code: true)
       |> Enum.map(fn {key, value} -> {key, if(value == nil, do: true, else: value)} end)
 
-    sanitize =
-      case options[:sanitize] do
-        nil -> :clean
-        false -> nil
-        sanitize -> sanitize
-      end
-
     MDExNative.Native.safe_html(
       html,
-      MDExNative.Sanitize.normalize(sanitize),
+      MDExNative.Sanitize.normalize(safe_html_sanitize(options[:sanitize])),
       escape[:content],
       escape[:curly_braces_in_code]
     )
+  end
+
+  @spec safe_html_sanitize(MDEx.Options.sanitize_input()) ::
+          MDEx.Options.sanitize_options() | :clean | nil
+  defp safe_html_sanitize(nil), do: safe_html_sanitize(MDEx.Options.default_sanitize_options())
+
+  defp safe_html_sanitize(sanitize) do
+    case MDEx.Options.validate_sanitize(sanitize) do
+      {:ok, false} -> nil
+      {:ok, sanitize} -> sanitize
+      {:error, error} -> raise error
+    end
   end
 
   @spec validate_safe_html_keys!(MDEx.InvalidInputError.input(), keyword()) :: keyword()
