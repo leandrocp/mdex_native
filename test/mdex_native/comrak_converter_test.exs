@@ -98,15 +98,20 @@ defmodule MDExNative.ComrakConverterTest do
     render: [unsafe: true]
   ]
 
-  test "both structs of every pair have the same keys" do
+  test "pairs has 60 pairs" do
     pairs = ComrakConverter.pairs()
 
     assert length(pairs) == 60
+  end
 
-    for {comrak, mdex} <- pairs do
-      assert comrak |> struct() |> Map.keys() |> Enum.sort() ==
-               mdex |> struct() |> Map.keys() |> Enum.sort(),
-             "#{inspect(comrak)} and #{inspect(mdex)}"
+  for {comrak, mdex} <- ComrakConverter.pairs() do
+    @comrak comrak
+    @mdex mdex
+
+    test "#{inspect(comrak)} and #{inspect(mdex)} have the same keys" do
+      assert @comrak |> struct() |> Map.keys() |> Enum.sort() ==
+               @mdex |> struct() |> Map.keys() |> Enum.sort(),
+             "#{inspect(@comrak)} and #{inspect(@mdex)}"
     end
   end
 
@@ -128,13 +133,26 @@ defmodule MDExNative.ComrakConverterTest do
       %{document: %{nodes: nodes, sourcepos: sourcepos}}
     end
 
-    test "converts to MDExNative.Comrak structs", %{document: document} do
+    test "converts the document to a MDExNative.Comrak.Document", %{document: document} do
       comrak = ComrakConverter.to_comrak(document)
 
       assert %MDExNative.Comrak.Document{sourcepos: %MDExNative.Comrak.Sourcepos{start: {1, 2}}} =
                comrak
+    end
 
-      for node <- comrak.nodes do
+    for {mdex, index} <-
+          ComrakConverter.pairs()
+          |> Enum.map(fn {_comrak, mdex} -> mdex end)
+          |> Enum.reject(&(&1 in [MDEx.Sourcepos, MDEx.Attributes, MDEx.GridTableColumn]))
+          |> Enum.with_index() do
+      @index index
+
+      test "converts the #{inspect(mdex)} node to a MDExNative.Comrak struct", %{
+        document: document
+      } do
+        comrak = ComrakConverter.to_comrak(document)
+        node = Enum.at(comrak.nodes, @index)
+
         assert node.__struct__ |> Module.split() |> Enum.take(2) == ["MDExNative", "Comrak"]
 
         assert [%MDExNative.Comrak.Text{sourcepos: %MDExNative.Comrak.Sourcepos{}}] =

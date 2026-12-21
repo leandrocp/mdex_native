@@ -15,3 +15,5 @@ Options:
 Code:
 
 - A deprecated function says so only through `@deprecated "Use X instead."` on the function, so every caller gets a compile warning. Never write a deprecation note for a function in a `@moduledoc`, a `@doc`, a `@typedoc` or the README. Only a whole deprecated module keeps `@moduledoc deprecated:`, because Elixir has no `@deprecated` for modules.
+- Call functions directly, in a pipe when it reads better, as in `markdown |> MDExNative.parse_document(options) |> comrak_result()`. Never dispatch on an atom that names the function, as in `apply(parser, :to_html, args)` or `call(:parse_document, input, options)`.
+- Each test checks one behaviour, and its name says that behaviour. Never put several scenarios in one test.

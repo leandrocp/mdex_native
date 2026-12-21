@@ -1,27 +1,70 @@
 defmodule MDExNative.Render do
   @moduledoc false
 
-  @type nif ::
-          :parse_document
-          | :markdown_to_html_with_options
-          | :document_to_html_with_options
-          | :markdown_to_xml_with_options
-          | :document_to_xml_with_options
-          | :document_to_commonmark_with_options
+  @spec parse_document(String.t(), MDExNative.Options.input() | MDEx.Options.t()) ::
+          {:ok, MDEx.Parser.document()}
+          | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
+  def parse_document(markdown, options) do
+    with {:ok, options} <- native_options(options) do
+      markdown |> MDExNative.Native.parse_document(options) |> native_result(markdown)
+    end
+  end
 
-  @spec call(
-          nif(),
-          String.t() | MDEx.Parser.document(),
+  @spec markdown_to_html(String.t(), MDExNative.Options.input() | MDEx.Options.t()) ::
+          {:ok, String.t()}
+          | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
+  def markdown_to_html(markdown, options) do
+    with {:ok, options} <- native_options(options) do
+      markdown
+      |> MDExNative.Native.markdown_to_html_with_options(options)
+      |> native_result(markdown)
+    end
+  end
+
+  @spec document_to_html(MDEx.Parser.document(), MDExNative.Options.input() | MDEx.Options.t()) ::
+          {:ok, String.t()}
+          | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
+  def document_to_html(document, options) do
+    with {:ok, options} <- native_options(options) do
+      document
+      |> MDExNative.Native.document_to_html_with_options(options)
+      |> native_result(document)
+    end
+  end
+
+  @spec markdown_to_xml(String.t(), MDExNative.Options.input() | MDEx.Options.t()) ::
+          {:ok, String.t()}
+          | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
+  def markdown_to_xml(markdown, options) do
+    with {:ok, options} <- native_options(options) do
+      markdown
+      |> MDExNative.Native.markdown_to_xml_with_options(options)
+      |> native_result(markdown)
+    end
+  end
+
+  @spec document_to_xml(MDEx.Parser.document(), MDExNative.Options.input() | MDEx.Options.t()) ::
+          {:ok, String.t()}
+          | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
+  def document_to_xml(document, options) do
+    with {:ok, options} <- native_options(options) do
+      document
+      |> MDExNative.Native.document_to_xml_with_options(options)
+      |> native_result(document)
+    end
+  end
+
+  @spec document_to_commonmark(
+          MDEx.Parser.document(),
           MDExNative.Options.input() | MDEx.Options.t()
         ) ::
-          {:ok, String.t() | MDEx.Parser.document()}
-          | {:error,
-             NimbleOptions.ValidationError.t()
-             | MDEx.Parser.markdown_error()
-             | MDEx.Parser.document_error()}
-  def call(nif, input, options) do
+          {:ok, String.t()}
+          | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
+  def document_to_commonmark(document, options) do
     with {:ok, options} <- native_options(options) do
-      MDExNative.Native |> apply(nif, [input, options]) |> native_result(input)
+      document
+      |> MDExNative.Native.document_to_commonmark_with_options(options)
+      |> native_result(document)
     end
   end
 
