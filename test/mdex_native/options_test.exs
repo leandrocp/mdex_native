@@ -58,6 +58,34 @@ defmodule MDExNative.OptionsTest do
     end
   end
 
+  for {name, options} <- [
+        {"no options", []},
+        {"extension and render options",
+         [
+           extension: [table: true, header_id_prefix: "h-"],
+           render: %{list_style: :plus, width: 80}
+         ]},
+        {"Lumis syntax highlighting",
+         [syntax_highlight: [engine: :lumis, formatter: {:html_inline, theme: "dracula"}]]},
+        {"Syntect syntax highlighting", [syntax_highlight: %{engine: :syntect}]},
+        {"syntax highlighting and the sanitizer turned off",
+         [syntax_highlight: false, sanitize: false]},
+        {"nil syntax_highlight and sanitize", [syntax_highlight: nil, sanitize: nil]},
+        {"sanitize: :default", [sanitize: :default]},
+        {"sanitize: :clean", [sanitize: :clean]},
+        {"a sanitize keyword list", [sanitize: [rm_tags: ["h1"], add_tags: ["x-y"]]]},
+        {"a {:custom, map} sanitize", [sanitize: {:custom, %{tags: %{rm: ["h1"]}}}]},
+        {"a parse_time budget", [budget: [parse_time: 50]]}
+      ] do
+    @options options
+
+    test "a MDEx.Options struct of #{name} reaches the NIF as the MDExNative.Options struct of the same options" do
+      {:ok, native} = Options.native(MDEx.Options.validate!(@options))
+
+      assert Map.delete(native, :__struct__) == Map.from_struct(Options.validate!(@options))
+    end
+  end
+
   test "valid options and a struct never call NimbleOptions.validate/2" do
     options = [
       extension: [table: true, header_id_prefix: "h-"],

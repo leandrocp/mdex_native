@@ -1,7 +1,7 @@
 defmodule MDExNative.Render do
   @moduledoc false
 
-  @spec parse_document(String.t(), MDExNative.options()) ::
+  @spec parse_document(String.t(), MDExNative.Options.input() | MDEx.Options.t()) ::
           {:ok, MDEx.Parser.document()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
   def parse_document(markdown, options) do
@@ -10,7 +10,7 @@ defmodule MDExNative.Render do
     end
   end
 
-  @spec markdown_to_html(String.t(), MDExNative.options()) ::
+  @spec markdown_to_html(String.t(), MDExNative.Options.input() | MDEx.Options.t()) ::
           {:ok, String.t()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
   def markdown_to_html(markdown, options) do
@@ -21,7 +21,7 @@ defmodule MDExNative.Render do
     end
   end
 
-  @spec document_to_html(MDEx.Parser.document(), MDExNative.options()) ::
+  @spec document_to_html(MDEx.Parser.document(), MDExNative.Options.input() | MDEx.Options.t()) ::
           {:ok, String.t()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
   def document_to_html(document, options) do
@@ -32,7 +32,7 @@ defmodule MDExNative.Render do
     end
   end
 
-  @spec markdown_to_xml(String.t(), MDExNative.options()) ::
+  @spec markdown_to_xml(String.t(), MDExNative.Options.input() | MDEx.Options.t()) ::
           {:ok, String.t()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
   def markdown_to_xml(markdown, options) do
@@ -43,7 +43,7 @@ defmodule MDExNative.Render do
     end
   end
 
-  @spec document_to_xml(MDEx.Parser.document(), MDExNative.options()) ::
+  @spec document_to_xml(MDEx.Parser.document(), MDExNative.Options.input() | MDEx.Options.t()) ::
           {:ok, String.t()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
   def document_to_xml(document, options) do
@@ -54,7 +54,10 @@ defmodule MDExNative.Render do
     end
   end
 
-  @spec document_to_commonmark(MDEx.Parser.document(), MDExNative.options()) ::
+  @spec document_to_commonmark(
+          MDEx.Parser.document(),
+          MDExNative.Options.input() | MDEx.Options.t()
+        ) ::
           {:ok, String.t()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
   def document_to_commonmark(document, options) do
@@ -65,8 +68,9 @@ defmodule MDExNative.Render do
     end
   end
 
-  @spec native_options(MDExNative.options()) ::
-          {:ok, MDExNative.Options.t()} | {:error, NimbleOptions.ValidationError.t()}
+  @spec native_options(MDExNative.Options.input() | MDEx.Options.t()) ::
+          {:ok, MDExNative.Options.t() | MDEx.Options.t() | map()}
+          | {:error, NimbleOptions.ValidationError.t()}
   defp native_options(options) do
     MDExNative.Application.configure_lumis_store()
     MDExNative.Options.native(options)

@@ -15,6 +15,7 @@ Use this release with MDEx 0.16.0 or later.
 - Drop the trailing newline from rendered output in [\#197](https://github.com/leandrocp/mdex_native/pull/197)
 - Return InvalidInputError for a source of the wrong type in [\#198](https://github.com/leandrocp/mdex_native/pull/198)
 - Render a node or a list of nodes as a document in [\#199](https://github.com/leandrocp/mdex_native/pull/199)
+- Take MDEx.Options and deprecate MDExNative.Options in [\#207](https://github.com/leandrocp/mdex_native/pull/207). To migrate, replace `MDExNative.Options.validate!/1` with `MDEx.Options.validate!/1`.
 
 ### Bug Fixes
 
