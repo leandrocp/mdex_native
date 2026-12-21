@@ -16,6 +16,10 @@ Use this release with MDEx 0.16.0 or later.
 - Return InvalidInputError for a source of the wrong type in [\#198](https://github.com/leandrocp/mdex_native/pull/198)
 - Render a node or a list of nodes as a document in [\#199](https://github.com/leandrocp/mdex_native/pull/199)
 
+### Bug Fixes
+
+- Take invalid UTF-8 in anchorize/1 and dangerous_url?/1 in [\#203](https://github.com/leandrocp/mdex_native/pull/203)
+
 ## [0.4.0](https://github.com/leandrocp/mdex_native/compare/v0.3.8...v0.4.0) (2026-12-16)
 
 ### Features

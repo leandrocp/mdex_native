@@ -521,6 +521,8 @@ defmodule MDExNative do
   @doc ~S"""
   Converts text to a heading anchor.
 
+  Returns an anchor for every binary, including one that is not valid UTF-8.
+
   ## Examples
 
       iex> MDExNative.anchorize("Hello World")
@@ -536,6 +538,7 @@ defmodule MDExNative do
   Returns whether a URL is considered dangerous or not.
 
   Calls [`comrak::html::dangerous_url/1`](https://docs.rs/comrak/latest/comrak/html/fn.dangerous_url.html).
+  Returns a boolean for every binary, including one that is not valid UTF-8.
 
   ## Examples
 

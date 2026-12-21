@@ -53,6 +53,23 @@ defmodule MDExNativeTest do
     refute MDExNative.dangerous_url?("https://elixir-lang.org")
   end
 
+  test "anchorize drops the invalid bytes of a heading" do
+    assert MDExNative.anchorize("a" <> <<255>> <> "b c") == "ab-c"
+  end
+
+  test "anchorize returns -1 for a heading of only invalid bytes" do
+    assert MDExNative.anchorize(<<255>>) == "-1"
+  end
+
+  test "dangerous_url? is true for a javascript: URL with invalid UTF-8 after the scheme" do
+    assert MDExNative.dangerous_url?("javascript:" <> <<255>>)
+  end
+
+  test "dangerous_url? is false for invalid UTF-8 that does not start with a dangerous scheme" do
+    refute MDExNative.dangerous_url?(<<255>>)
+    refute MDExNative.dangerous_url?(<<255>> <> "data:text/html")
+  end
+
   test "renders markdown with Comrak options" do
     html = MDExNative.to_html!("- [x] done", extension: [tasklist: true])
 
