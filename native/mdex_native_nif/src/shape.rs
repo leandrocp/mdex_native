@@ -1,4 +1,4 @@
-use comrak::nodes::{AstNode, NodeValue, TableAlignment};
+use comrak::nodes::{AstNode, GridTableColumn, GridTableSection, NodeValue, TableAlignment};
 use comrak::Options;
 
 #[derive(Clone, Copy)]
@@ -123,17 +123,61 @@ fn commonmark_renderable<'a>(node: &'a AstNode<'a>, options: &Options) -> bool {
                 ) || node.next_sibling().is_some()
                     || value_is(grandparent(node), |v| matches!(v, NodeValue::Table(_))))
         }
-        NodeValue::GridTable(_) if grid_table => node.children().all(|row| {
-            matches!(row.data().value, NodeValue::GridTableRow(_))
-                && row
-                    .children()
-                    .all(|cell| matches!(cell.data().value, NodeValue::GridTableCell(_)))
-        }),
+        NodeValue::GridTable(ref table) if grid_table => grid_fits(node, &table.columns),
         NodeValue::GridTableRow(_) if grid_table => {
             value_is(node.parent(), |v| matches!(v, NodeValue::GridTable(_)))
         }
         _ => true,
     }
+}
+
+fn grid_fits<'a>(table: &'a AstNode<'a>, columns: &[GridTableColumn]) -> bool {
+    let rows = table.children().count();
+    let mut sections = Vec::with_capacity(rows);
+    let mut edges = vec![];
+
+    for (top, row) in table.children().enumerate() {
+        let NodeValue::GridTableRow(section) = row.data().value else {
+            return false;
+        };
+        sections.push(section);
+
+        for cell in row.children() {
+            let NodeValue::GridTableCell(ref cell) = cell.data().value else {
+                return false;
+            };
+            let (Some(right), Some(bottom)) = (
+                cell.column.checked_add(cell.colspan),
+                top.checked_add(cell.rowspan),
+            ) else {
+                return false;
+            };
+            if cell.colspan == 0 || cell.rowspan == 0 || right > columns.len() || bottom > rows {
+                return false;
+            }
+            edges.push((top, bottom, right));
+        }
+    }
+
+    let last_head = sections
+        .iter()
+        .rposition(|&section| section == GridTableSection::Head)
+        .map(|row| row + 1);
+    let first_foot = sections
+        .iter()
+        .position(|&section| section == GridTableSection::Foot);
+    let line = last_head.into_iter().chain(first_foot).min().unwrap_or(0);
+
+    edges
+        .iter()
+        .filter(|&&(top, bottom, _right)| top == line || bottom == line)
+        .map(|&(_top, _bottom, right)| right)
+        .max()
+        .is_none_or(|right| {
+            columns
+                .get(right)
+                .is_none_or(|column| column.alignment == TableAlignment::None)
+        })
 }
 
 fn in_description_list<'a>(node: &'a AstNode<'a>, grid_table: bool) -> bool {

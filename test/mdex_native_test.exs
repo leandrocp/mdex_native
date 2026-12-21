@@ -737,6 +737,88 @@ defmodule MDExNativeTest do
     end
   end
 
+  describe "hand-built grid tables in Markdown" do
+    @grid_options [extension: [grid_table: true]]
+
+    grid_cell = fn column, colspan, rowspan ->
+      %MDEx.GridTableCell{
+        column: column,
+        colspan: colspan,
+        rowspan: rowspan,
+        nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "x"}]}]
+      }
+    end
+
+    grid = fn alignments, rows ->
+      %MDEx.GridTable{
+        columns: Enum.map(alignments, &%MDEx.GridTableColumn{alignment: &1}),
+        nodes:
+          Enum.map(rows, fn {section, cells} ->
+            %MDEx.GridTableRow{section: section, nodes: cells}
+          end)
+      }
+    end
+
+    unfit = [
+      {"a cell with colspan 0", grid.([:none, :none], [{:body, [grid_cell.(1, 0, 1)]}])},
+      {"a cell with rowspan 0", grid.([:none], [{:body, [grid_cell.(0, 1, 0)]}])},
+      {"a cell whose colspan runs past the last column",
+       grid.([:none, :none], [{:body, [grid_cell.(1, 2, 1)]}])},
+      {"a cell whose rowspan runs past the last row",
+       grid.([:none], [{:body, [grid_cell.(0, 1, 2)]}])},
+      {"a table with no columns", grid.([], [{:body, [grid_cell.(0, 1, 1)]}])},
+      {"a body row that covers fewer columns than the table",
+       grid.([:none, :left], [{:body, [grid_cell.(0, 1, 1)]}])},
+      {"a head row that covers fewer columns than the table",
+       grid.([:none, :left], [{:head, [grid_cell.(0, 1, 1)]}, {:body, [grid_cell.(0, 1, 1)]}])},
+      {"a foot row that covers fewer columns than the table",
+       grid.([:none, :right], [{:body, [grid_cell.(0, 1, 1)]}, {:foot, [grid_cell.(0, 1, 1)]}])},
+      {"a head cell whose rowspan runs into an empty head row",
+       grid.([:none, :center], [
+         {:head, [grid_cell.(0, 1, 2)]},
+         {:head, []},
+         {:body, [grid_cell.(0, 1, 1)]}
+       ])}
+    ]
+
+    for {name, source} <- unfit do
+      @source source
+
+      test "to_markdown returns DecodeError for #{name}" do
+        assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown(@source, @grid_options)
+      end
+
+      test "to_html renders #{name}" do
+        assert {:ok, _html} = MDExNative.to_html(@source, @grid_options)
+      end
+    end
+
+    @spanning_body grid.([:left, :none], [{:body, [grid_cell.(0, 2, 1)]}])
+    @narrow_head grid.([:none, :left], [
+                   {:head, [grid_cell.(0, 1, 1)]},
+                   {:body, [grid_cell.(0, 2, 1)]}
+                 ])
+    @spanning_head grid.([:none, :left], [
+                     {:head, [grid_cell.(0, 2, 1)]},
+                     {:body, [grid_cell.(0, 1, 1)]}
+                   ])
+
+    test "to_markdown writes a body cell that spans every column" do
+      assert MDExNative.to_markdown(@spanning_body, @grid_options) ==
+               {:ok, "+:----+\n| x   |\n+-----+"}
+    end
+
+    test "to_markdown writes a head cell narrower than the body cell that spans it" do
+      assert MDExNative.to_markdown(@narrow_head, @grid_options) ==
+               {:ok, "+--+    \n| x|    \n+==+:==+\n| x    |\n+------+"}
+    end
+
+    test "to_markdown writes a spanning head cell over a narrower body cell" do
+      assert MDExNative.to_markdown(@spanning_head, @grid_options) ==
+               {:ok, "+------+\n| x    |\n+==+:==+\n| x|    \n+--+    "}
+    end
+  end
+
   describe "heading levels" do
     test "renders levels 1 to 6" do
       for level <- 1..6 do
