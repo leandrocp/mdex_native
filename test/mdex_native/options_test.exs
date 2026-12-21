@@ -51,10 +51,13 @@ defmodule MDExNative.OptionsTest do
     {[budget: [parse_time: -1]], {:error, [:budget], :parse_time}}
   ]
 
-  test "MDExNative.validate_options/1 returns what cases in priv/options.exs lists" do
-    for {options, expected} <- @contract.cases do
+  for {options, expected} <- @contract.cases do
+    @options options
+    @expected expected
+
+    test "MDExNative.validate_options(#{inspect(options)}) returns #{inspect(expected)} as cases in priv/options.exs lists" do
       result =
-        case MDExNative.validate_options(options) do
+        case MDExNative.validate_options(@options) do
           {:ok, %MDEx.Options{}} ->
             :ok
 
@@ -62,14 +65,17 @@ defmodule MDExNative.OptionsTest do
             {:error, keys_path, key}
         end
 
-      assert {options, result} == {options, expected}
+      assert result == @expected
     end
   end
 
-  test "MDExNative.Options.validate/1 keeps its 0.4.0 results" do
-    for {options, expected} <- @cases_0_4_0 do
+  for {options, expected} <- @cases_0_4_0 do
+    @options options
+    @expected expected
+
+    test "MDExNative.Options.validate(#{inspect(options)}) keeps its 0.4.0 result #{inspect(expected)}" do
       result =
-        case Options.validate(options) do
+        case Options.validate(@options) do
           {:ok, %Options{}} ->
             :ok
 
@@ -77,7 +83,7 @@ defmodule MDExNative.OptionsTest do
             {:error, keys_path, key}
         end
 
-      assert {options, result} == {options, expected}
+      assert result == @expected
     end
   end
 
