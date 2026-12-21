@@ -1,6 +1,6 @@
 # MDExNative
 
-Markdown parser in NIF: Comrak, Ammonia, Lumis, and Syntect.
+Markdown parser powered by NIFs.
 
 Used by:
 - [MDEx](https://github.com/leandrocp/mdex)
