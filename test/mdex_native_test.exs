@@ -56,8 +56,11 @@ defmodule MDExNativeTest do
     refute MDExNative.dangerous_url?("https://elixir-lang.org")
   end
 
-  test "anchorize takes invalid UTF-8" do
+  test "anchorize drops the invalid bytes of a heading" do
     assert MDExNative.anchorize("a" <> <<255>> <> "b c") == "ab-c"
+  end
+
+  test "anchorize returns -1 for a heading of only invalid bytes" do
     assert MDExNative.anchorize(<<255>>) == "-1"
   end
 
@@ -65,8 +68,11 @@ defmodule MDExNativeTest do
     assert MDExNative.dangerous_url?("javascript:" <> <<255>>)
   end
 
-  test "dangerous_url? is false for invalid UTF-8 that does not start with a dangerous scheme" do
+  test "dangerous_url? is false for a lone invalid UTF-8 byte" do
     refute MDExNative.dangerous_url?(<<255>>)
+  end
+
+  test "dangerous_url? is false for an invalid UTF-8 byte before a dangerous scheme" do
     refute MDExNative.dangerous_url?(<<255>> <> "data:text/html")
   end
 
@@ -740,151 +746,273 @@ defmodule MDExNativeTest do
   end
 
   describe "hand-built documents" do
-    test "return DecodeError for a node outside the parent its format needs" do
-      text = %MDEx.Text{literal: "x"}
-      cell = %MDEx.TableCell{nodes: [text]}
-      grid_cell = %MDEx.GridTableCell{nodes: [%MDEx.Paragraph{nodes: [text]}]}
-      term = %MDEx.DescriptionTerm{nodes: [%MDEx.Paragraph{nodes: [text]}]}
-      heading = %MDEx.Heading{level: 1, nodes: [text]}
+    @text %MDEx.Text{literal: "x"}
+    @cell %MDEx.TableCell{nodes: [@text]}
+    @grid_cell %MDEx.GridTableCell{nodes: [%MDEx.Paragraph{nodes: [@text]}]}
+    @heading %MDEx.Heading{level: 1, nodes: [@text]}
 
-      calls = [
-        {:to_html, cell},
-        {:to_html, %MDEx.TableRow{nodes: [cell]}},
-        {:to_html, grid_cell},
-        {:to_html, %MDEx.GridTable{nodes: [%MDEx.Paragraph{nodes: [grid_cell]}]}},
-        {:to_xml, cell},
-        {:to_markdown, %MDEx.ListItem{nodes: [%MDEx.Paragraph{nodes: [text]}]}},
-        {:to_markdown, %MDEx.DescriptionDetails{nodes: [%MDEx.Paragraph{nodes: [text]}]}},
-        {:to_markdown, %MDEx.DescriptionItem{nodes: [term]}},
-        {:to_html, [heading | :x]},
-        {:to_xml, %{nodes: [%MDEx.Paragraph{nodes: [text | :x]}], sourcepos: %MDEx.Sourcepos{}}},
-        {:to_markdown, [heading | :x]}
-      ]
-
-      for {fun, source} <- calls do
-        assert {:error, %MDEx.DecodeError{}} = apply(MDExNative, fun, [source, []]),
-               "#{fun} #{inspect(source)}"
-      end
+    test "to_html returns DecodeError for a table cell outside a table row" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_html(@cell)
     end
 
-    test "render a node the formatter does not descend into" do
+    test "to_html returns DecodeError for a table row outside a table" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_html(%MDEx.TableRow{nodes: [@cell]})
+    end
+
+    test "to_html returns DecodeError for a grid table cell outside a grid table row" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_html(@grid_cell)
+    end
+
+    test "to_html returns DecodeError for a grid table cell in a paragraph of a grid table" do
+      grid = %MDEx.GridTable{nodes: [%MDEx.Paragraph{nodes: [@grid_cell]}]}
+
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_html(grid)
+    end
+
+    test "to_xml returns DecodeError for a table cell outside a table row" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_xml(@cell)
+    end
+
+    test "to_markdown returns DecodeError for a list item outside a list" do
+      item = %MDEx.ListItem{nodes: [%MDEx.Paragraph{nodes: [@text]}]}
+
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown(item)
+    end
+
+    test "to_markdown returns DecodeError for description details outside a description item" do
+      details = %MDEx.DescriptionDetails{nodes: [%MDEx.Paragraph{nodes: [@text]}]}
+
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown(details)
+    end
+
+    test "to_markdown returns DecodeError for a description item outside a description list" do
+      term = %MDEx.DescriptionTerm{nodes: [%MDEx.Paragraph{nodes: [@text]}]}
+
+      assert {:error, %MDEx.DecodeError{}} =
+               MDExNative.to_markdown(%MDEx.DescriptionItem{nodes: [term]})
+    end
+
+    test "to_html returns DecodeError for an improper list of nodes" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_html([@heading | :x])
+    end
+
+    test "to_xml returns DecodeError for a document whose nodes end in an improper list" do
+      document = %{nodes: [%MDEx.Paragraph{nodes: [@text | :x]}], sourcepos: %MDEx.Sourcepos{}}
+
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_xml(document)
+    end
+
+    test "to_markdown returns DecodeError for an improper list of nodes" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown([@heading | :x])
+    end
+
+    test "to_markdown renders the text of a list item inside an escaped node" do
       item = %MDEx.ListItem{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "i"}]}]}
+      paragraph = %MDEx.Paragraph{nodes: [%MDEx.Escaped{nodes: [item]}]}
+
+      assert MDExNative.to_markdown(paragraph) == {:ok, "i"}
+    end
+
+    test "to_markdown renders a list item inside a wikilink as its title" do
+      item = %MDEx.ListItem{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "i"}]}]}
+      paragraph = %MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: "u", nodes: [item]}]}
+
+      assert MDExNative.to_markdown(paragraph, extension: [wikilinks_title_after_pipe: true]) ==
+               {:ok, "[[u|i]]"}
+    end
+
+    test "to_html renders a table cell inside an image as its alt text" do
       cell = %MDEx.TableCell{nodes: [%MDEx.Text{literal: "a"}]}
+      paragraph = %MDEx.Paragraph{nodes: [%MDEx.Image{url: "u", nodes: [cell]}]}
 
-      calls = [
-        {:to_markdown, %MDEx.Paragraph{nodes: [%MDEx.Escaped{nodes: [item]}]}, [], "i"},
-        {:to_markdown, %MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: "u", nodes: [item]}]},
-         [extension: [wikilinks_title_after_pipe: true]], "[[u|i]]"},
-        {:to_html, %MDEx.Paragraph{nodes: [%MDEx.Image{url: "u", nodes: [cell]}]}, [],
-         "<p><img src=\"u\" alt=\"a\" /></p>"}
-      ]
+      assert MDExNative.to_html(paragraph) == {:ok, "<p><img src=\"u\" alt=\"a\" /></p>"}
+    end
+  end
 
-      for {fun, source, options, expected} <- calls do
-        assert apply(MDExNative, fun, [source, options]) == {:ok, expected}
+  describe "hand-built tables" do
+    @rows [
+      %MDEx.TableRow{
+        header: true,
+        nodes: [
+          %MDEx.TableCell{nodes: [%MDEx.Text{literal: "a"}]},
+          %MDEx.TableCell{nodes: [%MDEx.Text{literal: "b"}]}
+        ]
+      },
+      %MDEx.TableRow{
+        nodes: [
+          %MDEx.TableCell{nodes: [%MDEx.Text{literal: "c"}]},
+          %MDEx.TableCell{nodes: [%MDEx.Text{literal: "d"}]}
+        ]
+      }
+    ]
+
+    @grid_a %MDEx.GridTableCell{
+      column: 0,
+      nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "a"}]}]
+    }
+    @grid_b %MDEx.GridTableCell{
+      column: 1,
+      nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "b"}]}]
+    }
+    @no_columns %MDEx.GridTable{columns: [], nodes: [%MDEx.GridTableRow{nodes: [@grid_a]}]}
+    @short_columns %MDEx.GridTable{
+      columns: [%MDEx.GridTableColumn{}],
+      nodes: [%MDEx.GridTableRow{nodes: [@grid_a, @grid_b]}]
+    }
+
+    test "to_html renders a table without alignments" do
+      assert MDExNative.to_html(%MDEx.Table{nodes: @rows}) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html renders a table with fewer alignments than cells in a row" do
+      table = %MDEx.Table{alignments: [:center], num_columns: 1, nodes: @rows}
+
+      assert MDExNative.to_html(table) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th align=\"center\">a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"center\">c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html ignores the alignments past the cells in a row" do
+      table = %MDEx.Table{alignments: [:left, :right, :center], num_columns: 3, nodes: @rows}
+
+      assert MDExNative.to_html(table) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th align=\"left\">a</th>\n<th align=\"right\">b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"left\">c</td>\n<td align=\"right\">d</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_xml renders a table without alignments" do
+      assert MDExNative.to_xml(%MDEx.Table{nodes: @rows}) ==
+               {:ok,
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <table>\n    <table_header>\n      <table_cell>\n        <text xml:space=\"preserve\">a</text>\n      </table_cell>\n      <table_cell>\n        <text xml:space=\"preserve\">b</text>\n      </table_cell>\n    </table_header>\n    <table_row>\n      <table_cell>\n        <text xml:space=\"preserve\">c</text>\n      </table_cell>\n      <table_cell>\n        <text xml:space=\"preserve\">d</text>\n      </table_cell>\n    </table_row>\n  </table>\n</document>"}
+    end
+
+    test "to_xml renders a table with fewer alignments than cells in a row" do
+      table = %MDEx.Table{alignments: [:center], num_columns: 1, nodes: @rows}
+
+      assert MDExNative.to_xml(table) ==
+               {:ok,
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <table>\n    <table_header>\n      <table_cell align=\"center\">\n        <text xml:space=\"preserve\">a</text>\n      </table_cell>\n      <table_cell>\n        <text xml:space=\"preserve\">b</text>\n      </table_cell>\n    </table_header>\n    <table_row>\n      <table_cell>\n        <text xml:space=\"preserve\">c</text>\n      </table_cell>\n      <table_cell>\n        <text xml:space=\"preserve\">d</text>\n      </table_cell>\n    </table_row>\n  </table>\n</document>"}
+    end
+
+    test "to_html renders a grid table without columns" do
+      assert MDExNative.to_html(@no_columns) ==
+               {:ok, "<table>\n<tbody>\n<tr>\n<td>a</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html renders a grid table with fewer columns than cells in a row" do
+      assert MDExNative.to_html(@short_columns) ==
+               {:ok, "<table>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html with grid_table_widths writes an empty colgroup for a grid table without columns" do
+      assert MDExNative.to_html(@no_columns, render: [grid_table_widths: true]) ==
+               {:ok,
+                "<table>\n<colgroup>\n</colgroup>\n<tbody>\n<tr>\n<td>a</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html with grid_table_widths writes only the given columns of a grid table" do
+      assert MDExNative.to_html(@short_columns, render: [grid_table_widths: true]) ==
+               {:ok,
+                "<table>\n<colgroup>\n<col style=\"width:NaN%\" />\n</colgroup>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html renders a grid table cell whose column is past the columns without alignment" do
+      far = %MDEx.GridTableCell{
+        column: 5_000_000_000,
+        nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "b"}]}]
+      }
+
+      grid = %MDEx.GridTable{
+        columns: [%MDEx.GridTableColumn{alignment: :center}],
+        nodes: [%MDEx.GridTableRow{nodes: [@grid_a, far]}]
+      }
+
+      assert MDExNative.to_html(grid) ==
+               {:ok,
+                "<table>\n<tbody>\n<tr>\n<td align=\"center\">a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"}
+    end
+  end
+
+  describe "hand-built grid tables in Markdown" do
+    @grid_options [extension: [grid_table: true]]
+
+    grid_cell = fn column, colspan, rowspan ->
+      %MDEx.GridTableCell{
+        column: column,
+        colspan: colspan,
+        rowspan: rowspan,
+        nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "x"}]}]
+      }
+    end
+
+    grid = fn alignments, rows ->
+      %MDEx.GridTable{
+        columns: Enum.map(alignments, &%MDEx.GridTableColumn{alignment: &1}),
+        nodes:
+          Enum.map(rows, fn {section, cells} ->
+            %MDEx.GridTableRow{section: section, nodes: cells}
+          end)
+      }
+    end
+
+    unfit = [
+      {"a cell with colspan 0", grid.([:none, :none], [{:body, [grid_cell.(1, 0, 1)]}])},
+      {"a cell with rowspan 0", grid.([:none], [{:body, [grid_cell.(0, 1, 0)]}])},
+      {"a cell whose colspan runs past the last column",
+       grid.([:none, :none], [{:body, [grid_cell.(1, 2, 1)]}])},
+      {"a cell whose rowspan runs past the last row",
+       grid.([:none], [{:body, [grid_cell.(0, 1, 2)]}])},
+      {"a table with no columns", grid.([], [{:body, [grid_cell.(0, 1, 1)]}])},
+      {"a body row that covers fewer columns than the table",
+       grid.([:none, :left], [{:body, [grid_cell.(0, 1, 1)]}])},
+      {"a head row that covers fewer columns than the table",
+       grid.([:none, :left], [{:head, [grid_cell.(0, 1, 1)]}, {:body, [grid_cell.(0, 1, 1)]}])},
+      {"a foot row that covers fewer columns than the table",
+       grid.([:none, :right], [{:body, [grid_cell.(0, 1, 1)]}, {:foot, [grid_cell.(0, 1, 1)]}])},
+      {"a head cell whose rowspan runs into an empty head row",
+       grid.([:none, :center], [
+         {:head, [grid_cell.(0, 1, 2)]},
+         {:head, []},
+         {:body, [grid_cell.(0, 1, 1)]}
+       ])}
+    ]
+
+    for {name, source} <- unfit do
+      @source source
+
+      test "to_markdown returns DecodeError for #{name}" do
+        assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown(@source, @grid_options)
+      end
+
+      test "to_html renders #{name}" do
+        assert {:ok, _html} = MDExNative.to_html(@source, @grid_options)
       end
     end
 
-    test "render a table with missing alignments or grid columns" do
-      cell = fn s -> %MDEx.TableCell{nodes: [%MDEx.Text{literal: s}]} end
+    @spanning_body grid.([:left, :none], [{:body, [grid_cell.(0, 2, 1)]}])
+    @narrow_head grid.([:none, :left], [
+                   {:head, [grid_cell.(0, 1, 1)]},
+                   {:body, [grid_cell.(0, 2, 1)]}
+                 ])
+    @spanning_head grid.([:none, :left], [
+                     {:head, [grid_cell.(0, 2, 1)]},
+                     {:body, [grid_cell.(0, 1, 1)]}
+                   ])
 
-      rows = [
-        %MDEx.TableRow{header: true, nodes: [cell.("a"), cell.("b")]},
-        %MDEx.TableRow{nodes: [cell.("c"), cell.("d")]}
-      ]
-
-      grid_cell = fn s, column ->
-        %MDEx.GridTableCell{
-          column: column,
-          nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: s}]}]
-        }
-      end
-
-      grid = fn columns, cells ->
-        %MDEx.GridTable{columns: columns, nodes: [%MDEx.GridTableRow{nodes: cells}]}
-      end
-
-      no_columns = grid.([], [grid_cell.("a", 0)])
-      short_columns = grid.([%MDEx.GridTableColumn{}], [grid_cell.("a", 0), grid_cell.("b", 1)])
-      widths = [render: [grid_table_widths: true]]
-
-      xml = fn align ->
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <table>\n    <table_header>\n      <table_cell#{align}>\n        <text xml:space=\"preserve\">a</text>\n      </table_cell>\n      <table_cell>\n        <text xml:space=\"preserve\">b</text>\n      </table_cell>\n    </table_header>\n    <table_row>\n      <table_cell>\n        <text xml:space=\"preserve\">c</text>\n      </table_cell>\n      <table_cell>\n        <text xml:space=\"preserve\">d</text>\n      </table_cell>\n    </table_row>\n  </table>\n</document>"
-      end
-
-      calls = [
-        {:to_html, %MDEx.Table{nodes: rows}, [],
-         "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>"},
-        {:to_html, %MDEx.Table{alignments: [:center], num_columns: 1, nodes: rows}, [],
-         "<table>\n<thead>\n<tr>\n<th align=\"center\">a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"center\">c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>"},
-        {:to_html, %MDEx.Table{alignments: [:left, :right, :center], num_columns: 3, nodes: rows},
-         [],
-         "<table>\n<thead>\n<tr>\n<th align=\"left\">a</th>\n<th align=\"right\">b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"left\">c</td>\n<td align=\"right\">d</td>\n</tr>\n</tbody>\n</table>"},
-        {:to_xml, %MDEx.Table{nodes: rows}, [], xml.("")},
-        {:to_xml, %MDEx.Table{alignments: [:center], num_columns: 1, nodes: rows}, [],
-         xml.(" align=\"center\"")},
-        {:to_html, no_columns, [],
-         "<table>\n<tbody>\n<tr>\n<td>a</td>\n</tr>\n</tbody>\n</table>"},
-        {:to_html, short_columns, [],
-         "<table>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"},
-        {:to_html, no_columns, widths,
-         "<table>\n<colgroup>\n</colgroup>\n<tbody>\n<tr>\n<td>a</td>\n</tr>\n</tbody>\n</table>"},
-        {:to_html, short_columns, widths,
-         "<table>\n<colgroup>\n<col style=\"width:NaN%\" />\n</colgroup>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"},
-        {:to_html,
-         grid.([%MDEx.GridTableColumn{alignment: :center}], [
-           grid_cell.("a", 0),
-           grid_cell.("b", 5_000_000_000)
-         ]), [],
-         "<table>\n<tbody>\n<tr>\n<td align=\"center\">a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"}
-      ]
-
-      for {fun, source, options, expected} <- calls do
-        assert apply(MDExNative, fun, [source, options]) == {:ok, expected}
-      end
-    end
-
-    test "to_markdown returns DecodeError for a grid table its cells do not fit" do
-      options = [extension: [grid_table: true]]
-
-      for source <- unfit_grid_tables() do
-        assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown(source, options),
-               inspect(source)
-      end
-    end
-
-    test "to_html renders a grid table its cells do not fit" do
-      options = [extension: [grid_table: true]]
-
-      for source <- unfit_grid_tables() do
-        assert {:ok, _html} = MDExNative.to_html(source, options)
-      end
-    end
-
-    test "to_markdown writes a grid table whose spanning cells fit its columns" do
-      options = [extension: [grid_table: true]]
-
-      assert MDExNative.to_markdown(
-               grid_table([:left, :none], [{:body, [grid_table_cell(0, 2, 1)]}]),
-               options
-             ) ==
+    test "to_markdown writes a body cell that spans every column" do
+      assert MDExNative.to_markdown(@spanning_body, @grid_options) ==
                {:ok, "+:----+\n| x   |\n+-----+"}
+    end
 
-      assert MDExNative.to_markdown(
-               grid_table([:none, :left], [
-                 {:head, [grid_table_cell(0, 1, 1)]},
-                 {:body, [grid_table_cell(0, 2, 1)]}
-               ]),
-               options
-             ) ==
+    test "to_markdown writes a head cell narrower than the body cell that spans it" do
+      assert MDExNative.to_markdown(@narrow_head, @grid_options) ==
                {:ok, "+--+    \n| x|    \n+==+:==+\n| x    |\n+------+"}
+    end
 
-      assert MDExNative.to_markdown(
-               grid_table([:none, :left], [
-                 {:head, [grid_table_cell(0, 2, 1)]},
-                 {:body, [grid_table_cell(0, 1, 1)]}
-               ]),
-               options
-             ) ==
+    test "to_markdown writes a spanning head cell over a narrower body cell" do
+      assert MDExNative.to_markdown(@spanning_head, @grid_options) ==
                {:ok, "+------+\n| x    |\n+==+:==+\n| x|    \n+--+    "}
     end
   end
@@ -2291,89 +2419,77 @@ defmodule MDExNativeTest do
 
     @migration_html ~s|<h1 id="h">T</h1><p title="p">a <a href="https://e.x/" rel="me">l</a> <a href="javascript:x">j</a> <a href="/r">r</a></p><x-y data-k="v">c</x-y><span class="s">s</span><pre><code class="language-elixir">x</code></pre><!-- c --><script>x</script><img src="ftp://e.x/i.png">|
 
-    test ":clean gives the bytes of MDEx.Options.clean_sanitize_options/0" do
-      for html <- [Enum.join(@attribute_fragments) | @attribute_fragments] do
-        assert {html, MDExNative.safe_html(html, sanitize: :clean, escape: [content: false])} ==
-                 {html,
-                  MDExNative.safe_html(html,
-                    sanitize: MDEx.Options.clean_sanitize_options(),
-                    escape: [content: false]
-                  )}
+    test ":clean gives the bytes of MDEx.Options.clean_sanitize_options/0 for all attribute fragments joined" do
+      html = Enum.join(@attribute_fragments)
+
+      assert MDExNative.safe_html(html, sanitize: :clean, escape: [content: false]) ==
+               MDExNative.safe_html(html,
+                 sanitize: MDEx.Options.clean_sanitize_options(),
+                 escape: [content: false]
+               )
+    end
+
+    for html <- @attribute_fragments do
+      @html html
+
+      test ":clean gives the bytes of MDEx.Options.clean_sanitize_options/0 for #{html}" do
+        assert MDExNative.safe_html(@html, sanitize: :clean, escape: [content: false]) ==
+                 MDExNative.safe_html(@html,
+                   sanitize: MDEx.Options.clean_sanitize_options(),
+                   escape: [content: false]
+                 )
       end
     end
 
-    test "every 0.4.0 form of MDExNative.Ammonia.safe_html/2 has a MDExNative.safe_html/2 form with the same bytes" do
-      clean = MDEx.Options.clean_sanitize_options() ++ [link_rel: nil]
+    clean = MDEx.Options.clean_sanitize_options() ++ [link_rel: nil]
 
-      for {old, new} <- [
-            {:default, :clean},
-            {:clean, :clean},
-            {{:custom, %{}}, clean},
-            {[], clean},
-            {{:custom, %{tags: %{rm: ["h1"]}}}, Keyword.merge(clean, rm_tags: ["h1"])},
-            {[rm_tags: ["h1"]], Keyword.merge(clean, rm_tags: ["h1"])},
-            {{:custom, %{tags: %{set: ["p", "a"]}}}, Keyword.merge(clean, tags: ["p", "a"])},
-            {{:custom, %{tags: %{add: ["x-y"]}, tag_attributes: %{add: %{"x-y" => ["data-k"]}}}},
-             Keyword.merge(clean, add_tags: ["x-y"], add_tag_attributes: %{"x-y" => ["data-k"]})},
-            {[add_tags: ["x-y"], add_tag_attributes: %{"x-y" => ["data-k"]}],
-             Keyword.merge(clean, add_tags: ["x-y"], add_tag_attributes: %{"x-y" => ["data-k"]})},
-            {{:custom, %{generic_attributes: %{add: ["id"], rm: ["title"]}}},
-             Keyword.merge(clean,
-               add_generic_attributes: ["id"],
-               rm_generic_attributes: ["title"]
-             )},
-            {{:custom, %{url_schemes: %{rm: ["ftp"]}, url_relative: :deny}},
-             Keyword.merge(clean, rm_url_schemes: ["ftp"], url_relative: :deny)},
-            {{:custom, %{link_rel: "noopener", strip_comments: false}},
-             Keyword.merge(clean, link_rel: "noopener", strip_comments: false)},
-            {{:custom, %{clean_content_tags: %{add: ["x-y"]}}},
-             Keyword.merge(clean, add_clean_content_tags: ["x-y"])},
-            {{:custom, %{set_tag_attribute_values: %{add: %{"p" => %{"data-s" => "1"}}}}},
-             Keyword.merge(clean, set_tag_attribute_value: %{"p" => %{"data-s" => "1"}})},
-            {{:custom, %{allowed_classes: %{set: %{"span" => ["s"]}}}},
-             Keyword.merge(clean, allowed_classes: %{"span" => ["s"]})},
-            {{:custom, %{id_prefix: "u-", generic_attributes: %{add: ["id"]}}},
-             Keyword.merge(clean, id_prefix: "u-", add_generic_attributes: ["id"])}
-          ] do
-        assert {old, MDExNative.Ammonia.safe_html(@migration_html, sanitize: old)} ==
-                 {old,
-                  MDExNative.safe_html(@migration_html, sanitize: new, escape: [content: false])}
+    for {old, new} <- [
+          {:default, :clean},
+          {:clean, :clean},
+          {{:custom, %{}}, clean},
+          {[], clean},
+          {{:custom, %{tags: %{rm: ["h1"]}}}, Keyword.merge(clean, rm_tags: ["h1"])},
+          {[rm_tags: ["h1"]], Keyword.merge(clean, rm_tags: ["h1"])},
+          {{:custom, %{tags: %{set: ["p", "a"]}}}, Keyword.merge(clean, tags: ["p", "a"])},
+          {{:custom, %{tags: %{add: ["x-y"]}, tag_attributes: %{add: %{"x-y" => ["data-k"]}}}},
+           Keyword.merge(clean, add_tags: ["x-y"], add_tag_attributes: %{"x-y" => ["data-k"]})},
+          {[add_tags: ["x-y"], add_tag_attributes: %{"x-y" => ["data-k"]}],
+           Keyword.merge(clean, add_tags: ["x-y"], add_tag_attributes: %{"x-y" => ["data-k"]})},
+          {{:custom, %{generic_attributes: %{add: ["id"], rm: ["title"]}}},
+           Keyword.merge(clean,
+             add_generic_attributes: ["id"],
+             rm_generic_attributes: ["title"]
+           )},
+          {{:custom, %{url_schemes: %{rm: ["ftp"]}, url_relative: :deny}},
+           Keyword.merge(clean, rm_url_schemes: ["ftp"], url_relative: :deny)},
+          {{:custom, %{link_rel: "noopener", strip_comments: false}},
+           Keyword.merge(clean, link_rel: "noopener", strip_comments: false)},
+          {{:custom, %{clean_content_tags: %{add: ["x-y"]}}},
+           Keyword.merge(clean, add_clean_content_tags: ["x-y"])},
+          {{:custom, %{set_tag_attribute_values: %{add: %{"p" => %{"data-s" => "1"}}}}},
+           Keyword.merge(clean, set_tag_attribute_value: %{"p" => %{"data-s" => "1"}})},
+          {{:custom, %{allowed_classes: %{set: %{"span" => ["s"]}}}},
+           Keyword.merge(clean, allowed_classes: %{"span" => ["s"]})},
+          {{:custom, %{id_prefix: "u-", generic_attributes: %{add: ["id"]}}},
+           Keyword.merge(clean, id_prefix: "u-", add_generic_attributes: ["id"])}
+        ] do
+      @old old
+      @new new
+
+      test "MDExNative.safe_html/2 gives the bytes of the 0.4.0 MDExNative.Ammonia.safe_html/2 with sanitize: #{inspect(old)}" do
+        assert MDExNative.Ammonia.safe_html(@migration_html, sanitize: @old) ==
+                 MDExNative.safe_html(@migration_html, sanitize: @new, escape: [content: false])
       end
     end
 
-    property "valid sanitize options never stop the NIF" do
-      names = member_of(~w(a p span code div pre x-y h1 img section))
-      attributes = member_of(~w(class style href title data-k id rel src))
-      values = string(:alphanumeric, max_length: 4)
-
-      options =
-        fixed_map(%{
-          add_tags: list_of(names, max_length: 3),
-          rm_tags: list_of(names, max_length: 2),
-          add_tag_attributes: map_of(names, list_of(attributes, max_length: 2), max_length: 2),
-          add_generic_attributes: list_of(attributes, max_length: 2),
-          set_tag_attribute_value:
-            map_of(names, map_of(attributes, values, length: 1), max_length: 2),
-          add_allowed_classes: map_of(names, list_of(values, max_length: 2), max_length: 2),
-          add_clean_content_tags: list_of(member_of(~w(x-y section)), max_length: 1),
-          link_rel: one_of([constant(nil), constant("noopener")]),
-          strip_comments: boolean(),
-          id_prefix: one_of([constant(nil), constant("u-")]),
-          url_relative:
-            one_of([
-              constant(:deny),
-              constant(:passthrough),
-              constant({:rewrite_with_base, "https://e.x/"}),
-              constant({:rewrite_with_root, {"https://e.x/", "d/"}})
-            ]),
-          filter_style_properties: one_of([constant(nil), constant(["color"])])
-        })
-        |> map(&Map.to_list/1)
-        |> filter(&match?({:ok, _sanitize}, MDEx.Options.validate_sanitize(&1)))
-
-      check all(sanitize <- options, max_runs: 200) do
+    property "safe_html/2 returns a string for valid sanitize options" do
+      check all(sanitize <- valid_sanitize_options(), max_runs: 200) do
         assert is_binary(MDExNative.safe_html(@migration_html, sanitize: sanitize))
+      end
+    end
 
+    property "to_html/2 returns ok for valid sanitize options" do
+      check all(sanitize <- valid_sanitize_options(), max_runs: 200) do
         assert {:ok, _html} =
                  MDExNative.to_html(@migration_html, render: [unsafe: true], sanitize: sanitize)
       end
@@ -2484,46 +2600,34 @@ defmodule MDExNativeTest do
     end
   end
 
-  defp grid_table_cell(column, colspan, rowspan) do
-    %MDEx.GridTableCell{
-      column: column,
-      colspan: colspan,
-      rowspan: rowspan,
-      nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "x"}]}]
-    }
-  end
+  @spec valid_sanitize_options() :: StreamData.t(keyword())
+  defp valid_sanitize_options do
+    names = member_of(~w(a p span code div pre x-y h1 img section))
+    attributes = member_of(~w(class style href title data-k id rel src))
+    values = string(:alphanumeric, max_length: 4)
 
-  defp grid_table(alignments, rows) do
-    %MDEx.GridTable{
-      columns: Enum.map(alignments, &%MDEx.GridTableColumn{alignment: &1}),
-      nodes:
-        Enum.map(rows, fn {section, cells} ->
-          %MDEx.GridTableRow{section: section, nodes: cells}
-        end)
-    }
-  end
-
-  defp unfit_grid_tables do
-    [
-      grid_table([:none, :none], [{:body, [grid_table_cell(1, 0, 1)]}]),
-      grid_table([:none], [{:body, [grid_table_cell(0, 1, 0)]}]),
-      grid_table([:none, :none], [{:body, [grid_table_cell(1, 2, 1)]}]),
-      grid_table([:none], [{:body, [grid_table_cell(0, 1, 2)]}]),
-      grid_table([], [{:body, [grid_table_cell(0, 1, 1)]}]),
-      grid_table([:none, :left], [{:body, [grid_table_cell(0, 1, 1)]}]),
-      grid_table([:none, :left], [
-        {:head, [grid_table_cell(0, 1, 1)]},
-        {:body, [grid_table_cell(0, 1, 1)]}
-      ]),
-      grid_table([:none, :right], [
-        {:body, [grid_table_cell(0, 1, 1)]},
-        {:foot, [grid_table_cell(0, 1, 1)]}
-      ]),
-      grid_table([:none, :center], [
-        {:head, [grid_table_cell(0, 1, 2)]},
-        {:head, []},
-        {:body, [grid_table_cell(0, 1, 1)]}
-      ])
-    ]
+    fixed_map(%{
+      add_tags: list_of(names, max_length: 3),
+      rm_tags: list_of(names, max_length: 2),
+      add_tag_attributes: map_of(names, list_of(attributes, max_length: 2), max_length: 2),
+      add_generic_attributes: list_of(attributes, max_length: 2),
+      set_tag_attribute_value:
+        map_of(names, map_of(attributes, values, length: 1), max_length: 2),
+      add_allowed_classes: map_of(names, list_of(values, max_length: 2), max_length: 2),
+      add_clean_content_tags: list_of(member_of(~w(x-y section)), max_length: 1),
+      link_rel: one_of([constant(nil), constant("noopener")]),
+      strip_comments: boolean(),
+      id_prefix: one_of([constant(nil), constant("u-")]),
+      url_relative:
+        one_of([
+          constant(:deny),
+          constant(:passthrough),
+          constant({:rewrite_with_base, "https://e.x/"}),
+          constant({:rewrite_with_root, {"https://e.x/", "d/"}})
+        ]),
+      filter_style_properties: one_of([constant(nil), constant(["color"])])
+    })
+    |> map(&Map.to_list/1)
+    |> filter(&match?({:ok, _sanitize}, MDEx.Options.validate_sanitize(&1)))
   end
 end
