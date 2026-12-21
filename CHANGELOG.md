@@ -1,9 +1,8 @@
 # Changelog
 
-Use this release with MDEx 0.16.0 or later.
-
 ### Breaking Changes
 
+- Use this release with MDEx 0.16.0 or later.
 - mdex_native requires Elixir 1.16 or later, as its dependency rustler_precompiled 0.10.1 does. On Elixir 1.15, keep `{:mdex_native, "0.4.0"}`. Mix then picks rustler_precompiled 0.10.1 and warns that it requires Elixir 1.16, and the NIF still loads. Add `{:rustler_precompiled, "~> 0.9.0"}` to remove the warning.
 
 ### Features
