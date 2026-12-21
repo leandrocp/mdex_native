@@ -157,7 +157,7 @@ defmodule MDExNative.Comrak do
   @spec parse_document(markdown(), MDExNative.Options.input()) ::
           {:ok, MDExNative.Comrak.Document.t()} | {:error, Exception.t()}
   def parse_document(markdown, options \\ []) when is_binary(markdown) do
-    MDExNative.Render.call(:parse_document, markdown, options) |> comrak_result()
+    markdown |> MDExNative.Render.parse_document(options) |> comrak_result()
   end
 
   @doc """
@@ -234,7 +234,7 @@ defmodule MDExNative.Comrak do
   @spec markdown_to_html(markdown(), MDExNative.Options.input()) ::
           {:ok, html()} | {:error, Exception.t()}
   def markdown_to_html(markdown, options \\ []) when is_binary(markdown) do
-    MDExNative.Render.call(:markdown_to_html_with_options, markdown, options) |> comrak_result()
+    markdown |> MDExNative.Render.markdown_to_html(options) |> comrak_result()
   end
 
   @doc """
@@ -255,7 +255,7 @@ defmodule MDExNative.Comrak do
   def document_to_html(%MDExNative.Comrak.Document{} = document, options \\ []) do
     document
     |> ComrakConverter.from_comrak()
-    |> then(&MDExNative.Render.call(:document_to_html_with_options, &1, options))
+    |> MDExNative.Render.document_to_html(options)
     |> comrak_result()
   end
 
@@ -283,7 +283,7 @@ defmodule MDExNative.Comrak do
   @spec markdown_to_xml(markdown(), MDExNative.Options.input()) ::
           {:ok, xml()} | {:error, Exception.t()}
   def markdown_to_xml(markdown, options \\ []) when is_binary(markdown) do
-    MDExNative.Render.call(:markdown_to_xml_with_options, markdown, options) |> comrak_result()
+    markdown |> MDExNative.Render.markdown_to_xml(options) |> comrak_result()
   end
 
   @doc """
@@ -304,7 +304,7 @@ defmodule MDExNative.Comrak do
   def document_to_xml(%MDExNative.Comrak.Document{} = document, options \\ []) do
     document
     |> ComrakConverter.from_comrak()
-    |> then(&MDExNative.Render.call(:document_to_xml_with_options, &1, options))
+    |> MDExNative.Render.document_to_xml(options)
     |> comrak_result()
   end
 
@@ -326,7 +326,7 @@ defmodule MDExNative.Comrak do
   def document_to_commonmark(%MDExNative.Comrak.Document{} = document, options \\ []) do
     document
     |> ComrakConverter.from_comrak()
-    |> then(&MDExNative.Render.call(:document_to_commonmark_with_options, &1, options))
+    |> MDExNative.Render.document_to_commonmark(options)
     |> comrak_result()
   end
 
