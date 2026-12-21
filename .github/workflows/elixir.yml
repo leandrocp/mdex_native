@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      MDEX_NATIVE_E2E_MDEX_REF: parser-fragment
+      MDEX_NATIVE_E2E_MDEX_REF: test-mdex-pure
 
     steps:
       - uses: actions/checkout@v7.0.1
