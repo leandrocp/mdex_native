@@ -638,65 +638,86 @@ defmodule MDExNativeTest do
         assert apply(MDExNative, fun, [source, options]) == {:ok, expected}
       end
     end
+  end
 
-    test "return DecodeError in Markdown for a grid table its cells do not fit" do
-      cell = fn column, colspan, rowspan ->
-        %MDEx.GridTableCell{
-          column: column,
-          colspan: colspan,
-          rowspan: rowspan,
-          nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "x"}]}]
-        }
+  describe "hand-built grid tables in Markdown" do
+    @grid_options [extension: [grid_table: true]]
+
+    grid_cell = fn column, colspan, rowspan ->
+      %MDEx.GridTableCell{
+        column: column,
+        colspan: colspan,
+        rowspan: rowspan,
+        nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "x"}]}]
+      }
+    end
+
+    grid = fn alignments, rows ->
+      %MDEx.GridTable{
+        columns: Enum.map(alignments, &%MDEx.GridTableColumn{alignment: &1}),
+        nodes:
+          Enum.map(rows, fn {section, cells} ->
+            %MDEx.GridTableRow{section: section, nodes: cells}
+          end)
+      }
+    end
+
+    unfit = [
+      {"a cell with colspan 0", grid.([:none, :none], [{:body, [grid_cell.(1, 0, 1)]}])},
+      {"a cell with rowspan 0", grid.([:none], [{:body, [grid_cell.(0, 1, 0)]}])},
+      {"a cell whose colspan runs past the last column",
+       grid.([:none, :none], [{:body, [grid_cell.(1, 2, 1)]}])},
+      {"a cell whose rowspan runs past the last row",
+       grid.([:none], [{:body, [grid_cell.(0, 1, 2)]}])},
+      {"a table with no columns", grid.([], [{:body, [grid_cell.(0, 1, 1)]}])},
+      {"a body row that covers fewer columns than the table",
+       grid.([:none, :left], [{:body, [grid_cell.(0, 1, 1)]}])},
+      {"a head row that covers fewer columns than the table",
+       grid.([:none, :left], [{:head, [grid_cell.(0, 1, 1)]}, {:body, [grid_cell.(0, 1, 1)]}])},
+      {"a foot row that covers fewer columns than the table",
+       grid.([:none, :right], [{:body, [grid_cell.(0, 1, 1)]}, {:foot, [grid_cell.(0, 1, 1)]}])},
+      {"a head cell whose rowspan runs into an empty head row",
+       grid.([:none, :center], [
+         {:head, [grid_cell.(0, 1, 2)]},
+         {:head, []},
+         {:body, [grid_cell.(0, 1, 1)]}
+       ])}
+    ]
+
+    for {name, source} <- unfit do
+      @source source
+
+      test "to_markdown returns DecodeError for #{name}" do
+        assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown(@source, @grid_options)
       end
 
-      grid = fn alignments, rows ->
-        %MDEx.GridTable{
-          columns: Enum.map(alignments, &%MDEx.GridTableColumn{alignment: &1}),
-          nodes:
-            Enum.map(rows, fn {section, cells} ->
-              %MDEx.GridTableRow{section: section, nodes: cells}
-            end)
-        }
+      test "to_html renders #{name}" do
+        assert {:ok, _html} = MDExNative.to_html(@source, @grid_options)
       end
+    end
 
-      options = [extension: [grid_table: true]]
+    @spanning_body grid.([:left, :none], [{:body, [grid_cell.(0, 2, 1)]}])
+    @narrow_head grid.([:none, :left], [
+                   {:head, [grid_cell.(0, 1, 1)]},
+                   {:body, [grid_cell.(0, 2, 1)]}
+                 ])
+    @spanning_head grid.([:none, :left], [
+                     {:head, [grid_cell.(0, 2, 1)]},
+                     {:body, [grid_cell.(0, 1, 1)]}
+                   ])
 
-      invalid = [
-        grid.([:none, :none], [{:body, [cell.(1, 0, 1)]}]),
-        grid.([:none], [{:body, [cell.(0, 1, 0)]}]),
-        grid.([:none, :none], [{:body, [cell.(1, 2, 1)]}]),
-        grid.([:none], [{:body, [cell.(0, 1, 2)]}]),
-        grid.([], [{:body, [cell.(0, 1, 1)]}]),
-        grid.([:none, :left], [{:body, [cell.(0, 1, 1)]}]),
-        grid.([:none, :left], [{:head, [cell.(0, 1, 1)]}, {:body, [cell.(0, 1, 1)]}]),
-        grid.([:none, :right], [{:body, [cell.(0, 1, 1)]}, {:foot, [cell.(0, 1, 1)]}]),
-        grid.([:none, :center], [
-          {:head, [cell.(0, 1, 2)]},
-          {:head, []},
-          {:body, [cell.(0, 1, 1)]}
-        ])
-      ]
-
-      for source <- invalid do
-        assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown(source, options),
-               inspect(source)
-
-        assert {:ok, _html} = MDExNative.to_html(source, options)
-      end
-
-      assert MDExNative.to_markdown(grid.([:left, :none], [{:body, [cell.(0, 2, 1)]}]), options) ==
+    test "to_markdown writes a body cell that spans every column" do
+      assert MDExNative.to_markdown(@spanning_body, @grid_options) ==
                {:ok, "+:----+\n| x   |\n+-----+"}
+    end
 
-      assert MDExNative.to_markdown(
-               grid.([:none, :left], [{:head, [cell.(0, 1, 1)]}, {:body, [cell.(0, 2, 1)]}]),
-               options
-             ) ==
+    test "to_markdown writes a head cell narrower than the body cell that spans it" do
+      assert MDExNative.to_markdown(@narrow_head, @grid_options) ==
                {:ok, "+--+    \n| x|    \n+==+:==+\n| x    |\n+------+"}
+    end
 
-      assert MDExNative.to_markdown(
-               grid.([:none, :left], [{:head, [cell.(0, 2, 1)]}, {:body, [cell.(0, 1, 1)]}]),
-               options
-             ) ==
+    test "to_markdown writes a spanning head cell over a narrower body cell" do
+      assert MDExNative.to_markdown(@spanning_head, @grid_options) ==
                {:ok, "+------+\n| x    |\n+==+:==+\n| x|    \n+--+    "}
     end
   end
@@ -711,67 +732,6 @@ defmodule MDExNativeTest do
 
         assert MDExNative.to_html!(document) == "<h#{level}>x</h#{level}>"
       end
-    end
-
-    test "return DecodeError in Markdown for a grid table its cells do not fit" do
-      cell = fn column, colspan, rowspan ->
-        %MDEx.GridTableCell{
-          column: column,
-          colspan: colspan,
-          rowspan: rowspan,
-          nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "x"}]}]
-        }
-      end
-
-      grid = fn alignments, rows ->
-        %MDEx.GridTable{
-          columns: Enum.map(alignments, &%MDEx.GridTableColumn{alignment: &1}),
-          nodes:
-            Enum.map(rows, fn {section, cells} ->
-              %MDEx.GridTableRow{section: section, nodes: cells}
-            end)
-        }
-      end
-
-      options = [extension: [grid_table: true]]
-
-      invalid = [
-        grid.([:none, :none], [{:body, [cell.(1, 0, 1)]}]),
-        grid.([:none], [{:body, [cell.(0, 1, 0)]}]),
-        grid.([:none, :none], [{:body, [cell.(1, 2, 1)]}]),
-        grid.([:none], [{:body, [cell.(0, 1, 2)]}]),
-        grid.([], [{:body, [cell.(0, 1, 1)]}]),
-        grid.([:none, :left], [{:body, [cell.(0, 1, 1)]}]),
-        grid.([:none, :left], [{:head, [cell.(0, 1, 1)]}, {:body, [cell.(0, 1, 1)]}]),
-        grid.([:none, :right], [{:body, [cell.(0, 1, 1)]}, {:foot, [cell.(0, 1, 1)]}]),
-        grid.([:none, :center], [
-          {:head, [cell.(0, 1, 2)]},
-          {:head, []},
-          {:body, [cell.(0, 1, 1)]}
-        ])
-      ]
-
-      for source <- invalid do
-        assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown(source, options),
-               inspect(source)
-
-        assert {:ok, _html} = MDExNative.to_html(source, options)
-      end
-
-      assert MDExNative.to_markdown(grid.([:left, :none], [{:body, [cell.(0, 2, 1)]}]), options) ==
-               {:ok, "+:----+\n| x   |\n+-----+"}
-
-      assert MDExNative.to_markdown(
-               grid.([:none, :left], [{:head, [cell.(0, 1, 1)]}, {:body, [cell.(0, 2, 1)]}]),
-               options
-             ) ==
-               {:ok, "+--+    \n| x|    \n+==+:==+\n| x    |\n+------+"}
-
-      assert MDExNative.to_markdown(
-               grid.([:none, :left], [{:head, [cell.(0, 2, 1)]}, {:body, [cell.(0, 1, 1)]}]),
-               options
-             ) ==
-               {:ok, "+------+\n| x    |\n+==+:==+\n| x|    \n+--+    "}
     end
 
     test "rejects levels outside 1 to 6 instead of truncating them" do
