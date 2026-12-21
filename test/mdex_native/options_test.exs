@@ -117,33 +117,44 @@ defmodule MDExNative.OptionsTest do
     end
   end
 
-  test "a MDEx.Options struct reaches the NIF as the MDExNative.Options struct of the same options" do
-    for options <- [
-          [],
-          [
-            extension: [table: true, header_id_prefix: "h-"],
-            render: %{list_style: :plus, width: 80}
-          ],
-          [syntax_highlight: [engine: :lumis, formatter: {:html_inline, theme: "dracula"}]],
-          [syntax_highlight: %{engine: :syntect}],
-          [syntax_highlight: false, sanitize: false],
-          [syntax_highlight: nil, sanitize: nil],
-          [sanitize: :default],
-          [sanitize: :clean],
-          [sanitize: [rm_tags: ["h1"], add_tags: ["x-y"]]],
-          [sanitize: %{link_rel: nil, strip_comments: false}],
-          [budget: [parse_time: 50]]
-        ] do
-      validated = MDEx.Options.validate!(options)
+  for {name, options} <- [
+        {"no options", []},
+        {"extension and render options",
+         [
+           extension: [table: true, header_id_prefix: "h-"],
+           render: %{list_style: :plus, width: 80}
+         ]},
+        {"Lumis syntax highlighting",
+         [syntax_highlight: [engine: :lumis, formatter: {:html_inline, theme: "dracula"}]]},
+        {"Syntect syntax highlighting", [syntax_highlight: %{engine: :syntect}]},
+        {"syntax highlighting and the sanitizer turned off",
+         [syntax_highlight: false, sanitize: false]},
+        {"nil syntax_highlight and sanitize", [syntax_highlight: nil, sanitize: nil]},
+        {"sanitize: :default", [sanitize: :default]},
+        {"sanitize: :clean", [sanitize: :clean]},
+        {"a parse_time budget", [budget: [parse_time: 50]]}
+      ] do
+    @options options
+
+    test "a MDEx.Options struct of #{name} reaches the NIF as the MDExNative.Options struct of the same options" do
+      {:ok, native} = Options.native(MDEx.Options.validate!(@options))
+
+      assert Map.delete(native, :__struct__) == Map.from_struct(Options.validate!(@options))
+    end
+  end
+
+  for {name, sanitize} <- [
+        {"a sanitize keyword list", [rm_tags: ["h1"], add_tags: ["x-y"]]},
+        {"a sanitize map", %{link_rel: nil, strip_comments: false}}
+      ] do
+    @sanitize sanitize
+
+    test "a MDEx.Options struct of #{name} reaches the NIF as the MDExNative.Options struct of it merged over the defaults" do
+      validated = MDEx.Options.validate!(sanitize: @sanitize)
       {:ok, native} = Options.native(validated)
 
-      merged =
-        if is_map(validated.sanitize),
-          do: Keyword.put(options, :sanitize, Map.to_list(validated.sanitize)),
-          else: options
-
-      assert {options, Map.delete(native, :__struct__)} ==
-               {options, Map.from_struct(Options.validate!(merged))}
+      assert Map.delete(native, :__struct__) ==
+               Map.from_struct(Options.validate!(sanitize: Map.to_list(validated.sanitize)))
     end
   end
 
