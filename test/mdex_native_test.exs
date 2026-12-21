@@ -466,6 +466,31 @@ defmodule MDExNativeTest do
       end
     end
 
+    test "renders a node or a non-empty list of nodes as a document that holds them" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+      paragraph = %Paragraph{nodes: [%Text{literal: "text"}]}
+
+      for source <- [heading, [heading, paragraph], %Text{literal: "a"}],
+          fun <- [:to_html, :to_xml, :to_markdown],
+          options <- [[], [render: [sourcepos: true]]] do
+        document = %{nodes: List.wrap(source), sourcepos: %MDEx.Sourcepos{}}
+
+        assert apply(MDExNative, fun, [source, options]) ==
+                 apply(MDExNative, fun, [document, options])
+      end
+
+      assert MDExNative.to_html(heading) == {:ok, "<h1>Hi</h1>"}
+
+      for fun <- [:to_html, :to_xml, :to_markdown] do
+        for source <- [[], %URI{}] do
+          assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: ^source}} =
+                   apply(MDExNative, fun, [source, []])
+        end
+
+        assert {:error, %MDEx.DecodeError{}} = apply(MDExNative, fun, [%{a: 1}, []])
+      end
+    end
+
     test "returns invalid options and a source of the wrong type as errors, which the bang functions raise" do
       {:ok, document} = MDExNative.parse_document("# Hi")
 
