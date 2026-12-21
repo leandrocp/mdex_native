@@ -228,7 +228,7 @@ defmodule MDExNative.OptionsTest do
       ] do
     @given given
 
-    test "#{name} never calls NimbleOptions.validate/2" do
+    test "Options.validate/1 with #{name} never calls NimbleOptions.validate/2" do
       options = @traced_options
       struct = Options.validate!(options)
       every_option = Map.new(@groups, &{&1, Map.fetch!(struct, &1)})
@@ -253,6 +253,38 @@ defmodule MDExNative.OptionsTest do
 
       try do
         assert {:ok, _validated} = Options.validate(given)
+
+        assert calls(tracer) == []
+      after
+        :erlang.trace(self(), false, [:call])
+        :erlang.trace_pattern({NimbleOptions, :validate, 2}, false, [:local])
+      end
+    end
+
+    test "markdown_to_html with #{name} never calls NimbleOptions.validate/2" do
+      options = @traced_options
+      struct = Options.validate!(options)
+      every_option = Map.new(@groups, &{&1, Map.fetch!(struct, &1)})
+
+      given =
+        Map.fetch!(
+          %{
+            empty_list: [],
+            empty_map: %{},
+            options: options,
+            every_option: every_option,
+            struct: struct
+          },
+          @given
+        )
+
+      tracer = spawn_link(fn -> collect([]) end)
+
+      Code.ensure_loaded!(NimbleOptions)
+      assert :erlang.trace_pattern({NimbleOptions, :validate, 2}, true, [:local]) == 1
+      :erlang.trace(self(), true, [:call, {:tracer, tracer}])
+
+      try do
         assert {:ok, _html} = MDExNative.Comrak.markdown_to_html("*a*", given)
 
         assert calls(tracer) == []
@@ -315,17 +347,25 @@ defmodule MDExNative.OptionsTest do
     end
   end
 
-  test "the bang functions raise the error the others return" do
-    assert {:error, %NimbleOptions.ValidationError{key: :table} = error} =
+  test "markdown_to_html returns the validation error of an invalid option" do
+    assert {:error, %NimbleOptions.ValidationError{key: :table}} =
              MDExNative.Comrak.markdown_to_html("x", extension: [table: 1])
+  end
+
+  test "markdown_to_html! raises the error markdown_to_html returns" do
+    {:error, error} = MDExNative.Comrak.markdown_to_html("x", extension: [table: 1])
 
     assert_raise NimbleOptions.ValidationError, Exception.message(error), fn ->
       MDExNative.Comrak.markdown_to_html!("x", extension: [table: 1])
     end
   end
 
+  test "validate/1 returns an error for an unknown option" do
+    assert {:error, _error} = Options.validate(extension: [tabel: true])
+  end
+
   test "validate!/1 raises the error validate/1 returns" do
-    assert {:error, error} = Options.validate(extension: [tabel: true])
+    {:error, error} = Options.validate(extension: [tabel: true])
 
     assert_raise NimbleOptions.ValidationError, Exception.message(error), fn ->
       Options.validate!(extension: [tabel: true])
