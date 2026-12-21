@@ -2,7 +2,7 @@ defmodule MDExNative.Render do
   @moduledoc false
 
   @spec parse_document(String.t(), MDExNative.Options.input() | MDEx.Options.t()) ::
-          {:ok, MDEx.Parser.document()}
+          {:ok, MDEx.Root.t()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
   def parse_document(markdown, options) do
     with {:ok, options} <- native_options(options) do
@@ -21,7 +21,7 @@ defmodule MDExNative.Render do
     end
   end
 
-  @spec document_to_html(MDEx.Parser.document(), MDExNative.Options.input() | MDEx.Options.t()) ::
+  @spec document_to_html(MDEx.Root.t(), MDExNative.Options.input() | MDEx.Options.t()) ::
           {:ok, String.t()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
   def document_to_html(document, options) do
@@ -43,7 +43,7 @@ defmodule MDExNative.Render do
     end
   end
 
-  @spec document_to_xml(MDEx.Parser.document(), MDExNative.Options.input() | MDEx.Options.t()) ::
+  @spec document_to_xml(MDEx.Root.t(), MDExNative.Options.input() | MDEx.Options.t()) ::
           {:ok, String.t()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
   def document_to_xml(document, options) do
@@ -55,7 +55,7 @@ defmodule MDExNative.Render do
   end
 
   @spec document_to_commonmark(
-          MDEx.Parser.document(),
+          MDEx.Root.t(),
           MDExNative.Options.input() | MDEx.Options.t()
         ) ::
           {:ok, String.t()}
@@ -86,10 +86,10 @@ defmodule MDExNative.Render do
           | :lumis_not_enabled
           | :syntect_not_enabled
           | String.t()
-          | MDEx.Parser.document(),
-          String.t() | MDEx.Parser.document()
+          | MDEx.Root.t(),
+          String.t() | MDEx.Root.t()
         ) ::
-          {:ok, String.t() | MDEx.Parser.document()}
+          {:ok, String.t() | MDEx.Root.t()}
           | {:error, MDEx.Parser.markdown_error() | MDEx.Parser.document_error()}
   defp native_result({:error, {:lumis_error, reason}}, _input) do
     highlight_error("""

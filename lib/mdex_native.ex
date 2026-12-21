@@ -316,7 +316,7 @@ defmodule MDExNative do
   """
   @impl true
   @spec parse_document(markdown(), MDExNative.options()) ::
-          {:ok, MDEx.Parser.document()}
+          {:ok, MDEx.Root.t()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
   def parse_document(markdown, options \\ [])
 
@@ -335,7 +335,7 @@ defmodule MDExNative do
   Same as `parse_document/2` but raises the error instead of returning it.
   """
   @spec parse_document!(markdown(), MDExNative.options()) ::
-          MDEx.Parser.document()
+          MDEx.Root.t()
   def parse_document!(markdown, options \\ []) do
     markdown |> parse_document(options) |> unwrap!()
   end
@@ -407,7 +407,7 @@ defmodule MDExNative do
   """
   @impl true
   @spec to_html(
-          markdown() | MDEx.Parser.document() | MDEx.Fragment.t(),
+          markdown() | MDEx.Root.t() | MDEx.Fragment.t(),
           MDExNative.options()
         ) ::
           {:ok, html()}
@@ -444,7 +444,7 @@ defmodule MDExNative do
   Same as `to_html/2` but raises the error instead of returning it.
   """
   @spec to_html!(
-          markdown() | MDEx.Parser.document() | MDEx.Fragment.t(),
+          markdown() | MDEx.Root.t() | MDEx.Fragment.t(),
           MDExNative.options()
         ) :: html()
   def to_html!(source, options \\ []) do
@@ -464,7 +464,7 @@ defmodule MDExNative do
       {:ok, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-1:7\" level=\"1\">\n    <text sourcepos=\"1:3-1:7\" xml:space=\"preserve\">Hello</text>\n  </heading>\n</document>"}
   """
   @impl true
-  @spec to_xml(markdown() | MDEx.Parser.document() | MDEx.Fragment.t(), MDExNative.options()) ::
+  @spec to_xml(markdown() | MDEx.Root.t() | MDEx.Fragment.t(), MDExNative.options()) ::
           {:ok, xml()}
           | {:error,
              NimbleOptions.ValidationError.t()
@@ -499,7 +499,7 @@ defmodule MDExNative do
   Same as `to_xml/2` but raises the error instead of returning it.
   """
   @spec to_xml!(
-          markdown() | MDEx.Parser.document() | MDEx.Fragment.t(),
+          markdown() | MDEx.Root.t() | MDEx.Fragment.t(),
           MDExNative.options()
         ) :: xml()
   def to_xml!(source, options \\ []) do
@@ -511,7 +511,7 @@ defmodule MDExNative do
   A node or a list of nodes renders as a document that holds them.
   """
   @impl true
-  @spec to_markdown(MDEx.Parser.document() | MDEx.Fragment.t(), MDExNative.options()) ::
+  @spec to_markdown(MDEx.Root.t() | MDEx.Fragment.t(), MDExNative.options()) ::
           {:ok, markdown()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
   def to_markdown(document, options \\ [])
@@ -534,7 +534,7 @@ defmodule MDExNative do
   @doc """
   Same as `to_markdown/2` but raises the error instead of returning it.
   """
-  @spec to_markdown!(MDEx.Parser.document() | MDEx.Fragment.t(), MDExNative.options()) ::
+  @spec to_markdown!(MDEx.Root.t() | MDEx.Fragment.t(), MDExNative.options()) ::
           markdown()
   def to_markdown!(document, options \\ []) do
     document |> to_markdown(options) |> unwrap!()
@@ -581,7 +581,7 @@ defmodule MDExNative do
   end
 
   @spec unwrap!({:ok, value} | {:error, Exception.t()}) :: value
-        when value: String.t() | MDEx.Parser.document() | MDEx.Options.t()
+        when value: String.t() | MDEx.Root.t() | MDEx.Options.t()
   defp unwrap!({:ok, value}), do: value
   defp unwrap!({:error, error}), do: raise(error)
 
@@ -597,10 +597,10 @@ defmodule MDExNative do
   defp syntax_highlight_error(error, stacktrace), do: reraise(error, stacktrace)
 
   @spec document_source(
-          MDEx.Parser.document()
+          MDEx.Root.t()
           | MDEx.Fragment.t()
           | MDEx.InvalidInputError.input()
-        ) :: {:ok, MDEx.Parser.document()} | :error
+        ) :: {:ok, MDEx.Root.t()} | :error
   defp document_source(source) do
     cond do
       is_fragment(source) ->

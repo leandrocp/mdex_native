@@ -26,14 +26,14 @@ defmodule MDExNative.ComrakConverter do
     do:
       for(name <- @names, do: {Module.concat(MDExNative.Comrak, name), Module.concat(MDEx, name)})
 
-  @spec to_comrak(MDEx.Parser.document()) :: MDExNative.Comrak.Document.t()
+  @spec to_comrak(MDEx.Root.t()) :: MDExNative.Comrak.Document.t()
   def to_comrak(%{nodes: nodes, sourcepos: sourcepos}),
     do: %MDExNative.Comrak.Document{
       nodes: convert(nodes, :to_comrak),
       sourcepos: convert(sourcepos, :to_comrak)
     }
 
-  @spec from_comrak(MDExNative.Comrak.Document.t()) :: MDEx.Parser.document()
+  @spec from_comrak(MDExNative.Comrak.Document.t()) :: MDEx.Root.t()
   def from_comrak(%MDExNative.Comrak.Document{nodes: nodes, sourcepos: sourcepos}),
     do: %{nodes: convert(nodes, :from_comrak), sourcepos: convert(sourcepos, :from_comrak)}
 
