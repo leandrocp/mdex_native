@@ -39,19 +39,33 @@ defmodule MDExNative.ComrakTest do
     assert MDExNative.Comrak.anchorize("Hello World") == "hello-world"
   end
 
-  test "dangerous_url?" do
-    assert MDExNative.Comrak.dangerous_url?("javascript:malicious")
-    assert MDExNative.Comrak.dangerous_url?("Javascript:malicious")
-    assert MDExNative.Comrak.dangerous_url?("data:malicious")
-    assert MDExNative.Comrak.dangerous_url?("Data:malicious")
-    assert MDExNative.Comrak.dangerous_url?("vbscript:malicious")
-    assert MDExNative.Comrak.dangerous_url?("FILE:malicious")
+  for url <- [
+        "javascript:malicious",
+        "Javascript:malicious",
+        "data:malicious",
+        "Data:malicious",
+        "vbscript:malicious",
+        "FILE:malicious"
+      ] do
+    @url url
 
-    refute MDExNative.Comrak.dangerous_url?("data:image/png/x")
-    refute MDExNative.Comrak.dangerous_url?("data:image/gif/x")
-    refute MDExNative.Comrak.dangerous_url?("data:image/jpeg/x")
-    refute MDExNative.Comrak.dangerous_url?("data:image/webp/x")
-    refute MDExNative.Comrak.dangerous_url?("https://elixir-lang.org")
+    test "dangerous_url? flags #{url}" do
+      assert MDExNative.Comrak.dangerous_url?(@url)
+    end
+  end
+
+  for url <- [
+        "data:image/png/x",
+        "data:image/gif/x",
+        "data:image/jpeg/x",
+        "data:image/webp/x",
+        "https://elixir-lang.org"
+      ] do
+    @url url
+
+    test "dangerous_url? allows #{url}" do
+      refute MDExNative.Comrak.dangerous_url?(@url)
+    end
   end
 
   test "renders markdown with Comrak options" do
@@ -63,9 +77,11 @@ defmodule MDExNative.ComrakTest do
   describe "Obsidian comments" do
     @options [extension: [ofm_comments: true]]
 
-    test "preserves inline and block comments across AST conversion but omits them from HTML" do
-      markdown = "a %%inline <secret>%% b\n\n%%\nblock **secret**\n%%\n"
-      document = MDExNative.Comrak.parse_document!(markdown, @options)
+    @comments_markdown "a %%inline <secret>%% b\n\n%%\nblock **secret**\n%%\n"
+    @unclosed_comment_markdown "%%\nunfinished"
+
+    test "parse_document keeps inline and block comments with their source positions" do
+      document = MDExNative.Comrak.parse_document!(@comments_markdown, @options)
 
       assert %Document{
                nodes: [
@@ -82,35 +98,70 @@ defmodule MDExNative.ComrakTest do
 
       assert sourcepos.start == {1, 3}
       assert sourcepos.end == {1, 21}
-      assert MDExNative.Comrak.markdown_to_html!(markdown, @options) == "<p>a  b</p>\n"
-      assert MDExNative.Comrak.document_to_html!(document, @options) == "<p>a  b</p>\n"
-      assert MDExNative.Comrak.document_to_commonmark!(document, @options) == markdown
+    end
 
-      xml = MDExNative.Comrak.markdown_to_xml!(markdown, @options)
+    test "markdown_to_html omits inline and block comments" do
+      assert MDExNative.Comrak.markdown_to_html!(@comments_markdown, @options) == "<p>a  b</p>\n"
+    end
+
+    test "document_to_html omits inline and block comments of the AST" do
+      document = MDExNative.Comrak.parse_document!(@comments_markdown, @options)
+
+      assert MDExNative.Comrak.document_to_html!(document, @options) == "<p>a  b</p>\n"
+    end
+
+    test "document_to_commonmark writes inline and block comments of the AST back" do
+      markdown = @comments_markdown
+      document = MDExNative.Comrak.parse_document!(markdown, @options)
+
+      assert MDExNative.Comrak.document_to_commonmark!(document, @options) == markdown
+    end
+
+    test "markdown_to_xml writes inline and block comments" do
+      xml = MDExNative.Comrak.markdown_to_xml!(@comments_markdown, @options)
       assert xml =~ ~s(<comment xml:space="preserve">inline &lt;secret&gt;</comment>)
       assert xml =~ "block **secret**"
+    end
+
+    test "document_to_xml of the AST matches markdown_to_xml of the Markdown with comments" do
+      document = MDExNative.Comrak.parse_document!(@comments_markdown, @options)
+      xml = MDExNative.Comrak.markdown_to_xml!(@comments_markdown, @options)
+
       assert MDExNative.Comrak.document_to_xml!(document, @options) == xml
     end
 
-    test "preserves unclosed block comments without adding a closing delimiter" do
-      markdown = "%%\nunfinished"
-      document = MDExNative.Comrak.parse_document!(markdown, @options)
+    test "parse_document keeps an unclosed block comment open" do
+      document = MDExNative.Comrak.parse_document!(@unclosed_comment_markdown, @options)
 
       assert %Document{nodes: [%MultilineComment{closed: false, literal: "\nunfinished"}]} =
                document
+    end
+
+    test "document_to_commonmark writes an unclosed block comment without adding a closing delimiter" do
+      markdown = @unclosed_comment_markdown
+      document = MDExNative.Comrak.parse_document!(markdown, @options)
 
       assert MDExNative.Comrak.document_to_commonmark!(document, @options) == markdown <> "\n"
+    end
+
+    test "document_to_html omits an unclosed block comment" do
+      document = MDExNative.Comrak.parse_document!(@unclosed_comment_markdown, @options)
+
       assert MDExNative.Comrak.document_to_html!(document, @options) == ""
     end
 
-    test "is opt-in and leaves comment syntax in code alone" do
+    test "are off by default" do
       assert MDExNative.Comrak.markdown_to_html!("a %%hidden%% b") == "<p>a %%hidden%% b</p>\n"
+    end
 
+    test "are off with ofm_comments: false" do
       assert MDExNative.Comrak.markdown_to_html!("a %%hidden%% b",
                extension: [ofm_comments: false]
              ) ==
                "<p>a %%hidden%% b</p>\n"
+    end
 
+    test "leave comment syntax in code alone" do
       assert MDExNative.Comrak.markdown_to_html!("`%%inline%%`\n\n```\n%%block%%\n```", @options) ==
                "<p><code>%%inline%%</code></p>\n<pre><code>%%block%%\n</code></pre>\n"
     end
@@ -119,10 +170,17 @@ defmodule MDExNative.ComrakTest do
   describe "Obsidian callouts" do
     @options [extension: [ofm_callouts: true]]
 
-    test "round-trips metadata, Markdown titles, nested body nodes, and all fold states" do
-      for {marker, fold} <- [{"", :none}, {"+", :expanded}, {"-", :collapsed}] do
-        markdown = "> [!My Type|a&b]#{marker} **Title**\n> Body\n>\n> - item\n"
-        document = MDExNative.Comrak.parse_document!(markdown, @options)
+    for {marker, fold} <- [{"", :none}, {"+", :expanded}, {"-", :collapsed}] do
+      @marker marker
+      @fold fold
+      @callout_markdown "> [!My Type|a&b]#{marker} **Title**\n> Body\n>\n> - item\n"
+      @callout_html ~s(<div class="callout" data-callout="my-type" data-callout-metadata="a&amp;b" data-callout-fold="#{fold}">\n) <>
+                      "<div class=\"callout-title\">\n<strong>Title</strong>\n</div>\n" <>
+                      "<div class=\"callout-content\">\n<p>Body</p>\n<ul>\n<li>item</li>\n</ul>\n</div>\n</div>\n"
+
+      test "parse_document keeps metadata, a Markdown title, nested body nodes and the #{fold} fold state" do
+        fold = @fold
+        document = MDExNative.Comrak.parse_document!(@callout_markdown, @options)
 
         assert %Document{
                  nodes: [
@@ -145,40 +203,83 @@ defmodule MDExNative.ComrakTest do
                    }
                  ]
                } = document
+      end
 
-        html =
-          ~s(<div class="callout" data-callout="my-type" data-callout-metadata="a&amp;b" data-callout-fold="#{fold}">\n) <>
-            "<div class=\"callout-title\">\n<strong>Title</strong>\n</div>\n" <>
-            "<div class=\"callout-content\">\n<p>Body</p>\n<ul>\n<li>item</li>\n</ul>\n</div>\n</div>\n"
+      test "markdown_to_html renders the callout of the #{fold} fold state" do
+        html = @callout_html
 
-        assert MDExNative.Comrak.markdown_to_html!(markdown, @options) == html
+        assert MDExNative.Comrak.markdown_to_html!(@callout_markdown, @options) == html
+      end
+
+      test "document_to_html renders the callout of the #{fold} fold state from the AST" do
+        html = @callout_html
+        document = MDExNative.Comrak.parse_document!(@callout_markdown, @options)
+
         assert MDExNative.Comrak.document_to_html!(document, @options) == html
+      end
 
-        xml = MDExNative.Comrak.markdown_to_xml!(markdown, @options)
+      test "markdown_to_xml writes the callout of the #{fold} fold state" do
+        fold = @fold
+        xml = MDExNative.Comrak.markdown_to_xml!(@callout_markdown, @options)
         assert xml =~ ~s(<callout type="my-type" metadata="a&amp;b" fold="#{fold}">)
         assert xml =~ "<callout_title>"
+      end
+
+      test "document_to_xml of the AST matches markdown_to_xml of the Markdown for the #{fold} fold state" do
+        document = MDExNative.Comrak.parse_document!(@callout_markdown, @options)
+        xml = MDExNative.Comrak.markdown_to_xml!(@callout_markdown, @options)
+
         assert MDExNative.Comrak.document_to_xml!(document, @options) == xml
+      end
+
+      test "document_to_commonmark writes the callout header of the #{fold} fold state" do
+        marker = @marker
+        document = MDExNative.Comrak.parse_document!(@callout_markdown, @options)
 
         commonmark = MDExNative.Comrak.document_to_commonmark!(document, @options)
         assert commonmark =~ "> [!my-type|a&b]#{marker} **Title**"
+      end
+
+      test "markdown_to_html renders document_to_commonmark output of the #{fold} fold state as the original" do
+        html = @callout_html
+        document = MDExNative.Comrak.parse_document!(@callout_markdown, @options)
+        commonmark = MDExNative.Comrak.document_to_commonmark!(document, @options)
+
         assert MDExNative.Comrak.markdown_to_html!(commonmark, @options) == html
       end
     end
 
-    test "defaults, opt-in behavior, and precedence over alerts" do
+    test "parse as block quotes by default" do
       markdown = "> [!note]\n> Body"
 
       assert %Document{nodes: [%MDExNative.Comrak.BlockQuote{}]} =
                MDExNative.Comrak.parse_document!(markdown)
+    end
+
+    test "parse_document reads a callout without metadata, fold or title with ofm_callouts" do
+      markdown = "> [!note]\n> Body"
 
       assert %Document{nodes: [%Callout{metadata: nil, fold: :none, nodes: [%Paragraph{}]}]} =
                MDExNative.Comrak.parse_document!(markdown, @options)
+    end
+
+    test "markdown_to_html gives a callout without a title the name of its type" do
+      markdown = "> [!note]\n> Body"
 
       html = MDExNative.Comrak.markdown_to_html!(markdown, @options)
       assert html =~ ~s(<div class="callout-title">Note</div>)
+    end
+
+    test "take precedence over alerts for an untitled callout" do
+      markdown = "> [!note]\n> Body"
+      html = MDExNative.Comrak.markdown_to_html!(markdown, @options)
 
       both = [extension: [ofm_callouts: true, alerts: true]]
       assert MDExNative.Comrak.markdown_to_html!(markdown, both) == html
+    end
+
+    test "leave a titled note to alerts when alerts are also enabled" do
+      both = [extension: [ofm_callouts: true, alerts: true]]
 
       assert %Document{nodes: [%MDExNative.Comrak.Alert{title: "Title"}]} =
                MDExNative.Comrak.parse_document!("> [!note]Title\n> Body", both)
@@ -188,9 +289,11 @@ defmodule MDExNative.ComrakTest do
   describe "Obsidian block IDs" do
     @options [extension: [ofm_block_ids: true]]
 
-    test "label the block they end and round-trip through the AST" do
-      markdown = "Some paragraph ^abc-1\n\n- item ^Up\n"
-      document = MDExNative.Comrak.parse_document!(markdown, @options)
+    @block_ids_markdown "Some paragraph ^abc-1\n\n- item ^Up\n"
+    @block_ids_html ~s(<p id="^abc-1">Some paragraph </p>\n<ul>\n<li id="^Up">item </li>\n</ul>\n)
+
+    test "parse_document places a block ID at the end of the block it labels" do
+      document = MDExNative.Comrak.parse_document!(@block_ids_markdown, @options)
 
       assert %Document{
                nodes: [
@@ -209,14 +312,36 @@ defmodule MDExNative.ComrakTest do
                  }
                ]
              } = document
+    end
 
-      html = ~s(<p id="^abc-1">Some paragraph </p>\n<ul>\n<li id="^Up">item </li>\n</ul>\n)
-      assert MDExNative.Comrak.markdown_to_html!(markdown, @options) == html
+    test "markdown_to_html renders a block ID as the id of the block it labels" do
+      html = @block_ids_html
+      assert MDExNative.Comrak.markdown_to_html!(@block_ids_markdown, @options) == html
+    end
+
+    test "document_to_html renders a block ID of the AST as the id of the block it labels" do
+      html = @block_ids_html
+      document = MDExNative.Comrak.parse_document!(@block_ids_markdown, @options)
+
       assert MDExNative.Comrak.document_to_html!(document, @options) == html
+    end
+
+    test "document_to_commonmark writes the block IDs of the AST back" do
+      markdown = @block_ids_markdown
+      document = MDExNative.Comrak.parse_document!(markdown, @options)
+
       assert MDExNative.Comrak.document_to_commonmark!(document, @options) == markdown
+    end
+
+    test "document_to_xml writes a block ID as a block_id element" do
+      document = MDExNative.Comrak.parse_document!(@block_ids_markdown, @options)
 
       assert MDExNative.Comrak.document_to_xml!(document, @options) =~
                ~s(<block_id name="abc-1" />)
+    end
+
+    test "are opt-in" do
+      markdown = "Some paragraph ^abc-1\n\n- item ^Up\n"
 
       assert MDExNative.Comrak.markdown_to_html!(markdown) ==
                "<p>Some paragraph ^abc-1</p>\n<ul>\n<li>item ^Up</li>\n</ul>\n"
@@ -274,8 +399,7 @@ defmodule MDExNative.ComrakTest do
              } = MDExNative.Comrak.parse_document!(@grid_table, @options)
     end
 
-    test "render to HTML from Markdown and from the AST, and back to CommonMark" do
-      document = MDExNative.Comrak.parse_document!(@grid_table, @options)
+    test "markdown_to_html renders head, spanned body and foot cells without column widths" do
       html = MDExNative.Comrak.markdown_to_html!(@grid_table, @options)
 
       assert html =~
@@ -284,12 +408,24 @@ defmodule MDExNative.ComrakTest do
       assert html =~ ~s(<td rowspan="2" align="right">d\nd\nd</td>)
       assert html =~ ~s(<tfoot>\n<tr>\n<td colspan="2" align="left">f</td>\n</tr>\n</tfoot>)
       refute html =~ "<colgroup>"
+    end
+
+    test "document_to_html of the AST matches markdown_to_html of the Markdown" do
+      document = MDExNative.Comrak.parse_document!(@grid_table, @options)
+      html = MDExNative.Comrak.markdown_to_html!(@grid_table, @options)
 
       assert MDExNative.Comrak.document_to_html!(document, @options) == html
+    end
+
+    test "markdown_to_html renders document_to_commonmark output as the original" do
+      document = MDExNative.Comrak.parse_document!(@grid_table, @options)
+      html = MDExNative.Comrak.markdown_to_html!(@grid_table, @options)
 
       commonmark = MDExNative.Comrak.document_to_commonmark!(document, @options)
       assert MDExNative.Comrak.markdown_to_html!(commonmark, @options) == html
+    end
 
+    test "write percent column widths with grid_table_widths" do
       assert MDExNative.Comrak.markdown_to_html!(@grid_table,
                extension: [grid_table: true],
                render: [grid_table_widths: true]
@@ -297,22 +433,30 @@ defmodule MDExNative.ComrakTest do
                ~s(<colgroup>\n<col style="width:33.33%" />\n<col style="width:66.67%" />\n</colgroup>)
     end
 
-    test "writes column widths in the grid_table_width_unit" do
-      render = fn render ->
-        MDExNative.Comrak.markdown_to_html!(@grid_table,
-          extension: [grid_table: true],
-          render: render
-        )
-      end
-
-      # `ch` is each column's width between its borders in the source: 3 and 6.
-      assert render.(grid_table_widths: true, grid_table_width_unit: :ch) =~
+    test "write column widths between borders in the source with grid_table_width_unit: :ch" do
+      assert MDExNative.Comrak.markdown_to_html!(@grid_table,
+               extension: [grid_table: true],
+               render: [grid_table_widths: true, grid_table_width_unit: :ch]
+             ) =~
                ~s(<colgroup>\n<col style="width:3ch" />\n<col style="width:6ch" />\n</colgroup>)
+    end
 
-      assert render.(grid_table_widths: true, grid_table_width_unit: :percent) ==
-               render.(grid_table_widths: true)
+    test "default grid_table_width_unit to :percent" do
+      assert MDExNative.Comrak.markdown_to_html!(@grid_table,
+               extension: [grid_table: true],
+               render: [grid_table_widths: true, grid_table_width_unit: :percent]
+             ) ==
+               MDExNative.Comrak.markdown_to_html!(@grid_table,
+                 extension: [grid_table: true],
+                 render: [grid_table_widths: true]
+               )
+    end
 
-      refute render.(grid_table_width_unit: :ch) =~ "<colgroup>"
+    test "write no column widths with only grid_table_width_unit" do
+      refute MDExNative.Comrak.markdown_to_html!(@grid_table,
+               extension: [grid_table: true],
+               render: [grid_table_width_unit: :ch]
+             ) =~ "<colgroup>"
     end
 
     test "is opt-in" do
@@ -327,8 +471,10 @@ defmodule MDExNative.ComrakTest do
       assert %Document{nodes: [%Paragraph{}]} = MDExNative.Comrak.parse_document!(@markdown)
     end
 
-    test "stay in the AST with leave_link_reference_definitions and round-trip" do
-      options = [parse: [leave_link_reference_definitions: true]]
+    @leave_options [parse: [leave_link_reference_definitions: true]]
+
+    test "parse_document keeps them in the AST with leave_link_reference_definitions" do
+      options = @leave_options
       document = MDExNative.Comrak.parse_document!(@markdown, options)
 
       assert %Document{
@@ -342,17 +488,29 @@ defmodule MDExNative.ComrakTest do
                  %Paragraph{}
                ]
              } = document
+    end
+
+    test "document_to_html resolves links through them when kept in the AST" do
+      options = @leave_options
+      document = MDExNative.Comrak.parse_document!(@markdown, options)
 
       assert MDExNative.Comrak.document_to_html!(document, options) ==
                ~s(<p><a href="https://x.com" title="T">foo bar</a></p>\n)
+    end
+
+    test "document_to_commonmark writes them back when kept in the AST" do
+      options = @leave_options
+      document = MDExNative.Comrak.parse_document!(@markdown, options)
 
       assert MDExNative.Comrak.document_to_commonmark!(document, options) ==
                ~s{[Foo Bar]: https://x.com "T"\n\n[foo bar](https://x.com "T")\n}
     end
 
-    test "stay in block quotes and list items with the label as written" do
-      markdown = "> [a\\]b]: /u 'q\"t'\n\n- [c]: /v\n"
-      options = [parse: [leave_link_reference_definitions: true]]
+    @nested_definitions_markdown "> [a\\]b]: /u 'q\"t'\n\n- [c]: /v\n"
+
+    test "parse_document keeps them in block quotes and list items with the label as written" do
+      markdown = @nested_definitions_markdown
+      options = @leave_options
 
       assert %Document{
                nodes: [
@@ -363,29 +521,38 @@ defmodule MDExNative.ComrakTest do
                    nodes: [%ListItem{nodes: [%LinkReferenceDefinition{label: "c"}]}]
                  }
                ]
-             } = document = MDExNative.Comrak.parse_document!(markdown, options)
+             } = MDExNative.Comrak.parse_document!(markdown, options)
+    end
+
+    test "document_to_commonmark writes them back from block quotes and list items" do
+      options = @leave_options
+      document = MDExNative.Comrak.parse_document!(@nested_definitions_markdown, options)
 
       assert MDExNative.Comrak.document_to_commonmark!(document, options) ==
                ~s(> [a\\]b]: /u "q\\"t"\n\n- [c]: /v\n)
     end
 
-    test "built in Elixir write a normalized label and leave resolved links alone" do
-      document = %Document{
-        nodes: [
-          %LinkReferenceDefinition{label: "  Foo\n  Bar ", url: "/new", title: "T"},
-          %Paragraph{
-            nodes: [%Link{url: "/old", title: "", nodes: [%Text{literal: "foo bar"}]}]
-          }
-        ]
-      }
+    @built_definition_document %Document{
+      nodes: [
+        %LinkReferenceDefinition{label: "  Foo\n  Bar ", url: "/new", title: "T"},
+        %Paragraph{
+          nodes: [%Link{url: "/old", title: "", nodes: [%Text{literal: "foo bar"}]}]
+        }
+      ]
+    }
 
-      assert MDExNative.Comrak.document_to_html!(document) ==
+    test "document_to_html leaves resolved links alone when built in Elixir" do
+      assert MDExNative.Comrak.document_to_html!(@built_definition_document) ==
                ~s(<p><a href="/old">foo bar</a></p>\n)
+    end
 
-      assert MDExNative.Comrak.document_to_commonmark!(document) ==
+    test "document_to_commonmark writes a normalized label when built in Elixir" do
+      assert MDExNative.Comrak.document_to_commonmark!(@built_definition_document) ==
                ~s{[Foo Bar]: /new "T"\n\n[foo bar](/old)\n}
+    end
 
-      assert MDExNative.Comrak.document_to_xml!(document) =~
+    test "document_to_xml writes a normalized label when built in Elixir" do
+      assert MDExNative.Comrak.document_to_xml!(@built_definition_document) =~
                ~s(<link_reference_definition label="Foo Bar" destination="/new" title="T" />)
     end
   end
@@ -393,9 +560,11 @@ defmodule MDExNative.ComrakTest do
   describe "math blocks" do
     @options [extension: [math_dollars: true, math_dollars_block: true]]
 
-    test "parse lines between $$ fences as display math and round-trip through the AST" do
-      markdown = "$$\nx = *1*\n\ny\n$$\n"
-      document = MDExNative.Comrak.parse_document!(markdown, @options)
+    @math_markdown "$$\nx = *1*\n\ny\n$$\n"
+    @math_html ~s(<div data-math-style="display">\nx = *1*\n\ny\n</div>\n)
+
+    test "parse_document reads lines between $$ fences as display math" do
+      document = MDExNative.Comrak.parse_document!(@math_markdown, @options)
 
       assert %Document{
                nodes: [
@@ -407,10 +576,24 @@ defmodule MDExNative.ComrakTest do
                  }
                ]
              } = document
+    end
 
-      html = ~s(<div data-math-style="display">\nx = *1*\n\ny\n</div>\n)
-      assert MDExNative.Comrak.markdown_to_html!(markdown, @options) == html
+    test "markdown_to_html renders lines between $$ fences as display math" do
+      html = @math_html
+      assert MDExNative.Comrak.markdown_to_html!(@math_markdown, @options) == html
+    end
+
+    test "document_to_html renders a math block of the AST as display math" do
+      html = @math_html
+      document = MDExNative.Comrak.parse_document!(@math_markdown, @options)
+
       assert MDExNative.Comrak.document_to_html!(document, @options) == html
+    end
+
+    test "document_to_commonmark writes a math block of the AST back between $$ fences" do
+      markdown = @math_markdown
+      document = MDExNative.Comrak.parse_document!(markdown, @options)
+
       assert MDExNative.Comrak.document_to_commonmark!(document, @options) == markdown
     end
 
@@ -428,34 +611,59 @@ defmodule MDExNative.ComrakTest do
   end
 
   describe "invalid input" do
-    test "returns an error for Markdown that isn't valid UTF-8" do
-      for fun <- [:parse_document, :markdown_to_html, :markdown_to_xml] do
-        assert {:error, %MDExNative.InvalidInputError{reason: :invalid_utf8}} =
-                 apply(MDExNative.Comrak, fun, [<<255, ?a>>, []])
-      end
+    test "parse_document returns an error for Markdown that isn't valid UTF-8" do
+      assert {:error, %MDExNative.InvalidInputError{reason: :invalid_utf8}} =
+               MDExNative.Comrak.parse_document(<<255, ?a>>, [])
     end
 
-    test "returns an error for a document it cannot decode" do
+    test "markdown_to_html returns an error for Markdown that isn't valid UTF-8" do
+      assert {:error, %MDExNative.InvalidInputError{reason: :invalid_utf8}} =
+               MDExNative.Comrak.markdown_to_html(<<255, ?a>>, [])
+    end
+
+    test "markdown_to_xml returns an error for Markdown that isn't valid UTF-8" do
+      assert {:error, %MDExNative.InvalidInputError{reason: :invalid_utf8}} =
+               MDExNative.Comrak.markdown_to_xml(<<255, ?a>>, [])
+    end
+
+    test "document_to_html returns an error for a document it cannot decode" do
       document = %Document{nodes: [%Heading{nodes: [%Text{literal: "x"}], level: -1}]}
 
-      for fun <- [:document_to_html, :document_to_xml, :document_to_commonmark] do
-        assert {:error, %MDExNative.InvalidInputError{reason: :invalid_document}} =
-                 apply(MDExNative.Comrak, fun, [document, []])
-      end
+      assert {:error, %MDExNative.InvalidInputError{reason: :invalid_document}} =
+               MDExNative.Comrak.document_to_html(document, [])
+    end
+
+    test "document_to_xml returns an error for a document it cannot decode" do
+      document = %Document{nodes: [%Heading{nodes: [%Text{literal: "x"}], level: -1}]}
+
+      assert {:error, %MDExNative.InvalidInputError{reason: :invalid_document}} =
+               MDExNative.Comrak.document_to_xml(document, [])
+    end
+
+    test "document_to_commonmark returns an error for a document it cannot decode" do
+      document = %Document{nodes: [%Heading{nodes: [%Text{literal: "x"}], level: -1}]}
+
+      assert {:error, %MDExNative.InvalidInputError{reason: :invalid_document}} =
+               MDExNative.Comrak.document_to_commonmark(document, [])
     end
   end
 
   describe "heading levels" do
-    test "renders levels 1 to 6" do
-      for level <- 1..6 do
+    for level <- 1..6 do
+      @level level
+
+      test "renders level #{level}" do
+        level = @level
         document = %Document{nodes: [%Heading{nodes: [%Text{literal: "x"}], level: level}]}
         assert MDExNative.Comrak.document_to_html!(document) == "<h#{level}>x</h#{level}>\n"
       end
     end
 
-    test "rejects levels outside 1 to 6 instead of truncating them" do
-      for level <- [0, 7, 300, -1] do
-        document = %Document{nodes: [%Heading{nodes: [%Text{literal: "x"}], level: level}]}
+    for level <- [0, 7, 300, -1] do
+      @level level
+
+      test "rejects level #{level} instead of truncating it" do
+        document = %Document{nodes: [%Heading{nodes: [%Text{literal: "x"}], level: @level}]}
 
         assert {:error, %MDExNative.InvalidInputError{reason: :invalid_document}} =
                  MDExNative.Comrak.document_to_html(document)
@@ -468,43 +676,75 @@ defmodule MDExNative.ComrakTest do
     # Comrak cancellation checkpoint after the deadline stops it.
     @slow_markdown String.duplicate("a *b* [c](d) ", 50_000)
 
-    test "a parse past its time limit returns an error without partial output" do
-      for function <- [:parse_document, :markdown_to_html, :markdown_to_xml] do
-        assert {:error, %MDExNative.ParseTimeExceededError{parse_time: 1} = error} =
-                 apply(MDExNative.Comrak, function, [@slow_markdown, [budget: [parse_time: 1]]])
+    test "parse_document past its time limit returns an error without partial output" do
+      assert {:error, %MDExNative.ParseTimeExceededError{parse_time: 1} = error} =
+               MDExNative.Comrak.parse_document(@slow_markdown, budget: [parse_time: 1])
 
-        assert Exception.message(error) == "Markdown parsing exceeded its 1 ms time limit"
+      assert Exception.message(error) == "Markdown parsing exceeded its 1 ms time limit"
+    end
 
-        assert_raise MDExNative.ParseTimeExceededError, fn ->
-          apply(MDExNative.Comrak, :"#{function}!", [@slow_markdown, [budget: [parse_time: 1]]])
-        end
+    test "parse_document! past its time limit raises without partial output" do
+      assert_raise MDExNative.ParseTimeExceededError, fn ->
+        MDExNative.Comrak.parse_document!(@slow_markdown, budget: [parse_time: 1])
       end
     end
 
-    test "zero, nil, and a generous limit leave the output unchanged" do
-      {:ok, html} = MDExNative.Comrak.markdown_to_html(@slow_markdown)
+    test "markdown_to_html past its time limit returns an error without partial output" do
+      assert {:error, %MDExNative.ParseTimeExceededError{parse_time: 1} = error} =
+               MDExNative.Comrak.markdown_to_html(@slow_markdown, budget: [parse_time: 1])
 
-      for budget <- [
-            [parse_time: 0],
-            [parse_time: 60_000],
-            [parse_time: nil],
-            nil
-          ] do
-        assert MDExNative.Comrak.markdown_to_html(@slow_markdown, budget: budget) == {:ok, html}
+      assert Exception.message(error) == "Markdown parsing exceeded its 1 ms time limit"
+    end
+
+    test "markdown_to_html! past its time limit raises without partial output" do
+      assert_raise MDExNative.ParseTimeExceededError, fn ->
+        MDExNative.Comrak.markdown_to_html!(@slow_markdown, budget: [parse_time: 1])
       end
     end
 
-    test "rejects a parse time that is not a non-negative integer" do
-      for parse_time <- [-1, 1.5, "1000"] do
+    test "markdown_to_xml past its time limit returns an error without partial output" do
+      assert {:error, %MDExNative.ParseTimeExceededError{parse_time: 1} = error} =
+               MDExNative.Comrak.markdown_to_xml(@slow_markdown, budget: [parse_time: 1])
+
+      assert Exception.message(error) == "Markdown parsing exceeded its 1 ms time limit"
+    end
+
+    test "markdown_to_xml! past its time limit raises without partial output" do
+      assert_raise MDExNative.ParseTimeExceededError, fn ->
+        MDExNative.Comrak.markdown_to_xml!(@slow_markdown, budget: [parse_time: 1])
+      end
+    end
+
+    for {name, budget} <- [
+          {"a zero parse_time", [parse_time: 0]},
+          {"a generous parse_time", [parse_time: 60_000]},
+          {"a nil parse_time", [parse_time: nil]},
+          {"a nil budget", nil}
+        ] do
+      @budget budget
+
+      test "#{name} leaves the output unchanged" do
+        {:ok, html} = MDExNative.Comrak.markdown_to_html(@slow_markdown)
+
+        assert MDExNative.Comrak.markdown_to_html(@slow_markdown, budget: @budget) == {:ok, html}
+      end
+    end
+
+    for {name, parse_time} <- [{"negative", -1}, {"float", 1.5}, {"string", "1000"}] do
+      @parse_time parse_time
+
+      test "rejects a #{name} parse time" do
         assert {:error, %NimbleOptions.ValidationError{keys_path: [:budget], key: :parse_time}} =
-                 MDExNative.Comrak.markdown_to_html("# Hi", budget: [parse_time: parse_time])
+                 MDExNative.Comrak.markdown_to_html("# Hi", budget: [parse_time: @parse_time])
       end
     end
 
-    test "rejects a budget that is not a keyword list" do
-      for budget <- [1_000, "1000", :fast] do
+    for {name, budget} <- [{"an integer", 1_000}, {"a string", "1000"}, {"an atom", :fast}] do
+      @budget budget
+
+      test "rejects #{name} budget" do
         assert {:error, %NimbleOptions.ValidationError{key: :budget}} =
-                 MDExNative.Comrak.markdown_to_html("# Hi", budget: budget)
+                 MDExNative.Comrak.markdown_to_html("# Hi", budget: @budget)
       end
     end
   end
@@ -513,41 +753,71 @@ defmodule MDExNative.ComrakTest do
     # Parsing this holds far more than 1 KB and far less than 1 GB.
     @large_markdown String.duplicate("a *b* [c](d) ", 50_000)
 
-    test "a parse past its memory limit returns an error without partial output" do
-      for function <- [:parse_document, :markdown_to_html, :markdown_to_xml] do
-        assert {:error, %MDExNative.ParseMemoryExceededError{parse_memory: 1_000} = error} =
-                 apply(MDExNative.Comrak, function, [
-                   @large_markdown,
-                   [budget: [parse_memory: 1_000]]
-                 ])
+    test "parse_document past its memory limit returns an error without partial output" do
+      assert {:error, %MDExNative.ParseMemoryExceededError{parse_memory: 1_000} = error} =
+               MDExNative.Comrak.parse_document(@large_markdown, budget: [parse_memory: 1_000])
 
-        assert Exception.message(error) ==
-                 "Markdown parsing exceeded its 1000 byte memory limit"
+      assert Exception.message(error) ==
+               "Markdown parsing exceeded its 1000 byte memory limit"
+    end
 
-        assert_raise MDExNative.ParseMemoryExceededError, fn ->
-          apply(MDExNative.Comrak, :"#{function}!", [
-            @large_markdown,
-            [budget: [parse_memory: 1_000]]
-          ])
-        end
+    test "parse_document! past its memory limit raises without partial output" do
+      assert_raise MDExNative.ParseMemoryExceededError, fn ->
+        MDExNative.Comrak.parse_document!(@large_markdown, budget: [parse_memory: 1_000])
       end
     end
 
-    test "zero, nil, and a generous memory limit leave the output unchanged" do
-      {:ok, html} = MDExNative.Comrak.markdown_to_html(@large_markdown)
+    test "markdown_to_html past its memory limit returns an error without partial output" do
+      assert {:error, %MDExNative.ParseMemoryExceededError{parse_memory: 1_000} = error} =
+               MDExNative.Comrak.markdown_to_html(@large_markdown, budget: [parse_memory: 1_000])
 
-      for budget <- [[parse_memory: 0], [parse_memory: 1_000_000_000], [parse_memory: nil]] do
-        assert MDExNative.Comrak.markdown_to_html(@large_markdown, budget: budget) ==
+      assert Exception.message(error) ==
+               "Markdown parsing exceeded its 1000 byte memory limit"
+    end
+
+    test "markdown_to_html! past its memory limit raises without partial output" do
+      assert_raise MDExNative.ParseMemoryExceededError, fn ->
+        MDExNative.Comrak.markdown_to_html!(@large_markdown, budget: [parse_memory: 1_000])
+      end
+    end
+
+    test "markdown_to_xml past its memory limit returns an error without partial output" do
+      assert {:error, %MDExNative.ParseMemoryExceededError{parse_memory: 1_000} = error} =
+               MDExNative.Comrak.markdown_to_xml(@large_markdown, budget: [parse_memory: 1_000])
+
+      assert Exception.message(error) ==
+               "Markdown parsing exceeded its 1000 byte memory limit"
+    end
+
+    test "markdown_to_xml! past its memory limit raises without partial output" do
+      assert_raise MDExNative.ParseMemoryExceededError, fn ->
+        MDExNative.Comrak.markdown_to_xml!(@large_markdown, budget: [parse_memory: 1_000])
+      end
+    end
+
+    for {name, budget} <- [
+          {"a zero", [parse_memory: 0]},
+          {"a generous", [parse_memory: 1_000_000_000]},
+          {"a nil", [parse_memory: nil]}
+        ] do
+      @budget budget
+
+      test "#{name} memory limit leaves the output unchanged" do
+        {:ok, html} = MDExNative.Comrak.markdown_to_html(@large_markdown)
+
+        assert MDExNative.Comrak.markdown_to_html(@large_markdown, budget: @budget) ==
                  {:ok, html}
       end
     end
 
-    test "reports whichever limit the parse exceeded" do
+    test "reports the memory limit when the parse exceeds it within the time limit" do
       assert {:error, %MDExNative.ParseMemoryExceededError{parse_memory: 1_000}} =
                MDExNative.Comrak.markdown_to_html(@large_markdown,
                  budget: [parse_time: 60_000, parse_memory: 1_000]
                )
+    end
 
+    test "reports the time limit when the parse exceeds it within the memory limit" do
       assert {:error, %MDExNative.ParseTimeExceededError{parse_time: 1}} =
                MDExNative.Comrak.markdown_to_html(@large_markdown,
                  budget: [parse_time: 1, parse_memory: 1_000_000_000]
@@ -561,23 +831,28 @@ defmodule MDExNative.ComrakTest do
                MDExNative.Comrak.parse_document(markdown, budget: [parse_memory: 65_536])
     end
 
-    test "rejects a memory limit that is not a non-negative integer" do
-      for parse_memory <- [-1, 1.5, "1000"] do
+    for {name, parse_memory} <- [{"negative", -1}, {"float", 1.5}, {"string", "1000"}] do
+      @parse_memory parse_memory
+
+      test "rejects a #{name} memory limit" do
         assert {:error, %NimbleOptions.ValidationError{keys_path: [:budget], key: :parse_memory}} =
-                 MDExNative.Comrak.markdown_to_html("# Hi", budget: [parse_memory: parse_memory])
+                 MDExNative.Comrak.markdown_to_html("# Hi", budget: [parse_memory: @parse_memory])
       end
     end
   end
 
   describe "wikilink embeds" do
-    test "preserves embed flags and both title conventions through all renderers" do
-      for {option, target} <- [
-            wikilinks_title_after_pipe: "page|Label",
-            wikilinks_title_before_pipe: "Label|page"
-          ] do
-        options = [extension: [{option, true}]]
-        markdown = "![[#{target}]] [[#{target}]]"
-        document = MDExNative.Comrak.parse_document!(markdown, options)
+    for {option, target} <- [
+          wikilinks_title_after_pipe: "page|Label",
+          wikilinks_title_before_pipe: "Label|page"
+        ] do
+      @option option
+      @target target
+      @wikilink_options [extension: [{option, true}]]
+      @wikilink_markdown "![[#{target}]] [[#{target}]]"
+
+      test "parse_document keeps the embed flag of wikilinks with #{option}" do
+        document = MDExNative.Comrak.parse_document!(@wikilink_markdown, @wikilink_options)
 
         assert %Document{
                  nodes: [
@@ -590,19 +865,51 @@ defmodule MDExNative.ComrakTest do
                    }
                  ]
                } = document
+      end
+
+      test "markdown_to_html renders embeds and links alike with #{option}" do
+        html =
+          ~s(<p><a href="page" data-wikilink="true">Label</a> <a href="page" data-wikilink="true">Label</a></p>\n)
+
+        assert MDExNative.Comrak.markdown_to_html!(@wikilink_markdown, @wikilink_options) == html
+      end
+
+      test "document_to_html renders embeds and links of the AST alike with #{option}" do
+        options = @wikilink_options
+        document = MDExNative.Comrak.parse_document!(@wikilink_markdown, options)
 
         html =
           ~s(<p><a href="page" data-wikilink="true">Label</a> <a href="page" data-wikilink="true">Label</a></p>\n)
 
-        assert MDExNative.Comrak.markdown_to_html!(markdown, options) == html
         assert MDExNative.Comrak.document_to_html!(document, options) == html
-        assert MDExNative.Comrak.document_to_commonmark!(document, options) == markdown <> "\n"
+      end
 
-        xml = MDExNative.Comrak.markdown_to_xml!(markdown, options)
+      test "document_to_commonmark writes embeds and links of the AST back with #{option}" do
+        options = @wikilink_options
+        markdown = @wikilink_markdown
+        document = MDExNative.Comrak.parse_document!(markdown, options)
+
+        assert MDExNative.Comrak.document_to_commonmark!(document, options) == markdown <> "\n"
+      end
+
+      test "markdown_to_xml writes the embed flag of wikilinks with #{option}" do
+        xml = MDExNative.Comrak.markdown_to_xml!(@wikilink_markdown, @wikilink_options)
         assert xml =~ ~s(<wikilink destination="page" embed="true">)
         assert xml =~ ~s(<wikilink destination="page" embed="false">)
-        assert MDExNative.Comrak.document_to_xml!(document, options) == xml
+      end
 
+      test "document_to_xml of the AST matches markdown_to_xml of the Markdown with #{option}" do
+        options = @wikilink_options
+        document = MDExNative.Comrak.parse_document!(@wikilink_markdown, options)
+        xml = MDExNative.Comrak.markdown_to_xml!(@wikilink_markdown, options)
+
+        assert MDExNative.Comrak.document_to_xml!(document, options) == xml
+      end
+
+      test "renders embeds as text with wikilinks_ignore_embeds and #{option}" do
+        option = @option
+        target = @target
+        markdown = "![[#{target}]] [[#{target}]]"
         ignore = [extension: [{option, true}, {:wikilinks_ignore_embeds, true}]]
 
         assert MDExNative.Comrak.markdown_to_html!(markdown, ignore) ==
@@ -611,39 +918,38 @@ defmodule MDExNative.ComrakTest do
     end
   end
 
-  test "renders wide tables with correct alignment across rows and separate tables" do
-    # Exercise Comrak's table-cell index cache through our custom HTML formatter.
-    # Different alignments and table widths catch a stale index between rows/tables.
-    columns = 1024
-    header = Enum.map_join(1..columns, "|", &"h#{&1}")
+  @wide_table_columns 1024
+  @wide_table_row Enum.map_join(1..@wide_table_columns, "|", &"v#{&1}")
+  @wide_table_markdown Enum.map_join(1..@wide_table_columns, "|", &"h#{&1}") <>
+                         "\n" <>
+                         Enum.map_join(1..@wide_table_columns, "|", fn i ->
+                           if rem(i, 2) == 1, do: ":--", else: "--:"
+                         end) <>
+                         "\n#{@wide_table_row}\n#{@wide_table_row}\n\ncenter\n:--:\nlast\n"
+  @wide_table_headers Enum.map_join(1..@wide_table_columns, fn i ->
+                        alignment = if rem(i, 2) == 1, do: "left", else: "right"
+                        ~s(<th align="#{alignment}">h#{i}</th>\n)
+                      end)
+  @wide_table_cells Enum.map_join(1..@wide_table_columns, fn i ->
+                      alignment = if rem(i, 2) == 1, do: "left", else: "right"
+                      ~s(<td align="#{alignment}">v#{i}</td>\n)
+                    end)
+  @wide_table_html "<table>\n<thead>\n<tr>\n#{@wide_table_headers}</tr>\n</thead>\n<tbody>\n" <>
+                     "<tr>\n#{@wide_table_cells}</tr>\n<tr>\n#{@wide_table_cells}</tr>\n</tbody>\n</table>\n" <>
+                     "<table>\n<thead>\n<tr>\n<th align=\"center\">center</th>\n</tr>\n</thead>\n" <>
+                     "<tbody>\n<tr>\n<td align=\"center\">last</td>\n</tr>\n</tbody>\n</table>\n"
 
-    separators =
-      Enum.map_join(1..columns, "|", fn i -> if rem(i, 2) == 1, do: ":--", else: "--:" end)
-
-    row = Enum.map_join(1..columns, "|", &"v#{&1}")
-    markdown = "#{header}\n#{separators}\n#{row}\n#{row}\n\ncenter\n:--:\nlast\n"
+  test "markdown_to_html renders wide tables with correct alignment across rows and separate tables" do
     options = [extension: [table: true]]
+    expected = @wide_table_html
 
-    headers =
-      Enum.map_join(1..columns, fn i ->
-        alignment = if rem(i, 2) == 1, do: "left", else: "right"
-        ~s(<th align="#{alignment}">h#{i}</th>\n)
-      end)
+    assert MDExNative.Comrak.markdown_to_html!(@wide_table_markdown, options) == expected
+  end
 
-    cells =
-      Enum.map_join(1..columns, fn i ->
-        alignment = if rem(i, 2) == 1, do: "left", else: "right"
-        ~s(<td align="#{alignment}">v#{i}</td>\n)
-      end)
-
-    expected =
-      "<table>\n<thead>\n<tr>\n#{headers}</tr>\n</thead>\n<tbody>\n" <>
-        "<tr>\n#{cells}</tr>\n<tr>\n#{cells}</tr>\n</tbody>\n</table>\n" <>
-        "<table>\n<thead>\n<tr>\n<th align=\"center\">center</th>\n</tr>\n</thead>\n" <>
-        "<tbody>\n<tr>\n<td align=\"center\">last</td>\n</tr>\n</tbody>\n</table>\n"
-
-    assert MDExNative.Comrak.markdown_to_html!(markdown, options) == expected
-    document = MDExNative.Comrak.parse_document!(markdown, options)
+  test "document_to_html renders wide tables of the AST with correct alignment across rows and separate tables" do
+    options = [extension: [table: true]]
+    expected = @wide_table_html
+    document = MDExNative.Comrak.parse_document!(@wide_table_markdown, options)
     assert MDExNative.Comrak.document_to_html!(document, options) == expected
   end
 
@@ -662,6 +968,10 @@ defmodule MDExNative.ComrakTest do
     assert MDExNative.Comrak.markdown_to_html!(markdown, extension: [math_latex: true]) ==
              "<p>Inline <span data-math-style=\"inline\">1 + 2</span> and display " <>
                "<span data-math-style=\"display\">x = y</span></p>\n"
+  end
+
+  test "renders LaTeX-delimited math as text by default" do
+    markdown = ~S"Inline \(1 + 2\) and display \[x = y\]"
 
     assert MDExNative.Comrak.markdown_to_html!(markdown) ==
              "<p>Inline (1 + 2) and display [x = y]</p>\n"
@@ -738,89 +1048,121 @@ defmodule MDExNative.ComrakTest do
              ~s(<p><a href="https://example.com" id="docs" class="external" rel="nofollow">link</a> ) <>
                ~s(<code>code</code> ) <>
                ~s(<img src="i.png" alt="i" width="1" /></p>\n)
+  end
+
+  test "omits node attributes on links and images when safe" do
+    markdown =
+      "[link](https://example.com){#docs .external rel=nofollow} `code`{.lang} ![i](i.png){width=1}"
+
+    extension = [inline_code_attributes: true, link_attributes: true]
 
     assert MDExNative.Comrak.markdown_to_html!(markdown, extension: extension) ==
              ~s(<p><a href="https://example.com">link</a> <code>code</code> <img src="i.png" alt="i" /></p>\n)
   end
 
-  test "renders node attributes on every supported node with render.attributes" do
-    markdown = """
-    # Title {#t .c}
+  @attributes_markdown """
+  # Title {#t .c}
 
-    ```rust {#main .n}
-    fn main() {}
-    ```
+  ```rust {#main .n}
+  fn main() {}
+  ```
 
-    [a](/u "T"){href=/v title=O .x} `c`{.y} ![i](i.png){width=1}
-    """
+  [a](/u "T"){href=/v title=O .x} `c`{.y} ![i](i.png){width=1}
+  """
 
-    extension = [
-      header_attributes: true,
-      fenced_code_attributes: true,
-      inline_code_attributes: true,
-      link_attributes: true
-    ]
+  @attributes_extension [
+    header_attributes: true,
+    fenced_code_attributes: true,
+    inline_code_attributes: true,
+    link_attributes: true
+  ]
 
-    html =
-      ~s(<h1 id="t" class="c">Title</h1>\n) <>
-        ~s|<pre class="n" id="main"><code class="language-rust">fn main() {}\n</code></pre>\n| <>
-        ~s(<p><a href="/u" title="T" class="x">a</a> <code class="y">c</code> <img src="i.png" alt="i" width="1" /></p>\n)
+  @attributes_html ~s(<h1 id="t" class="c">Title</h1>\n) <>
+                     ~s|<pre class="n" id="main"><code class="language-rust">fn main() {}\n</code></pre>\n| <>
+                     ~s(<p><a href="/u" title="T" class="x">a</a> <code class="y">c</code> <img src="i.png" alt="i" width="1" /></p>\n)
 
-    assert MDExNative.Comrak.markdown_to_html!(markdown,
-             extension: extension,
+  test "markdown_to_html renders node attributes on every supported node with render.attributes" do
+    html = @attributes_html
+
+    assert MDExNative.Comrak.markdown_to_html!(@attributes_markdown,
+             extension: @attributes_extension,
              render: [unsafe: true, attributes: true]
            ) == html
+  end
 
-    document = MDExNative.Comrak.parse_document!(markdown, extension: extension)
+  test "document_to_html renders node attributes on every supported node of the AST with render.attributes" do
+    html = @attributes_html
+
+    document =
+      MDExNative.Comrak.parse_document!(@attributes_markdown, extension: @attributes_extension)
 
     assert MDExNative.Comrak.document_to_html!(document, render: [unsafe: true, attributes: true]) ==
              html
+  end
 
-    # Without `render.attributes`, only links and images carry them.
-    assert MDExNative.Comrak.markdown_to_html!(markdown,
-             extension: extension,
+  test "renders node attributes only on links and images when unsafe without render.attributes" do
+    assert MDExNative.Comrak.markdown_to_html!(@attributes_markdown,
+             extension: @attributes_extension,
              render: [unsafe: true]
            ) ==
              ~s|<h1>Title</h1>\n<pre><code class="language-rust">fn main() {}\n</code></pre>\n| <>
                ~s(<p><a href="/u" title="T" class="x">a</a> <code>c</code> <img src="i.png" alt="i" width="1" /></p>\n)
+  end
 
-    assert MDExNative.Comrak.markdown_to_html!(markdown,
-             extension: extension,
+  test "renders no node attributes with render.attributes when safe" do
+    assert MDExNative.Comrak.markdown_to_html!(@attributes_markdown,
+             extension: @attributes_extension,
              render: [attributes: true]
            ) ==
              ~s|<h1>Title</h1>\n<pre><code class="language-rust">fn main() {}\n</code></pre>\n| <>
                ~s(<p><a href="/u" title="T">a</a> <code>c</code> <img src="i.png" alt="i" /></p>\n)
+  end
+
+  test "writes node attributes of every supported node back to CommonMark" do
+    extension = @attributes_extension
+    document = MDExNative.Comrak.parse_document!(@attributes_markdown, extension: extension)
 
     assert MDExNative.Comrak.document_to_commonmark!(document, extension: extension) ==
              ~s|# Title {#t .c}\n\n```rust {#main .n}\nfn main() {}\n```\n\n| <>
                ~s|[a](/u "T"){.x href="/v" title=O} `c`{.y} ![i](i.png){width=1}\n|
   end
 
-  test "renders node attributes set on a document, skipping unsafe keys" do
-    document = %Document{
-      nodes: [
-        %Paragraph{
-          nodes: [
-            %Link{
-              url: "https://example.com",
-              title: "",
-              nodes: [%Text{literal: "link"}],
-              attrs: %Attributes{pairs: [{"target", "_blank"}, {~s(bad" onclick="x), "y"}]}
-            }
-          ]
-        }
-      ]
-    }
+  @attributed_link_document %Document{
+    nodes: [
+      %Paragraph{
+        nodes: [
+          %Link{
+            url: "https://example.com",
+            title: "",
+            nodes: [%Text{literal: "link"}],
+            attrs: %Attributes{pairs: [{"target", "_blank"}, {~s(bad" onclick="x), "y"}]}
+          }
+        ]
+      }
+    ]
+  }
 
-    for render <- [[unsafe: true], [unsafe: true, attributes: true]] do
-      assert MDExNative.Comrak.document_to_html!(document, render: render) ==
+  for {name, render} <- [
+        {"when unsafe", [unsafe: true]},
+        {"when unsafe with render.attributes", [unsafe: true, attributes: true]}
+      ] do
+    @render render
+
+    test "renders node attributes set on a document #{name}, skipping unsafe keys" do
+      assert MDExNative.Comrak.document_to_html!(@attributed_link_document, render: @render) ==
                ~s(<p><a href="https://example.com" target="_blank">link</a></p>\n)
     end
+  end
 
-    assert MDExNative.Comrak.document_to_html!(document) ==
+  test "omits node attributes set on a document when safe" do
+    assert MDExNative.Comrak.document_to_html!(@attributed_link_document) ==
              ~s(<p><a href="https://example.com">link</a></p>\n)
+  end
 
-    assert MDExNative.Comrak.document_to_commonmark!(document, extension: [link_attributes: true]) ==
+  test "writes node attributes set on a document to CommonMark, skipping unsafe keys" do
+    assert MDExNative.Comrak.document_to_commonmark!(@attributed_link_document,
+             extension: [link_attributes: true]
+           ) ==
              "[link](https://example.com){target=_blank}\n"
   end
 
@@ -844,8 +1186,11 @@ defmodule MDExNative.ComrakTest do
            ) == "Title<p>Content</p>\n"
   end
 
-  test "render functions return rendered strings" do
+  test "markdown_to_html! returns the rendered string" do
     assert MDExNative.Comrak.markdown_to_html!("**bold**") == "<p><strong>bold</strong></p>\n"
+  end
+
+  test "markdown_to_xml! returns the rendered string" do
     assert MDExNative.Comrak.markdown_to_xml!("# Hello") =~ ~s(<heading level="1">)
   end
 
@@ -877,60 +1222,75 @@ defmodule MDExNative.ComrakTest do
                "<pre><code class=\"language-elixir\">%&lbrace;&rbrace;\n</code></pre>\n"
   end
 
-  test "renders parsed documents" do
+  test "document_to_html renders a parsed document" do
     document = MDExNative.Comrak.parse_document!("# Hello")
 
     assert MDExNative.Comrak.document_to_html!(document) == "<h1>Hello</h1>\n"
+  end
+
+  test "document_to_xml renders a parsed document" do
+    document = MDExNative.Comrak.parse_document!("# Hello")
+
     assert MDExNative.Comrak.document_to_xml!(document) =~ ~s(<heading level="1">)
+  end
+
+  test "document_to_commonmark renders a parsed document" do
+    document = MDExNative.Comrak.parse_document!("# Hello")
+
     assert MDExNative.Comrak.document_to_commonmark!(document) == "# Hello\n"
   end
 
-  test "document_to_html escapes curly braces in code only when phoenix_heex is enabled" do
-    document = %Document{
-      nodes: [
-        %MDExNative.Comrak.CodeBlock{
-          info: "elixir",
-          literal: "%{}\n"
-        }
-      ]
-    }
+  @curly_code_document %Document{
+    nodes: [
+      %MDExNative.Comrak.CodeBlock{
+        info: "elixir",
+        literal: "%{}\n"
+      }
+    ]
+  }
 
-    assert MDExNative.Comrak.document_to_html!(document) ==
+  test "document_to_html preserves curly braces in code by default" do
+    assert MDExNative.Comrak.document_to_html!(@curly_code_document) ==
              "<pre><code class=\"language-elixir\">%{}\n</code></pre>\n"
+  end
 
-    assert MDExNative.Comrak.document_to_html!(document, extension: [phoenix_heex: true]) ==
+  test "document_to_html escapes curly braces in code when phoenix_heex is enabled" do
+    assert MDExNative.Comrak.document_to_html!(@curly_code_document,
+             extension: [phoenix_heex: true]
+           ) ==
              "<pre><code class=\"language-elixir\">%&lbrace;&rbrace;\n</code></pre>\n"
   end
 
-  test "parses a mixed markdown document and renders it from the document AST" do
-    markdown = """
-    # Release Notes
+  @mixed_markdown """
+  # Release Notes
 
-    Intro with **bold**, _emphasis_, [a link](https://example.com), and `inline code`.
+  Intro with **bold**, _emphasis_, [a link](https://example.com), and `inline code`.
 
-    > A quote with nested content.
-    >
-    > - quoted item
-    > - another quoted item
+  > A quote with nested content.
+  >
+  > - quoted item
+  > - another quoted item
 
-    1. first
-    2. second
+  1. first
+  2. second
 
-    - [x] shipped
-    - [ ] pending
+  - [x] shipped
+  - [ ] pending
 
-    ```elixir
-    IO.puts("hello")
-    ```
+  ```elixir
+  IO.puts("hello")
+  ```
 
-    | Name | Value |
-    | ---- | ----- |
-    | one  | 1     |
-    | two  | 2     |
-    """
+  | Name | Value |
+  | ---- | ----- |
+  | one  | 1     |
+  | two  | 2     |
+  """
 
-    options = [extension: [tasklist: true, table: true]]
-    document = MDExNative.Comrak.parse_document!(markdown, options)
+  @mixed_options [extension: [tasklist: true, table: true]]
+
+  test "parse_document reads a mixed markdown document into the document AST" do
+    document = MDExNative.Comrak.parse_document!(@mixed_markdown, @mixed_options)
 
     assert document == %MDExNative.Comrak.Document{
              nodes: [
@@ -1294,6 +1654,12 @@ defmodule MDExNative.ComrakTest do
              ],
              sourcepos: %MDExNative.Comrak.Sourcepos{start: {1, 1}, end: {23, 16}}
            }
+  end
+
+  test "document_to_html renders a mixed markdown document from the AST as markdown_to_html does" do
+    markdown = @mixed_markdown
+    options = @mixed_options
+    document = MDExNative.Comrak.parse_document!(markdown, options)
 
     assert MDExNative.Comrak.document_to_html!(document, options) ==
              MDExNative.Comrak.markdown_to_html!(markdown, options)
@@ -1376,25 +1742,32 @@ defmodule MDExNative.ComrakTest do
       assert %Escaped{nodes: [%Text{literal: "*"}]} = rebuilt
     end
 
-    test "document_to_commonmark and document_to_xml round trip the escaped character" do
+    test "document_to_commonmark writes the escaped character back" do
       document = MDExNative.Comrak.parse_document!(~S(\*escaped\*), @escaped_options)
-      xml = MDExNative.Comrak.document_to_xml!(document, @escaped_options)
 
       assert MDExNative.Comrak.document_to_commonmark!(document, @escaped_options) ==
                "\\*escaped\\*\n"
+    end
+
+    test "document_to_xml writes the escaped character inside its escaped element" do
+      document = MDExNative.Comrak.parse_document!(~S(\*escaped\*), @escaped_options)
+      xml = MDExNative.Comrak.document_to_xml!(document, @escaped_options)
 
       assert xml =~ ~r{<escaped>\s*<text xml:space="preserve">\*</text>\s*</escaped>}
       refute xml =~ "<escaped />"
     end
 
-    test "renders a manually built Escaped node" do
-      document = %Document{
-        nodes: [%Paragraph{nodes: [%Escaped{nodes: [%Text{literal: "*"}]}]}]
-      }
+    @built_escaped_document %Document{
+      nodes: [%Paragraph{nodes: [%Escaped{nodes: [%Text{literal: "*"}]}]}]
+    }
 
-      assert MDExNative.Comrak.document_to_commonmark!(document, @escaped_options) == "\\*\n"
+    test "document_to_commonmark writes a manually built Escaped node" do
+      assert MDExNative.Comrak.document_to_commonmark!(@built_escaped_document, @escaped_options) ==
+               "\\*\n"
+    end
 
-      assert MDExNative.Comrak.document_to_html!(document, @escaped_options) ==
+    test "document_to_html renders a manually built Escaped node" do
+      assert MDExNative.Comrak.document_to_html!(@built_escaped_document, @escaped_options) ==
                "<p><span data-escaped-char>*</span></p>\n"
     end
   end
@@ -1435,24 +1808,48 @@ defmodule MDExNative.ComrakTest do
     error in MDExNative.SyntaxHighlightError -> assert error.message =~ "Syntect is not enabled."
   end
 
-  test "non-bang functions return ok and error tuples" do
+  test "parse_document returns an ok tuple" do
     {:ok, document} = MDExNative.Comrak.parse_document("# Hi")
     assert %Document{nodes: [%Heading{}]} = document
+  end
 
+  test "markdown_to_html returns an ok tuple" do
     assert MDExNative.Comrak.markdown_to_html("# Hi") == {:ok, "<h1>Hi</h1>\n"}
-    assert {:ok, "<?xml" <> _} = MDExNative.Comrak.markdown_to_xml("# Hi")
-    assert MDExNative.Comrak.document_to_html(document) == {:ok, "<h1>Hi</h1>\n"}
-    assert {:ok, "<?xml" <> _} = MDExNative.Comrak.document_to_xml(document)
-    assert MDExNative.Comrak.document_to_commonmark(document) == {:ok, "# Hi\n"}
+  end
 
-    # Without a compiled highlighter, both engines fail the same way.
-    for engine <- [:lumis, :syntect] do
-      options = [syntax_highlight: [engine: engine]]
+  test "markdown_to_xml returns an ok tuple" do
+    assert {:ok, "<?xml" <> _} = MDExNative.Comrak.markdown_to_xml("# Hi")
+  end
+
+  test "document_to_html returns an ok tuple" do
+    {:ok, document} = MDExNative.Comrak.parse_document("# Hi")
+    assert MDExNative.Comrak.document_to_html(document) == {:ok, "<h1>Hi</h1>\n"}
+  end
+
+  test "document_to_xml returns an ok tuple" do
+    {:ok, document} = MDExNative.Comrak.parse_document("# Hi")
+    assert {:ok, "<?xml" <> _} = MDExNative.Comrak.document_to_xml(document)
+  end
+
+  test "document_to_commonmark returns an ok tuple" do
+    {:ok, document} = MDExNative.Comrak.parse_document("# Hi")
+    assert MDExNative.Comrak.document_to_commonmark(document) == {:ok, "# Hi\n"}
+  end
+
+  for engine <- [:lumis, :syntect] do
+    @engine engine
+
+    test "markdown_to_html returns an error tuple for #{engine} without a compiled highlighter" do
+      options = [syntax_highlight: [engine: @engine]]
 
       assert {:error, %MDExNative.SyntaxHighlightError{message: message}} =
                MDExNative.Comrak.markdown_to_html(@code_block_markdown, options)
 
       assert message =~ "is not enabled."
+    end
+
+    test "document_to_html returns an error tuple for #{engine} without a compiled highlighter" do
+      options = [syntax_highlight: [engine: @engine]]
 
       assert {:error, %MDExNative.SyntaxHighlightError{}} =
                MDExNative.Comrak.document_to_html(
@@ -1491,43 +1888,46 @@ defmodule MDExNative.ComrakTest do
 
   # What MDEx 0.14.1 sends after `Lumis.rust_options!/1` from Lumis 0.10.
   describe "legacy_syntax_highlight/1" do
-    test "reads the Lumis 0.10 wire format back into the options a caller writes" do
-      theme = %{__struct__: Lumis.Theme, name: "dracula"}
-
-      wire = %{
-        engine: :lumis,
-        opts: %{
-          language: nil,
-          rainbow_brackets: true,
-          formatter:
-            {:html_inline,
-             %{
-               structure: :block,
-               theme: {:string, "dracula"},
-               pre_class: nil,
-               pre_attrs: [{"id", "x"}],
-               code_attrs: [],
-               italic: false,
-               include_highlights: false,
-               highlight_lines: %{
-                 __struct__: Lumis.HTMLInlineHighlightLines,
-                 lines: [{:single, 1}, {:range, %{start: 3, end: 9, step: 2}}],
-                 style: {:style, %{style: "color: red"}},
-                 class: nil
-               },
-               line_numbers: false,
-               header: %{__struct__: Lumis.HTMLElement, open_tag: "<div>", close_tag: "</div>"}
-             }}
-        }
+    @lumis_wire %{
+      engine: :lumis,
+      opts: %{
+        language: nil,
+        rainbow_brackets: true,
+        formatter:
+          {:html_inline,
+           %{
+             structure: :block,
+             theme: {:string, "dracula"},
+             pre_class: nil,
+             pre_attrs: [{"id", "x"}],
+             code_attrs: [],
+             italic: false,
+             include_highlights: false,
+             highlight_lines: %{
+               __struct__: Lumis.HTMLInlineHighlightLines,
+               lines: [{:single, 1}, {:range, %{start: 3, end: 9, step: 2}}],
+               style: {:style, %{style: "color: red"}},
+               class: nil
+             },
+             line_numbers: false,
+             header: %{__struct__: Lumis.HTMLElement, open_tag: "<div>", close_tag: "</div>"}
+           }}
       }
+    }
 
+    test "reads the Lumis 0.10 wire format back into the options a caller writes" do
       assert %{engine: :lumis, opts: %{rainbow_brackets: true, formatter: {:html_inline, opts}}} =
-               MDExNative.Comrak.legacy_syntax_highlight(wire)
+               MDExNative.Comrak.legacy_syntax_highlight(@lumis_wire)
 
       assert opts[:theme] == "dracula"
       assert opts[:pre_attrs] == [{"id", "x"}]
       assert opts[:highlight_lines] == %{lines: [1, 3..9//2], style: "color: red", class: nil}
       assert opts[:header] == %{open_tag: "<div>", close_tag: "</div>"}
+    end
+
+    test "reads a Lumis 0.10 theme struct back into the theme a caller writes" do
+      theme = %{__struct__: Lumis.Theme, name: "dracula"}
+      wire = @lumis_wire
 
       assert %{opts: %{formatter: {:html_inline, opts}}} =
                MDExNative.Comrak.legacy_syntax_highlight(
@@ -1556,14 +1956,16 @@ defmodule MDExNative.ComrakTest do
       assert highlight_lines == %{lines: [2], class: "l-highlighted"}
     end
 
-    test "reads multi-theme ids and a terminal background" do
+    test "reads multi-theme ids" do
       theme = %{__struct__: Lumis.Theme, name: "github_light"}
 
       assert %{opts: %{formatter: {:html_multi_themes, [themes: [light: ^theme]]}}} =
                MDExNative.Comrak.legacy_syntax_highlight(%{
                  opts: %{formatter: {:html_multi_themes, %{themes: %{"light" => theme}}}}
                })
+    end
 
+    test "reads a terminal background" do
       assert %{opts: %{formatter: {:terminal, [background: "#ffffff"]}}} =
                MDExNative.Comrak.legacy_syntax_highlight(%{
                  opts: %{formatter: {:terminal, %{background: {:string, "#ffffff"}}}}
