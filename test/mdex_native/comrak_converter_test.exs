@@ -98,111 +98,206 @@ defmodule MDExNative.ComrakConverterTest do
     render: [unsafe: true]
   ]
 
-  test "both structs of every pair have the same keys" do
+  test "pairs has 60 pairs" do
     pairs = ComrakConverter.pairs()
 
     assert length(pairs) == 60
+  end
 
-    for {comrak, mdex} <- pairs do
-      assert comrak |> struct() |> Map.keys() |> Enum.sort() ==
-               mdex |> struct() |> Map.keys() |> Enum.sort(),
-             "#{inspect(comrak)} and #{inspect(mdex)}"
+  for {comrak, mdex} <- ComrakConverter.pairs() do
+    @comrak comrak
+    @mdex mdex
+
+    test "#{inspect(comrak)} and #{inspect(mdex)} have the same keys" do
+      assert @comrak |> struct() |> Map.keys() |> Enum.sort() ==
+               @mdex |> struct() |> Map.keys() |> Enum.sort(),
+             "#{inspect(@comrak)} and #{inspect(@mdex)}"
     end
   end
 
-  test "a document with every node struct converts to MDExNative.Comrak and back unchanged" do
-    sourcepos = %MDEx.Sourcepos{start: {1, 2}, end: {3, 4}}
+  describe "a document with every node struct" do
+    setup do
+      sourcepos = %MDEx.Sourcepos{start: {1, 2}, end: {3, 4}}
 
-    nodes =
-      for {_comrak, mdex} <- ComrakConverter.pairs(),
-          mdex not in [MDEx.Sourcepos, MDEx.Attributes, MDEx.GridTableColumn] do
-        mdex
-        |> struct()
-        |> Map.replace(:sourcepos, sourcepos)
-        |> Map.replace(:attrs, %MDEx.Attributes{id: "id", classes: ["c"], pairs: [{"k", "v"}]})
-        |> Map.replace(:columns, [%MDEx.GridTableColumn{}])
-        |> Map.replace(:nodes, [%MDEx.Text{literal: "child", sourcepos: sourcepos}])
+      nodes =
+        for {_comrak, mdex} <- ComrakConverter.pairs(),
+            mdex not in [MDEx.Sourcepos, MDEx.Attributes, MDEx.GridTableColumn] do
+          mdex
+          |> struct()
+          |> Map.replace(:sourcepos, sourcepos)
+          |> Map.replace(:attrs, %MDEx.Attributes{id: "id", classes: ["c"], pairs: [{"k", "v"}]})
+          |> Map.replace(:columns, [%MDEx.GridTableColumn{}])
+          |> Map.replace(:nodes, [%MDEx.Text{literal: "child", sourcepos: sourcepos}])
+        end
+
+      %{document: %{nodes: nodes, sourcepos: sourcepos}}
+    end
+
+    test "converts the document to a MDExNative.Comrak.Document", %{document: document} do
+      comrak = ComrakConverter.to_comrak(document)
+
+      assert %MDExNative.Comrak.Document{sourcepos: %MDExNative.Comrak.Sourcepos{start: {1, 2}}} =
+               comrak
+    end
+
+    for {mdex, index} <-
+          ComrakConverter.pairs()
+          |> Enum.map(fn {_comrak, mdex} -> mdex end)
+          |> Enum.reject(&(&1 in [MDEx.Sourcepos, MDEx.Attributes, MDEx.GridTableColumn]))
+          |> Enum.with_index() do
+      @index index
+
+      test "converts the #{inspect(mdex)} node to a MDExNative.Comrak struct", %{
+        document: document
+      } do
+        comrak = ComrakConverter.to_comrak(document)
+        node = Enum.at(comrak.nodes, @index)
+
+        assert node.__struct__ |> Module.split() |> Enum.take(2) == ["MDExNative", "Comrak"]
+
+        assert [%MDExNative.Comrak.Text{sourcepos: %MDExNative.Comrak.Sourcepos{}}] =
+                 Map.get(node, :nodes, [%MDExNative.Comrak.Text{}])
       end
-
-    document = %{nodes: nodes, sourcepos: sourcepos}
-    comrak = ComrakConverter.to_comrak(document)
-
-    assert %MDExNative.Comrak.Document{sourcepos: %MDExNative.Comrak.Sourcepos{start: {1, 2}}} =
-             comrak
-
-    for node <- comrak.nodes do
-      assert node.__struct__ |> Module.split() |> Enum.take(2) == ["MDExNative", "Comrak"]
-
-      assert [%MDExNative.Comrak.Text{sourcepos: %MDExNative.Comrak.Sourcepos{}}] =
-               Map.get(node, :nodes, [%MDExNative.Comrak.Text{}])
     end
 
-    assert ComrakConverter.from_comrak(comrak) == document
+    test "converts to MDExNative.Comrak and back unchanged", %{document: document} do
+      comrak = ComrakConverter.to_comrak(document)
+
+      assert ComrakConverter.from_comrak(comrak) == document
+    end
   end
 
-  test "parse_document of MDExNative.Comrak returns the nodes of MDExNative converted" do
-    {:ok, document} = MDExNative.parse_document(@markdown, @options)
-    {:ok, comrak} = MDExNative.Comrak.parse_document(@markdown, @options)
+  describe "parse_document of MDExNative.Comrak" do
+    setup do
+      {:ok, document} = MDExNative.parse_document(@markdown, @options)
+      {:ok, comrak} = MDExNative.Comrak.parse_document(@markdown, @options)
 
-    assert length(document.nodes) > 15
-    assert ComrakConverter.to_comrak(document) == comrak
-    assert ComrakConverter.from_comrak(comrak) == document
+      %{document: document, comrak: comrak}
+    end
 
-    assert MDExNative.Comrak.document_to_html!(comrak, @options) ==
-             MDExNative.to_html!(@markdown, @options) <> "\n"
+    test "returns the nodes of MDExNative converted by to_comrak", %{
+      document: document,
+      comrak: comrak
+    } do
+      assert length(document.nodes) > 15
+      assert ComrakConverter.to_comrak(document) == comrak
+    end
 
-    assert MDExNative.Comrak.document_to_commonmark!(comrak, @options) ==
-             MDExNative.to_markdown!(document, @options) <> "\n"
+    test "returns nodes that from_comrak converts to the nodes of MDExNative", %{
+      document: document,
+      comrak: comrak
+    } do
+      assert ComrakConverter.from_comrak(comrak) == document
+    end
 
-    assert MDExNative.Comrak.document_to_xml!(comrak, @options) ==
-             MDExNative.to_xml!(@markdown, @options) <> "\n"
+    test "returns nodes that document_to_html! renders as MDExNative.to_html! does", %{
+      comrak: comrak
+    } do
+      assert MDExNative.Comrak.document_to_html!(comrak, @options) ==
+               MDExNative.to_html!(@markdown, @options) <> "\n"
+    end
+
+    test "returns nodes that document_to_commonmark! renders as MDExNative.to_markdown! does", %{
+      document: document,
+      comrak: comrak
+    } do
+      assert MDExNative.Comrak.document_to_commonmark!(comrak, @options) ==
+               MDExNative.to_markdown!(document, @options) <> "\n"
+    end
+
+    test "returns nodes that document_to_xml! renders as MDExNative.to_xml! does", %{
+      comrak: comrak
+    } do
+      assert MDExNative.Comrak.document_to_xml!(comrak, @options) ==
+               MDExNative.to_xml!(@markdown, @options) <> "\n"
+    end
   end
 
-  test "a nested MDExNative.Comrak.Document renders as a document" do
-    paragraph = %MDExNative.Comrak.Paragraph{nodes: [%MDExNative.Comrak.Text{literal: "inside"}]}
-    nested = %MDExNative.Comrak.Document{nodes: [%MDExNative.Comrak.Document{nodes: [paragraph]}]}
+  describe "a nested MDExNative.Comrak.Document" do
+    setup do
+      paragraph = %MDExNative.Comrak.Paragraph{
+        nodes: [%MDExNative.Comrak.Text{literal: "inside"}]
+      }
 
-    assert %{nodes: [%{__struct__: MDEx.Document, nodes: [%MDEx.Paragraph{}]}]} =
-             ComrakConverter.from_comrak(nested)
+      nested = %MDExNative.Comrak.Document{
+        nodes: [%MDExNative.Comrak.Document{nodes: [paragraph]}]
+      }
 
-    assert MDExNative.Comrak.document_to_html!(nested) == "<p>inside</p>\n"
-    assert ComrakConverter.to_comrak(ComrakConverter.from_comrak(nested)) == nested
+      %{nested: nested}
+    end
+
+    test "converts to a nested MDEx.Document", %{nested: nested} do
+      assert %{nodes: [%{__struct__: MDEx.Document, nodes: [%MDEx.Paragraph{}]}]} =
+               ComrakConverter.from_comrak(nested)
+    end
+
+    test "renders as a document", %{nested: nested} do
+      assert MDExNative.Comrak.document_to_html!(nested) == "<p>inside</p>\n"
+    end
+
+    test "converts to MDEx and back unchanged", %{nested: nested} do
+      assert ComrakConverter.to_comrak(ComrakConverter.from_comrak(nested)) == nested
+    end
   end
 
-  test "errors of MDExNative.Comrak are the deprecated MDExNative exceptions" do
-    assert {:error, %MDExNative.InvalidInputError{reason: :invalid_utf8}} =
-             MDExNative.Comrak.markdown_to_html(<<255>>)
+  describe "errors" do
+    @bad_document %MDExNative.Comrak.Document{nodes: [%MDExNative.Comrak.Text{literal: nil}]}
+    @rust_markdown "```rust\nfn x() {}\n```"
 
-    assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8}} =
-             MDExNative.to_html(<<255>>)
+    test "MDExNative.Comrak returns the deprecated MDExNative.InvalidInputError for invalid UTF-8" do
+      assert {:error, %MDExNative.InvalidInputError{reason: :invalid_utf8}} =
+               MDExNative.Comrak.markdown_to_html(<<255>>)
+    end
 
-    bad = %MDExNative.Comrak.Document{nodes: [%MDExNative.Comrak.Text{literal: nil}]}
+    test "MDExNative returns MDEx.InvalidInputError for invalid UTF-8" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8}} =
+               MDExNative.to_html(<<255>>)
+    end
 
-    assert {:error, %MDExNative.InvalidInputError{reason: :invalid_document}} =
-             MDExNative.Comrak.document_to_html(bad)
+    test "MDExNative.Comrak returns the deprecated MDExNative.InvalidInputError for a document it cannot decode" do
+      assert {:error, %MDExNative.InvalidInputError{reason: :invalid_document}} =
+               MDExNative.Comrak.document_to_html(@bad_document)
+    end
 
-    assert {:error, %MDEx.DecodeError{}} =
-             MDExNative.to_html(ComrakConverter.from_comrak(bad))
+    test "MDExNative returns MDEx.DecodeError for the converted document it cannot decode" do
+      assert {:error, %MDEx.DecodeError{}} =
+               MDExNative.to_html(ComrakConverter.from_comrak(@bad_document))
+    end
 
-    assert {:error, %NimbleOptions.ValidationError{}} =
-             MDExNative.Comrak.markdown_to_html("a", unknown: true)
+    test "MDExNative.Comrak returns NimbleOptions.ValidationError for an unknown option" do
+      assert {:error, %NimbleOptions.ValidationError{}} =
+               MDExNative.Comrak.markdown_to_html("a", unknown: true)
+    end
 
-    slow = String.duplicate("[a](", 200_000)
+    test "MDExNative.Comrak returns the deprecated MDExNative.ParseTimeExceededError past the time limit" do
+      slow = String.duplicate("[a](", 200_000)
 
-    assert {:error, %MDExNative.ParseTimeExceededError{parse_time: 1}} =
-             MDExNative.Comrak.parse_document(slow, budget: [parse_time: 1])
+      assert {:error, %MDExNative.ParseTimeExceededError{parse_time: 1}} =
+               MDExNative.Comrak.parse_document(slow, budget: [parse_time: 1])
+    end
 
-    assert {:error, %MDExNative.ParseMemoryExceededError{parse_memory: 1_000}} =
-             MDExNative.Comrak.parse_document("# a", budget: [parse_memory: 1_000])
+    test "MDExNative.Comrak returns the deprecated MDExNative.ParseMemoryExceededError past the memory limit" do
+      assert {:error, %MDExNative.ParseMemoryExceededError{parse_memory: 1_000}} =
+               MDExNative.Comrak.parse_document("# a", budget: [parse_memory: 1_000])
+    end
 
-    assert {:error, %MDExNative.SyntaxHighlightError{message: message}} =
-             MDExNative.Comrak.markdown_to_html("```rust\nfn x() {}\n```",
-               syntax_highlight: [engine: :syntect]
-             )
+    test "MDExNative.Comrak returns the deprecated MDExNative.SyntaxHighlightError for a highlighter that is not compiled" do
+      assert {:error, %MDExNative.SyntaxHighlightError{}} =
+               MDExNative.Comrak.markdown_to_html(@rust_markdown,
+                 syntax_highlight: [engine: :syntect]
+               )
+    end
 
-    assert {:error, %MDEx.SyntaxHighlightError{message: ^message}} =
-             MDExNative.to_html("```rust\nfn x() {}\n```",
-               syntax_highlight: [engine: :syntect]
-             )
+    test "MDExNative returns MDEx.SyntaxHighlightError with the message of MDExNative.Comrak" do
+      {:error, %MDExNative.SyntaxHighlightError{message: message}} =
+        MDExNative.Comrak.markdown_to_html(@rust_markdown,
+          syntax_highlight: [engine: :syntect]
+        )
+
+      assert {:error, %MDEx.SyntaxHighlightError{message: ^message}} =
+               MDExNative.to_html(@rust_markdown,
+                 syntax_highlight: [engine: :syntect]
+               )
+    end
   end
 end

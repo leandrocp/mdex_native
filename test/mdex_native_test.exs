@@ -39,19 +39,33 @@ defmodule MDExNativeTest do
     assert MDExNative.anchorize("Hello World") == "hello-world"
   end
 
-  test "dangerous_url?" do
-    assert MDExNative.dangerous_url?("javascript:malicious")
-    assert MDExNative.dangerous_url?("Javascript:malicious")
-    assert MDExNative.dangerous_url?("data:malicious")
-    assert MDExNative.dangerous_url?("Data:malicious")
-    assert MDExNative.dangerous_url?("vbscript:malicious")
-    assert MDExNative.dangerous_url?("FILE:malicious")
+  for {name, url} <- [
+        {"a lowercase javascript:", "javascript:malicious"},
+        {"a capitalized Javascript:", "Javascript:malicious"},
+        {"a lowercase data:", "data:malicious"},
+        {"a capitalized Data:", "Data:malicious"},
+        {"a lowercase vbscript:", "vbscript:malicious"},
+        {"an uppercase FILE:", "FILE:malicious"}
+      ] do
+    @url url
 
-    refute MDExNative.dangerous_url?("data:image/png/x")
-    refute MDExNative.dangerous_url?("data:image/gif/x")
-    refute MDExNative.dangerous_url?("data:image/jpeg/x")
-    refute MDExNative.dangerous_url?("data:image/webp/x")
-    refute MDExNative.dangerous_url?("https://elixir-lang.org")
+    test "dangerous_url? is true for #{name} URL" do
+      assert MDExNative.dangerous_url?(@url)
+    end
+  end
+
+  for {name, url} <- [
+        {"a data:image/png", "data:image/png/x"},
+        {"a data:image/gif", "data:image/gif/x"},
+        {"a data:image/jpeg", "data:image/jpeg/x"},
+        {"a data:image/webp", "data:image/webp/x"},
+        {"an https:", "https://elixir-lang.org"}
+      ] do
+    @url url
+
+    test "dangerous_url? is false for #{name} URL" do
+      refute MDExNative.dangerous_url?(@url)
+    end
   end
 
   test "anchorize drops the invalid bytes of a heading" do
@@ -82,10 +96,11 @@ defmodule MDExNativeTest do
 
   describe "Obsidian comments" do
     @options [extension: [ofm_comments: true]]
+    @comments_markdown "a %%inline <secret>%% b\n\n%%\nblock **secret**\n%%\n"
+    @unclosed_comment_markdown "%%\nunfinished"
 
-    test "preserves inline and block comments across AST conversion but omits them from HTML" do
-      markdown = "a %%inline <secret>%% b\n\n%%\nblock **secret**\n%%\n"
-      document = MDExNative.parse_document!(markdown, @options)
+    test "parse_document keeps inline and block comments with their source positions" do
+      document = MDExNative.parse_document!(@comments_markdown, @options)
 
       assert %{
                nodes: [
@@ -102,35 +117,69 @@ defmodule MDExNativeTest do
 
       assert sourcepos.start == {1, 3}
       assert sourcepos.end == {1, 21}
-      assert MDExNative.to_html!(markdown, @options) == "<p>a  b</p>"
-      assert MDExNative.to_html!(document, @options) == "<p>a  b</p>"
-      assert MDExNative.to_markdown!(document, @options) == String.trim_trailing(markdown, "\n")
+    end
 
-      xml = MDExNative.to_xml!(markdown, @options)
+    test "to_html omits the comments of Markdown" do
+      assert MDExNative.to_html!(@comments_markdown, @options) == "<p>a  b</p>"
+    end
+
+    test "to_html omits the comments of the AST" do
+      document = MDExNative.parse_document!(@comments_markdown, @options)
+
+      assert MDExNative.to_html!(document, @options) == "<p>a  b</p>"
+    end
+
+    test "to_markdown writes the comments of the AST back" do
+      document = MDExNative.parse_document!(@comments_markdown, @options)
+
+      assert MDExNative.to_markdown!(document, @options) ==
+               String.trim_trailing(@comments_markdown, "\n")
+    end
+
+    test "to_xml writes inline and block comments" do
+      xml = MDExNative.to_xml!(@comments_markdown, @options)
       assert xml =~ ~s(<comment xml:space="preserve">inline &lt;secret&gt;</comment>)
       assert xml =~ "block **secret**"
+    end
+
+    test "to_xml of the AST matches to_xml of the Markdown with comments" do
+      document = MDExNative.parse_document!(@comments_markdown, @options)
+      xml = MDExNative.to_xml!(@comments_markdown, @options)
+
       assert MDExNative.to_xml!(document, @options) == xml
     end
 
-    test "preserves unclosed block comments without adding a closing delimiter" do
-      markdown = "%%\nunfinished"
-      document = MDExNative.parse_document!(markdown, @options)
+    test "parse_document keeps an unclosed block comment open" do
+      document = MDExNative.parse_document!(@unclosed_comment_markdown, @options)
 
       assert %{nodes: [%MultilineComment{closed: false, literal: "\nunfinished"}]} =
                document
+    end
 
-      assert MDExNative.to_markdown!(document, @options) == markdown
+    test "to_markdown writes an unclosed block comment without adding a closing delimiter" do
+      document = MDExNative.parse_document!(@unclosed_comment_markdown, @options)
+
+      assert MDExNative.to_markdown!(document, @options) == @unclosed_comment_markdown
+    end
+
+    test "to_html omits an unclosed block comment" do
+      document = MDExNative.parse_document!(@unclosed_comment_markdown, @options)
+
       assert MDExNative.to_html!(document, @options) == ""
     end
 
-    test "is opt-in and leaves comment syntax in code alone" do
+    test "leaves comment syntax as text by default" do
       assert MDExNative.to_html!("a %%hidden%% b") == "<p>a %%hidden%% b</p>"
+    end
 
+    test "leaves comment syntax as text with ofm_comments: false" do
       assert MDExNative.to_html!("a %%hidden%% b",
                extension: [ofm_comments: false]
              ) ==
                "<p>a %%hidden%% b</p>"
+    end
 
+    test "leaves comment syntax in code alone" do
       assert MDExNative.to_html!("`%%inline%%`\n\n```\n%%block%%\n```", @options) ==
                "<p><code>%%inline%%</code></p>\n<pre><code>%%block%%\n</code></pre>"
     end
@@ -139,17 +188,34 @@ defmodule MDExNativeTest do
   describe "Obsidian callouts" do
     @options [extension: [ofm_callouts: true]]
 
-    test "round-trips metadata, Markdown titles, nested body nodes, and all fold states" do
-      for {marker, fold} <- [{"", :none}, {"+", :expanded}, {"-", :collapsed}] do
-        markdown = "> [!My Type|a&b]#{marker} **Title**\n> Body\n>\n> - item\n"
-        document = MDExNative.parse_document!(markdown, @options)
+    @callouts (for {marker, fold} <- [{"", :none}, {"+", :expanded}, {"-", :collapsed}] do
+                 markdown = "> [!My Type|a&b]#{marker} **Title**\n> Body\n>\n> - item\n"
+
+                 html =
+                   ~s(<div class="callout" data-callout="my-type" data-callout-metadata="a&amp;b" data-callout-fold="#{fold}">\n) <>
+                     "<div class=\"callout-title\">\n<strong>Title</strong>\n</div>\n" <>
+                     "<div class=\"callout-content\">\n<p>Body</p>\n<ul>\n<li>item</li>\n</ul>\n</div>\n</div>"
+
+                 {marker, fold, markdown, html}
+               end)
+
+    @callout_markdown "> [!note]\n> Body"
+
+    for {marker, fold, markdown, html} <- @callouts do
+      @marker marker
+      @fold fold
+      @callout_fold_markdown markdown
+      @callout_fold_html html
+
+      test "parse_document reads the type, metadata, Markdown title, nested body nodes and fold of the #{fold} fold state" do
+        document = MDExNative.parse_document!(@callout_fold_markdown, @options)
 
         assert %{
                  nodes: [
                    %Callout{
                      callout_type: "my-type",
                      metadata: "a&b",
-                     fold: ^fold,
+                     fold: @fold,
                      nodes: [
                        %CalloutTitle{
                          nodes: [
@@ -165,40 +231,70 @@ defmodule MDExNativeTest do
                    }
                  ]
                } = document
+      end
 
-        html =
-          ~s(<div class="callout" data-callout="my-type" data-callout-metadata="a&amp;b" data-callout-fold="#{fold}">\n) <>
-            "<div class=\"callout-title\">\n<strong>Title</strong>\n</div>\n" <>
-            "<div class=\"callout-content\">\n<p>Body</p>\n<ul>\n<li>item</li>\n</ul>\n</div>\n</div>"
+      test "to_html renders the callout of the #{fold} fold state from Markdown" do
+        assert MDExNative.to_html!(@callout_fold_markdown, @options) == @callout_fold_html
+      end
 
-        assert MDExNative.to_html!(markdown, @options) == html
-        assert MDExNative.to_html!(document, @options) == html
+      test "to_html renders the callout of the #{fold} fold state from the AST" do
+        document = MDExNative.parse_document!(@callout_fold_markdown, @options)
 
-        xml = MDExNative.to_xml!(markdown, @options)
-        assert xml =~ ~s(<callout type="my-type" metadata="a&amp;b" fold="#{fold}">)
+        assert MDExNative.to_html!(document, @options) == @callout_fold_html
+      end
+
+      test "to_xml writes the type, metadata, fold and title of the #{fold} fold state" do
+        xml = MDExNative.to_xml!(@callout_fold_markdown, @options)
+        assert xml =~ ~s(<callout type="my-type" metadata="a&amp;b" fold="#{@fold}">)
         assert xml =~ "<callout_title>"
-        assert MDExNative.to_xml!(document, @options) == xml
+      end
 
+      test "to_xml of the AST matches to_xml of the Markdown for the #{fold} fold state" do
+        document = MDExNative.parse_document!(@callout_fold_markdown, @options)
+        xml = MDExNative.to_xml!(@callout_fold_markdown, @options)
+
+        assert MDExNative.to_xml!(document, @options) == xml
+      end
+
+      test "to_markdown writes the type, metadata, fold marker and title of the #{fold} fold state" do
+        document = MDExNative.parse_document!(@callout_fold_markdown, @options)
         commonmark = MDExNative.to_markdown!(document, @options)
-        assert commonmark =~ "> [!my-type|a&b]#{marker} **Title**"
-        assert MDExNative.to_html!(commonmark, @options) == html
+
+        assert commonmark =~ "> [!my-type|a&b]#{@marker} **Title**"
+      end
+
+      test "the Markdown to_markdown writes renders the same HTML for the #{fold} fold state" do
+        document = MDExNative.parse_document!(@callout_fold_markdown, @options)
+        commonmark = MDExNative.to_markdown!(document, @options)
+
+        assert MDExNative.to_html!(commonmark, @options) == @callout_fold_html
       end
     end
 
-    test "defaults, opt-in behavior, and precedence over alerts" do
-      markdown = "> [!note]\n> Body"
-
+    test "parse_document reads a callout as a block quote by default" do
       assert %{nodes: [%MDEx.BlockQuote{}]} =
-               MDExNative.parse_document!(markdown)
+               MDExNative.parse_document!(@callout_markdown)
+    end
 
+    test "parse_document reads a callout without metadata, fold or title" do
       assert %{nodes: [%Callout{metadata: nil, fold: :none, nodes: [%Paragraph{}]}]} =
-               MDExNative.parse_document!(markdown, @options)
+               MDExNative.parse_document!(@callout_markdown, @options)
+    end
 
-      html = MDExNative.to_html!(markdown, @options)
+    test "to_html gives a callout without a title the name of its type" do
+      html = MDExNative.to_html!(@callout_markdown, @options)
       assert html =~ ~s(<div class="callout-title">Note</div>)
+    end
 
+    test "to_html renders a callout instead of an alert when alerts is also enabled" do
+      html = MDExNative.to_html!(@callout_markdown, @options)
       both = [extension: [ofm_callouts: true, alerts: true]]
-      assert MDExNative.to_html!(markdown, both) == html
+
+      assert MDExNative.to_html!(@callout_markdown, both) == html
+    end
+
+    test "parse_document reads a marker with a title on its line as an alert when alerts is also enabled" do
+      both = [extension: [ofm_callouts: true, alerts: true]]
 
       assert %{nodes: [%MDEx.Alert{title: "Title"}]} =
                MDExNative.parse_document!("> [!note]Title\n> Body", both)
@@ -207,10 +303,11 @@ defmodule MDExNativeTest do
 
   describe "Obsidian block IDs" do
     @options [extension: [ofm_block_ids: true]]
+    @block_ids_markdown "Some paragraph ^abc-1\n\n- item ^Up\n"
+    @block_ids_html ~s(<p id="^abc-1">Some paragraph </p>\n<ul>\n<li id="^Up">item </li>\n</ul>)
 
-    test "label the block they end and round-trip through the AST" do
-      markdown = "Some paragraph ^abc-1\n\n- item ^Up\n"
-      document = MDExNative.parse_document!(markdown, @options)
+    test "parse_document places a block ID at the end of the block it labels" do
+      document = MDExNative.parse_document!(@block_ids_markdown, @options)
 
       assert %{
                nodes: [
@@ -229,16 +326,34 @@ defmodule MDExNativeTest do
                  }
                ]
              } = document
+    end
 
-      html = ~s(<p id="^abc-1">Some paragraph </p>\n<ul>\n<li id="^Up">item </li>\n</ul>)
-      assert MDExNative.to_html!(markdown, @options) == html
-      assert MDExNative.to_html!(document, @options) == html
-      assert MDExNative.to_markdown!(document, @options) == String.trim_trailing(markdown, "\n")
+    test "to_html renders a block ID of Markdown as the id of the block it labels" do
+      assert MDExNative.to_html!(@block_ids_markdown, @options) == @block_ids_html
+    end
+
+    test "to_html renders a block ID of the AST as the id of the block it labels" do
+      document = MDExNative.parse_document!(@block_ids_markdown, @options)
+
+      assert MDExNative.to_html!(document, @options) == @block_ids_html
+    end
+
+    test "to_markdown writes the block IDs of the AST back" do
+      document = MDExNative.parse_document!(@block_ids_markdown, @options)
+
+      assert MDExNative.to_markdown!(document, @options) ==
+               String.trim_trailing(@block_ids_markdown, "\n")
+    end
+
+    test "to_xml writes a block ID as a block_id element" do
+      document = MDExNative.parse_document!(@block_ids_markdown, @options)
 
       assert MDExNative.to_xml!(document, @options) =~
                ~s(<block_id name="abc-1" />)
+    end
 
-      assert MDExNative.to_html!(markdown) ==
+    test "to_html leaves block ID syntax as text by default" do
+      assert MDExNative.to_html!(@block_ids_markdown) ==
                "<p>Some paragraph ^abc-1</p>\n<ul>\n<li>item ^Up</li>\n</ul>"
     end
   end
@@ -294,8 +409,7 @@ defmodule MDExNativeTest do
              } = MDExNative.parse_document!(@grid_table, @options)
     end
 
-    test "render to HTML from Markdown and from the AST, and back to CommonMark" do
-      document = MDExNative.parse_document!(@grid_table, @options)
+    test "to_html renders the head, the spans and the foot of Markdown without column widths" do
       html = MDExNative.to_html!(@grid_table, @options)
 
       assert html =~
@@ -304,12 +418,24 @@ defmodule MDExNativeTest do
       assert html =~ ~s(<td rowspan="2" align="right">d\nd\nd</td>)
       assert html =~ ~s(<tfoot>\n<tr>\n<td colspan="2" align="left">f</td>\n</tr>\n</tfoot>)
       refute html =~ "<colgroup>"
+    end
+
+    test "to_html of the AST matches to_html of the Markdown" do
+      document = MDExNative.parse_document!(@grid_table, @options)
+      html = MDExNative.to_html!(@grid_table, @options)
 
       assert MDExNative.to_html!(document, @options) == html
+    end
+
+    test "the Markdown to_markdown writes renders the same HTML" do
+      document = MDExNative.parse_document!(@grid_table, @options)
+      html = MDExNative.to_html!(@grid_table, @options)
 
       commonmark = MDExNative.to_markdown!(document, @options)
       assert MDExNative.to_html!(commonmark, @options) == html
+    end
 
+    test "writes column widths in percent with grid_table_widths" do
       assert MDExNative.to_html!(@grid_table,
                extension: [grid_table: true],
                render: [grid_table_widths: true]
@@ -317,21 +443,30 @@ defmodule MDExNativeTest do
                ~s(<colgroup>\n<col style="width:33.33%" />\n<col style="width:66.67%" />\n</colgroup>)
     end
 
-    test "writes column widths in the grid_table_width_unit" do
-      render = fn render ->
-        MDExNative.to_html!(@grid_table,
-          extension: [grid_table: true],
-          render: render
-        )
-      end
-
-      assert render.(grid_table_widths: true, grid_table_width_unit: :ch) =~
+    test "writes column widths in ch with grid_table_width_unit: :ch" do
+      assert MDExNative.to_html!(@grid_table,
+               extension: [grid_table: true],
+               render: [grid_table_widths: true, grid_table_width_unit: :ch]
+             ) =~
                ~s(<colgroup>\n<col style="width:3ch" />\n<col style="width:6ch" />\n</colgroup>)
+    end
 
-      assert render.(grid_table_widths: true, grid_table_width_unit: :percent) ==
-               render.(grid_table_widths: true)
+    test "grid_table_width_unit: :percent is the default unit" do
+      assert MDExNative.to_html!(@grid_table,
+               extension: [grid_table: true],
+               render: [grid_table_widths: true, grid_table_width_unit: :percent]
+             ) ==
+               MDExNative.to_html!(@grid_table,
+                 extension: [grid_table: true],
+                 render: [grid_table_widths: true]
+               )
+    end
 
-      refute render.(grid_table_width_unit: :ch) =~ "<colgroup>"
+    test "grid_table_width_unit writes no column widths without grid_table_widths" do
+      refute MDExNative.to_html!(@grid_table,
+               extension: [grid_table: true],
+               render: [grid_table_width_unit: :ch]
+             ) =~ "<colgroup>"
     end
 
     test "is opt-in" do
@@ -341,12 +476,22 @@ defmodule MDExNativeTest do
 
   describe "link reference definitions" do
     @markdown "[Foo  Bar]: https://x.com \"T\"\n\n[foo bar]\n"
+    @nested_definitions_markdown "> [a\\]b]: /u 'q\"t'\n\n- [c]: /v\n"
+    @built_definitions_document %{
+      sourcepos: %MDEx.Sourcepos{},
+      nodes: [
+        %LinkReferenceDefinition{label: "  Foo\n  Bar ", url: "/new", title: "T"},
+        %Paragraph{
+          nodes: [%Link{url: "/old", title: "", nodes: [%Text{literal: "foo bar"}]}]
+        }
+      ]
+    }
 
     test "are consumed by default" do
       assert %{nodes: [%Paragraph{}]} = MDExNative.parse_document!(@markdown)
     end
 
-    test "stay in the AST with leave_link_reference_definitions and round-trip" do
+    test "stay in the AST with leave_link_reference_definitions" do
       options = [parse: [leave_link_reference_definitions: true]]
       document = MDExNative.parse_document!(@markdown, options)
 
@@ -361,16 +506,25 @@ defmodule MDExNativeTest do
                  %Paragraph{}
                ]
              } = document
+    end
+
+    test "that stay in the AST resolve their links in to_html" do
+      options = [parse: [leave_link_reference_definitions: true]]
+      document = MDExNative.parse_document!(@markdown, options)
 
       assert MDExNative.to_html!(document, options) ==
                ~s(<p><a href="https://x.com" title="T">foo bar</a></p>)
+    end
+
+    test "that stay in the AST are written back by to_markdown with their resolved links" do
+      options = [parse: [leave_link_reference_definitions: true]]
+      document = MDExNative.parse_document!(@markdown, options)
 
       assert MDExNative.to_markdown!(document, options) ==
                ~s{[Foo Bar]: https://x.com "T"\n\n[foo bar](https://x.com "T")}
     end
 
     test "stay in block quotes and list items with the label as written" do
-      markdown = "> [a\\]b]: /u 'q\"t'\n\n- [c]: /v\n"
       options = [parse: [leave_link_reference_definitions: true]]
 
       assert %{
@@ -382,30 +536,29 @@ defmodule MDExNativeTest do
                    nodes: [%ListItem{nodes: [%LinkReferenceDefinition{label: "c"}]}]
                  }
                ]
-             } = document = MDExNative.parse_document!(markdown, options)
+             } = MDExNative.parse_document!(@nested_definitions_markdown, options)
+    end
+
+    test "in block quotes and list items are written back by to_markdown with the label as written" do
+      options = [parse: [leave_link_reference_definitions: true]]
+      document = MDExNative.parse_document!(@nested_definitions_markdown, options)
 
       assert MDExNative.to_markdown!(document, options) ==
                ~s(> [a\\]b]: /u "q\\"t"\n\n- [c]: /v)
     end
 
-    test "built in Elixir write a normalized label and leave resolved links alone" do
-      document = %{
-        sourcepos: %MDEx.Sourcepos{},
-        nodes: [
-          %LinkReferenceDefinition{label: "  Foo\n  Bar ", url: "/new", title: "T"},
-          %Paragraph{
-            nodes: [%Link{url: "/old", title: "", nodes: [%Text{literal: "foo bar"}]}]
-          }
-        ]
-      }
-
-      assert MDExNative.to_html!(document) ==
+    test "built in Elixir leave the resolved links of to_html alone" do
+      assert MDExNative.to_html!(@built_definitions_document) ==
                ~s(<p><a href="/old">foo bar</a></p>)
+    end
 
-      assert MDExNative.to_markdown!(document) ==
+    test "built in Elixir write a normalized label and leave resolved links alone in to_markdown" do
+      assert MDExNative.to_markdown!(@built_definitions_document) ==
                ~s{[Foo Bar]: /new "T"\n\n[foo bar](/old)}
+    end
 
-      assert MDExNative.to_xml!(document) =~
+    test "built in Elixir write a normalized label in to_xml" do
+      assert MDExNative.to_xml!(@built_definitions_document) =~
                ~s(<link_reference_definition label="Foo Bar" destination="/new" title="T" />)
     end
   end
@@ -413,9 +566,11 @@ defmodule MDExNativeTest do
   describe "math blocks" do
     @options [extension: [math_dollars: true, math_dollars_block: true]]
 
-    test "parse lines between $$ fences as display math and round-trip through the AST" do
-      markdown = "$$\nx = *1*\n\ny\n$$\n"
-      document = MDExNative.parse_document!(markdown, @options)
+    @math_markdown "$$\nx = *1*\n\ny\n$$\n"
+    @math_html ~s(<div data-math-style="display">\nx = *1*\n\ny\n</div>)
+
+    test "parse lines between $$ fences as display math" do
+      document = MDExNative.parse_document!(@math_markdown, @options)
 
       assert %{
                nodes: [
@@ -427,11 +582,23 @@ defmodule MDExNativeTest do
                  }
                ]
              } = document
+    end
 
-      html = ~s(<div data-math-style="display">\nx = *1*\n\ny\n</div>)
-      assert MDExNative.to_html!(markdown, @options) == html
-      assert MDExNative.to_html!(document, @options) == html
-      assert MDExNative.to_markdown!(document, @options) == String.trim_trailing(markdown, "\n")
+    test "render from Markdown as display math in to_html" do
+      assert MDExNative.to_html!(@math_markdown, @options) == @math_html
+    end
+
+    test "render from the AST as display math in to_html" do
+      document = MDExNative.parse_document!(@math_markdown, @options)
+
+      assert MDExNative.to_html!(document, @options) == @math_html
+    end
+
+    test "are written back between $$ fences by to_markdown" do
+      document = MDExNative.parse_document!(@math_markdown, @options)
+
+      assert MDExNative.to_markdown!(document, @options) ==
+               String.trim_trailing(@math_markdown, "\n")
     end
 
     test "run to the end of the document when unclosed" do
@@ -447,103 +614,269 @@ defmodule MDExNativeTest do
     end
   end
 
-  test "a nested MDEx.Document renders in place of it, and a nested bare map returns DecodeError" do
-    paragraph = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "inner"}]}
-    heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "t"}]}
-    nested = %{__struct__: MDEx.Document, nodes: [paragraph], sourcepos: %MDEx.Sourcepos{}}
-    document = %{nodes: [heading, nested], sourcepos: %MDEx.Sourcepos{}}
-    bare = %{document | nodes: [heading, %{nodes: [paragraph], sourcepos: %MDEx.Sourcepos{}}]}
+  describe "nested documents" do
+    setup do
+      paragraph = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "inner"}]}
+      heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "t"}]}
+      nested = %{__struct__: MDEx.Document, nodes: [paragraph], sourcepos: %MDEx.Sourcepos{}}
+      document = %{nodes: [heading, nested], sourcepos: %MDEx.Sourcepos{}}
+      bare = %{document | nodes: [heading, %{nodes: [paragraph], sourcepos: %MDEx.Sourcepos{}}]}
 
-    assert MDExNative.to_html(document, []) == {:ok, "<h1>t</h1>\n<p>inner</p>"}
-    assert MDExNative.to_markdown(document, []) == {:ok, "# t\n\ninner"}
+      %{document: document, bare: bare}
+    end
 
-    assert MDExNative.to_xml(document, []) ==
-             {:ok,
-              "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">t</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <text xml:space=\"preserve\">inner</text>\n    </paragraph>\n  </document>\n</document>"}
+    test "to_html renders a nested MDEx.Document in place of it", %{document: document} do
+      assert MDExNative.to_html(document, []) == {:ok, "<h1>t</h1>\n<p>inner</p>"}
+    end
 
-    for function <- [:to_html, :to_xml, :to_markdown] do
-      assert {:error, %MDEx.DecodeError{}} = apply(MDExNative, function, [bare, []])
+    test "to_markdown renders a nested MDEx.Document in place of it", %{document: document} do
+      assert MDExNative.to_markdown(document, []) == {:ok, "# t\n\ninner"}
+    end
+
+    test "to_xml writes a nested MDEx.Document as a nested document element", %{
+      document: document
+    } do
+      assert MDExNative.to_xml(document, []) ==
+               {:ok,
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">t</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <text xml:space=\"preserve\">inner</text>\n    </paragraph>\n  </document>\n</document>"}
+    end
+
+    test "to_html of a nested bare map returns DecodeError", %{bare: bare} do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_html(bare, [])
+    end
+
+    test "to_xml of a nested bare map returns DecodeError", %{bare: bare} do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_xml(bare, [])
+    end
+
+    test "to_markdown of a nested bare map returns DecodeError", %{bare: bare} do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown(bare, [])
     end
   end
 
   describe "invalid input" do
-    test "returns an error for Markdown that isn't valid UTF-8" do
-      for fun <- [:parse_document, :to_html, :to_xml] do
-        assert {:error, %MDEx.InvalidInputError{}} =
-                 apply(MDExNative, fun, [<<255, ?a>>, []])
+    @render_functions [
+      {"to_html", &MDExNative.to_html/2},
+      {"to_xml", &MDExNative.to_xml/2},
+      {"to_markdown", &MDExNative.to_markdown/2}
+    ]
+
+    @undecodable_roots [
+      {"a heading of level -1",
+       %{
+         sourcepos: %MDEx.Sourcepos{},
+         nodes: [%Heading{nodes: [%Text{literal: "x"}], level: -1}]
+       }},
+      {"a root without a sourcepos", %{nodes: [%Paragraph{nodes: [%Text{literal: "x"}]}]}}
+    ]
+
+    @wrapped_heading %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+    @wrapped_paragraph %Paragraph{nodes: [%Text{literal: "text"}]}
+
+    @wrapped_sources [
+      {"a node", @wrapped_heading},
+      {"a list of nodes", [@wrapped_heading, @wrapped_paragraph]},
+      {"a text node", %Text{literal: "a"}}
+    ]
+
+    @wrapped_options [
+      {"without options", []},
+      {"with render.sourcepos", [render: [sourcepos: true]]}
+    ]
+
+    test "parse_document returns an error for Markdown that isn't valid UTF-8" do
+      assert {:error, %MDEx.InvalidInputError{}} = MDExNative.parse_document(<<255, ?a>>, [])
+    end
+
+    test "to_html returns an error for Markdown that isn't valid UTF-8" do
+      assert {:error, %MDEx.InvalidInputError{}} = MDExNative.to_html(<<255, ?a>>, [])
+    end
+
+    test "to_xml returns an error for Markdown that isn't valid UTF-8" do
+      assert {:error, %MDEx.InvalidInputError{}} = MDExNative.to_xml(<<255, ?a>>, [])
+    end
+
+    for {fun_name, fun} <- @render_functions,
+        {root_name, root} <- @undecodable_roots do
+      @fun fun
+      @root root
+
+      test "#{fun_name} returns an error for a document it cannot decode: #{root_name}" do
+        assert {:error, %MDEx.DecodeError{}} = @fun.(@root, [])
       end
     end
 
-    test "returns an error for a document it cannot decode" do
-      document = %{
-        sourcepos: %MDEx.Sourcepos{},
-        nodes: [%Heading{nodes: [%Text{literal: "x"}], level: -1}]
-      }
+    for {source_name, source} <- @wrapped_sources,
+        {fun_name, fun} <- @render_functions,
+        {options_name, options} <- @wrapped_options do
+      @source source
+      @fun fun
+      @wrapped_option_set options
 
-      for fun <- [:to_html, :to_xml, :to_markdown],
-          root <- [document, %{nodes: [%Paragraph{nodes: [%Text{literal: "x"}]}]}] do
-        assert {:error, %MDEx.DecodeError{}} =
-                 apply(MDExNative, fun, [root, []])
+      test "#{fun_name} renders #{source_name} #{options_name} as a document that holds it" do
+        document = %{nodes: List.wrap(@source), sourcepos: %MDEx.Sourcepos{}}
+
+        assert @fun.(@source, @wrapped_option_set) == @fun.(document, @wrapped_option_set)
       end
     end
 
-    test "renders a node or a non-empty list of nodes as a document that holds them" do
+    test "to_html without options renders a node as a document that holds it" do
       heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
-      paragraph = %Paragraph{nodes: [%Text{literal: "text"}]}
-
-      for source <- [heading, [heading, paragraph], %Text{literal: "a"}],
-          fun <- [:to_html, :to_xml, :to_markdown],
-          options <- [[], [render: [sourcepos: true]]] do
-        document = %{nodes: List.wrap(source), sourcepos: %MDEx.Sourcepos{}}
-
-        assert apply(MDExNative, fun, [source, options]) ==
-                 apply(MDExNative, fun, [document, options])
-      end
 
       assert MDExNative.to_html(heading) == {:ok, "<h1>Hi</h1>"}
+    end
 
-      for fun <- [:to_html, :to_xml, :to_markdown] do
-        for source <- [[], %URI{}] do
-          assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: ^source}} =
-                   apply(MDExNative, fun, [source, []])
-        end
+    for {fun_name, fun} <- @render_functions,
+        {source_name, source} <- [{"an empty list", []}, {"a struct that is not a node", %URI{}}] do
+      @fun fun
+      @source source
 
-        assert {:error, %MDEx.DecodeError{}} = apply(MDExNative, fun, [%{a: 1}, []])
+      test "#{fun_name} returns InvalidInputError for #{source_name}" do
+        source = @source
+
+        assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: ^source}} =
+                 @fun.(source, [])
       end
     end
 
-    test "returns invalid options and a source of the wrong type as errors, which the bang functions raise" do
+    test "to_html returns DecodeError for a map that is not a node" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_html(%{a: 1}, [])
+    end
+
+    test "to_xml returns DecodeError for a map that is not a node" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_xml(%{a: 1}, [])
+    end
+
+    test "to_markdown returns DecodeError for a map that is not a node" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown(%{a: 1}, [])
+    end
+  end
+
+  describe "a source of the wrong type and invalid options" do
+    setup do
       {:ok, document} = MDExNative.parse_document("# Hi")
 
-      calls = [
-        {:parse_document, [document, []], {:invalid_type, document}},
-        {:to_html, [123, []], {:invalid_type, 123}},
-        {:to_xml, [nil, []], {:invalid_type, nil}},
-        {:to_markdown, ["# Hi", []], {:invalid_type, "# Hi"}},
-        {:parse_document, ["# Hi", [extension: [nope: true]]], :options},
-        {:to_html, ["# Hi", :x], :options},
-        {:to_xml, [123, [render: [unsafe: 1]]], :options},
-        {:to_markdown, [document, [nope: true]], :options},
-        {:validate_options, [[extension: [nope: true]]], :options}
-      ]
+      %{document: document}
+    end
 
-      for {fun, args, expected} <- calls do
-        result = apply(MDExNative, fun, args)
+    test "parse_document of a document returns InvalidInputError", %{document: document} do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: ^document}} =
+               MDExNative.parse_document(document, [])
+    end
 
-        case expected do
-          {:invalid_type, found} ->
-            assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: ^found}} =
-                     result
+    test "to_html of an integer returns InvalidInputError" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: 123}} =
+               MDExNative.to_html(123, [])
+    end
 
-          :options ->
-            assert {:error, %NimbleOptions.ValidationError{}} = result
-        end
+    test "to_xml of nil returns InvalidInputError" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: nil}} =
+               MDExNative.to_xml(nil, [])
+    end
 
-        {:error, exception} = result
+    test "to_markdown of Markdown returns InvalidInputError" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: "# Hi"}} =
+               MDExNative.to_markdown("# Hi", [])
+    end
 
-        assert_raise exception.__struct__, Exception.message(exception), fn ->
-          apply(MDExNative, :"#{fun}!", args)
-        end
+    test "parse_document with an unknown extension option returns NimbleOptions.ValidationError" do
+      assert {:error, %NimbleOptions.ValidationError{}} =
+               MDExNative.parse_document("# Hi", extension: [nope: true])
+    end
+
+    test "to_html with options that are not a keyword list returns NimbleOptions.ValidationError" do
+      assert {:error, %NimbleOptions.ValidationError{}} = MDExNative.to_html("# Hi", :x)
+    end
+
+    test "to_xml of an integer with an invalid render option returns NimbleOptions.ValidationError" do
+      assert {:error, %NimbleOptions.ValidationError{}} =
+               MDExNative.to_xml(123, render: [unsafe: 1])
+    end
+
+    test "to_markdown with an unknown top-level option returns NimbleOptions.ValidationError",
+         %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{}} =
+               MDExNative.to_markdown(document, nope: true)
+    end
+
+    test "validate_options with an unknown extension option returns NimbleOptions.ValidationError" do
+      assert {:error, %NimbleOptions.ValidationError{}} =
+               MDExNative.validate_options(extension: [nope: true])
+    end
+
+    test "parse_document! of a document raises the error parse_document returns", %{
+      document: document
+    } do
+      {:error, exception} = MDExNative.parse_document(document, [])
+
+      assert_raise exception.__struct__, Exception.message(exception), fn ->
+        MDExNative.parse_document!(document, [])
+      end
+    end
+
+    test "to_html! of an integer raises the error to_html returns" do
+      {:error, exception} = MDExNative.to_html(123, [])
+
+      assert_raise exception.__struct__, Exception.message(exception), fn ->
+        MDExNative.to_html!(123, [])
+      end
+    end
+
+    test "to_xml! of nil raises the error to_xml returns" do
+      {:error, exception} = MDExNative.to_xml(nil, [])
+
+      assert_raise exception.__struct__, Exception.message(exception), fn ->
+        MDExNative.to_xml!(nil, [])
+      end
+    end
+
+    test "to_markdown! of Markdown raises the error to_markdown returns" do
+      {:error, exception} = MDExNative.to_markdown("# Hi", [])
+
+      assert_raise exception.__struct__, Exception.message(exception), fn ->
+        MDExNative.to_markdown!("# Hi", [])
+      end
+    end
+
+    test "parse_document! with an unknown extension option raises the error parse_document returns" do
+      {:error, exception} = MDExNative.parse_document("# Hi", extension: [nope: true])
+
+      assert_raise exception.__struct__, Exception.message(exception), fn ->
+        MDExNative.parse_document!("# Hi", extension: [nope: true])
+      end
+    end
+
+    test "to_html! with options that are not a keyword list raises the error to_html returns" do
+      {:error, exception} = MDExNative.to_html("# Hi", :x)
+
+      assert_raise exception.__struct__, Exception.message(exception), fn ->
+        MDExNative.to_html!("# Hi", :x)
+      end
+    end
+
+    test "to_xml! of an integer with an invalid render option raises the error to_xml returns" do
+      {:error, exception} = MDExNative.to_xml(123, render: [unsafe: 1])
+
+      assert_raise exception.__struct__, Exception.message(exception), fn ->
+        MDExNative.to_xml!(123, render: [unsafe: 1])
+      end
+    end
+
+    test "to_markdown! with an unknown top-level option raises the error to_markdown returns", %{
+      document: document
+    } do
+      {:error, exception} = MDExNative.to_markdown(document, nope: true)
+
+      assert_raise exception.__struct__, Exception.message(exception), fn ->
+        MDExNative.to_markdown!(document, nope: true)
+      end
+    end
+
+    test "validate_options! with an unknown extension option raises the error validate_options returns" do
+      {:error, exception} = MDExNative.validate_options(extension: [nope: true])
+
+      assert_raise exception.__struct__, Exception.message(exception), fn ->
+        MDExNative.validate_options!(extension: [nope: true])
       end
     end
   end
@@ -821,22 +1154,26 @@ defmodule MDExNativeTest do
   end
 
   describe "heading levels" do
-    test "renders levels 1 to 6" do
-      for level <- 1..6 do
+    for level <- 1..6 do
+      @level level
+
+      test "renders level #{level}" do
         document = %{
           sourcepos: %MDEx.Sourcepos{},
-          nodes: [%Heading{nodes: [%Text{literal: "x"}], level: level}]
+          nodes: [%Heading{nodes: [%Text{literal: "x"}], level: @level}]
         }
 
-        assert MDExNative.to_html!(document) == "<h#{level}>x</h#{level}>"
+        assert MDExNative.to_html!(document) == "<h#{@level}>x</h#{@level}>"
       end
     end
 
-    test "rejects levels outside 1 to 6 instead of truncating them" do
-      for level <- [0, 7, 300, -1] do
+    for level <- [0, 7, 300, -1] do
+      @level level
+
+      test "rejects level #{level} instead of truncating it" do
         document = %{
           sourcepos: %MDEx.Sourcepos{},
-          nodes: [%Heading{nodes: [%Text{literal: "x"}], level: level}]
+          nodes: [%Heading{nodes: [%Text{literal: "x"}], level: @level}]
         }
 
         assert {:error, %MDEx.DecodeError{}} =
@@ -848,85 +1185,174 @@ defmodule MDExNativeTest do
   describe "parse time limit" do
     @slow_markdown String.duplicate("a *b* [c](d) ", 50_000)
 
-    test "a parse past its time limit returns an error without partial output" do
-      for function <- [:parse_document, :to_html, :to_xml] do
-        assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1} = error} =
-                 apply(MDExNative, function, [@slow_markdown, [budget: [parse_time: 1]]])
+    test "parse_document past its time limit returns an error without partial output" do
+      assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1} = error} =
+               MDExNative.parse_document(@slow_markdown, budget: [parse_time: 1])
 
-        assert Exception.message(error) == "Markdown parsing exceeded its 1 ms time limit"
+      assert Exception.message(error) == "Markdown parsing exceeded its 1 ms time limit"
+    end
 
-        assert_raise MDEx.ParseTimeExceededError, fn ->
-          apply(MDExNative, :"#{function}!", [@slow_markdown, [budget: [parse_time: 1]]])
-        end
+    test "to_html past its time limit returns an error without partial output" do
+      assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1} = error} =
+               MDExNative.to_html(@slow_markdown, budget: [parse_time: 1])
+
+      assert Exception.message(error) == "Markdown parsing exceeded its 1 ms time limit"
+    end
+
+    test "to_xml past its time limit returns an error without partial output" do
+      assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1} = error} =
+               MDExNative.to_xml(@slow_markdown, budget: [parse_time: 1])
+
+      assert Exception.message(error) == "Markdown parsing exceeded its 1 ms time limit"
+    end
+
+    test "parse_document! raises for a parse past its time limit" do
+      assert_raise MDEx.ParseTimeExceededError, fn ->
+        MDExNative.parse_document!(@slow_markdown, budget: [parse_time: 1])
       end
     end
 
-    test "zero, nil, and a generous limit leave the output unchanged" do
+    test "to_html! raises for a parse past its time limit" do
+      assert_raise MDEx.ParseTimeExceededError, fn ->
+        MDExNative.to_html!(@slow_markdown, budget: [parse_time: 1])
+      end
+    end
+
+    test "to_xml! raises for a parse past its time limit" do
+      assert_raise MDEx.ParseTimeExceededError, fn ->
+        MDExNative.to_xml!(@slow_markdown, budget: [parse_time: 1])
+      end
+    end
+
+    test "parse_time: 0 leaves the output unchanged" do
       {:ok, html} = MDExNative.to_html(@slow_markdown)
 
-      for budget <- [
-            [parse_time: 0],
-            [parse_time: 60_000],
-            [parse_time: nil],
-            nil
-          ] do
-        assert MDExNative.to_html(@slow_markdown, budget: budget) == {:ok, html}
-      end
+      assert MDExNative.to_html(@slow_markdown, budget: [parse_time: 0]) == {:ok, html}
     end
 
-    test "rejects a parse time that is not a non-negative integer" do
-      for parse_time <- [-1, 1.5, "1000"] do
-        assert {:error, %NimbleOptions.ValidationError{keys_path: [:budget], key: :parse_time}} =
-                 MDExNative.to_html("# Hi", budget: [parse_time: parse_time])
-      end
+    test "a generous parse_time leaves the output unchanged" do
+      {:ok, html} = MDExNative.to_html(@slow_markdown)
+
+      assert MDExNative.to_html(@slow_markdown, budget: [parse_time: 60_000]) == {:ok, html}
     end
 
-    test "rejects a budget that is not a keyword list" do
-      for budget <- [1_000, "1000", :fast] do
-        assert {:error, %NimbleOptions.ValidationError{key: :budget}} =
-                 MDExNative.to_html("# Hi", budget: budget)
-      end
+    test "parse_time: nil leaves the output unchanged" do
+      {:ok, html} = MDExNative.to_html(@slow_markdown)
+
+      assert MDExNative.to_html(@slow_markdown, budget: [parse_time: nil]) == {:ok, html}
+    end
+
+    test "budget: nil leaves the output unchanged" do
+      {:ok, html} = MDExNative.to_html(@slow_markdown)
+
+      assert MDExNative.to_html(@slow_markdown, budget: nil) == {:ok, html}
+    end
+
+    test "rejects a negative parse time" do
+      assert {:error, %NimbleOptions.ValidationError{keys_path: [:budget], key: :parse_time}} =
+               MDExNative.to_html("# Hi", budget: [parse_time: -1])
+    end
+
+    test "rejects a float parse time" do
+      assert {:error, %NimbleOptions.ValidationError{keys_path: [:budget], key: :parse_time}} =
+               MDExNative.to_html("# Hi", budget: [parse_time: 1.5])
+    end
+
+    test "rejects a string parse time" do
+      assert {:error, %NimbleOptions.ValidationError{keys_path: [:budget], key: :parse_time}} =
+               MDExNative.to_html("# Hi", budget: [parse_time: "1000"])
+    end
+
+    test "rejects an integer budget" do
+      assert {:error, %NimbleOptions.ValidationError{key: :budget}} =
+               MDExNative.to_html("# Hi", budget: 1_000)
+    end
+
+    test "rejects a string budget" do
+      assert {:error, %NimbleOptions.ValidationError{key: :budget}} =
+               MDExNative.to_html("# Hi", budget: "1000")
+    end
+
+    test "rejects an atom budget" do
+      assert {:error, %NimbleOptions.ValidationError{key: :budget}} =
+               MDExNative.to_html("# Hi", budget: :fast)
     end
   end
 
   describe "parse memory limit" do
     @large_markdown String.duplicate("a *b* [c](d) ", 50_000)
 
-    test "a parse past its memory limit returns an error without partial output" do
-      for function <- [:parse_document, :to_html, :to_xml] do
-        assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000} = error} =
-                 apply(MDExNative, function, [
-                   @large_markdown,
-                   [budget: [parse_memory: 1_000]]
-                 ])
+    test "parse_document past its memory limit returns an error without partial output" do
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000} = error} =
+               MDExNative.parse_document(@large_markdown, budget: [parse_memory: 1_000])
 
-        assert Exception.message(error) ==
-                 "Markdown parsing exceeded its 1000 byte memory limit"
+      assert Exception.message(error) ==
+               "Markdown parsing exceeded its 1000 byte memory limit"
+    end
 
-        assert_raise MDEx.ParseMemoryExceededError, fn ->
-          apply(MDExNative, :"#{function}!", [
-            @large_markdown,
-            [budget: [parse_memory: 1_000]]
-          ])
-        end
+    test "to_html past its memory limit returns an error without partial output" do
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000} = error} =
+               MDExNative.to_html(@large_markdown, budget: [parse_memory: 1_000])
+
+      assert Exception.message(error) ==
+               "Markdown parsing exceeded its 1000 byte memory limit"
+    end
+
+    test "to_xml past its memory limit returns an error without partial output" do
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000} = error} =
+               MDExNative.to_xml(@large_markdown, budget: [parse_memory: 1_000])
+
+      assert Exception.message(error) ==
+               "Markdown parsing exceeded its 1000 byte memory limit"
+    end
+
+    test "parse_document! raises for a parse past its memory limit" do
+      assert_raise MDEx.ParseMemoryExceededError, fn ->
+        MDExNative.parse_document!(@large_markdown, budget: [parse_memory: 1_000])
       end
     end
 
-    test "zero, nil, and a generous memory limit leave the output unchanged" do
+    test "to_html! raises for a parse past its memory limit" do
+      assert_raise MDEx.ParseMemoryExceededError, fn ->
+        MDExNative.to_html!(@large_markdown, budget: [parse_memory: 1_000])
+      end
+    end
+
+    test "to_xml! raises for a parse past its memory limit" do
+      assert_raise MDEx.ParseMemoryExceededError, fn ->
+        MDExNative.to_xml!(@large_markdown, budget: [parse_memory: 1_000])
+      end
+    end
+
+    test "parse_memory: 0 leaves the output unchanged" do
       {:ok, html} = MDExNative.to_html(@large_markdown)
 
-      for budget <- [[parse_memory: 0], [parse_memory: 1_000_000_000], [parse_memory: nil]] do
-        assert MDExNative.to_html(@large_markdown, budget: budget) ==
-                 {:ok, html}
-      end
+      assert MDExNative.to_html(@large_markdown, budget: [parse_memory: 0]) ==
+               {:ok, html}
     end
 
-    test "reports whichever limit the parse exceeded" do
+    test "a generous parse_memory leaves the output unchanged" do
+      {:ok, html} = MDExNative.to_html(@large_markdown)
+
+      assert MDExNative.to_html(@large_markdown, budget: [parse_memory: 1_000_000_000]) ==
+               {:ok, html}
+    end
+
+    test "parse_memory: nil leaves the output unchanged" do
+      {:ok, html} = MDExNative.to_html(@large_markdown)
+
+      assert MDExNative.to_html(@large_markdown, budget: [parse_memory: nil]) ==
+               {:ok, html}
+    end
+
+    test "reports the memory limit when the parse exceeds only the memory limit" do
       assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000}} =
                MDExNative.to_html(@large_markdown,
                  budget: [parse_time: 60_000, parse_memory: 1_000]
                )
+    end
 
+    test "reports the time limit when the parse exceeds only the time limit" do
       assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1}} =
                MDExNative.to_html(@large_markdown,
                  budget: [parse_time: 1, parse_memory: 1_000_000_000]
@@ -940,22 +1366,37 @@ defmodule MDExNativeTest do
                MDExNative.parse_document(markdown, budget: [parse_memory: 65_536])
     end
 
-    test "rejects a memory limit that is not a non-negative integer" do
-      for parse_memory <- [-1, 1.5, "1000"] do
-        assert {:error, %NimbleOptions.ValidationError{keys_path: [:budget], key: :parse_memory}} =
-                 MDExNative.to_html("# Hi", budget: [parse_memory: parse_memory])
-      end
+    test "rejects a negative memory limit" do
+      assert {:error, %NimbleOptions.ValidationError{keys_path: [:budget], key: :parse_memory}} =
+               MDExNative.to_html("# Hi", budget: [parse_memory: -1])
+    end
+
+    test "rejects a float memory limit" do
+      assert {:error, %NimbleOptions.ValidationError{keys_path: [:budget], key: :parse_memory}} =
+               MDExNative.to_html("# Hi", budget: [parse_memory: 1.5])
+    end
+
+    test "rejects a string memory limit" do
+      assert {:error, %NimbleOptions.ValidationError{keys_path: [:budget], key: :parse_memory}} =
+               MDExNative.to_html("# Hi", budget: [parse_memory: "1000"])
     end
   end
 
   describe "wikilink embeds" do
-    test "preserves embed flags and both title conventions through all renderers" do
-      for {option, target} <- [
-            wikilinks_title_after_pipe: "page|Label",
-            wikilinks_title_before_pipe: "Label|page"
-          ] do
-        options = [extension: [{option, true}]]
-        markdown = "![[#{target}]] [[#{target}]]"
+    @wikilink_conventions [
+      wikilinks_title_after_pipe: "page|Label",
+      wikilinks_title_before_pipe: "Label|page"
+    ]
+
+    @wikilink_html ~s(<p><a href="page" data-wikilink="true">Label</a> <a href="page" data-wikilink="true">Label</a></p>)
+
+    for {option, target} <- @wikilink_conventions do
+      @option option
+      @target target
+
+      test "parse_document keeps the embed flag and the label with #{option}" do
+        options = [extension: [{@option, true}]]
+        markdown = "![[#{@target}]] [[#{@target}]]"
         document = MDExNative.parse_document!(markdown, options)
 
         assert %{
@@ -969,59 +1410,108 @@ defmodule MDExNativeTest do
                    }
                  ]
                } = document
+      end
 
-        html =
-          ~s(<p><a href="page" data-wikilink="true">Label</a> <a href="page" data-wikilink="true">Label</a></p>)
+      test "to_html renders the embeds of Markdown as links with #{option}" do
+        options = [extension: [{@option, true}]]
+        markdown = "![[#{@target}]] [[#{@target}]]"
 
-        assert MDExNative.to_html!(markdown, options) == html
-        assert MDExNative.to_html!(document, options) == html
+        assert MDExNative.to_html!(markdown, options) == @wikilink_html
+      end
+
+      test "to_html renders the embeds of the AST as links with #{option}" do
+        options = [extension: [{@option, true}]]
+        markdown = "![[#{@target}]] [[#{@target}]]"
+        document = MDExNative.parse_document!(markdown, options)
+
+        assert MDExNative.to_html!(document, options) == @wikilink_html
+      end
+
+      test "to_markdown writes the embeds back with #{option}" do
+        options = [extension: [{@option, true}]]
+        markdown = "![[#{@target}]] [[#{@target}]]"
+        document = MDExNative.parse_document!(markdown, options)
+
         assert MDExNative.to_markdown!(document, options) == markdown
+      end
+
+      test "to_xml writes the embed flag with #{option}" do
+        options = [extension: [{@option, true}]]
+        markdown = "![[#{@target}]] [[#{@target}]]"
 
         xml = MDExNative.to_xml!(markdown, options)
         assert xml =~ ~s(<wikilink destination="page" embed="true">)
         assert xml =~ ~s(<wikilink destination="page" embed="false">)
-        assert MDExNative.to_xml!(document, options) == xml
+      end
 
-        ignore = [extension: [{option, true}, {:wikilinks_ignore_embeds, true}]]
+      test "to_xml of the AST matches to_xml of the Markdown with #{option}" do
+        options = [extension: [{@option, true}]]
+        markdown = "![[#{@target}]] [[#{@target}]]"
+        document = MDExNative.parse_document!(markdown, options)
+        xml = MDExNative.to_xml!(markdown, options)
+
+        assert MDExNative.to_xml!(document, options) == xml
+      end
+
+      test "wikilinks_ignore_embeds leaves embeds as text with #{option}" do
+        markdown = "![[#{@target}]] [[#{@target}]]"
+        ignore = [extension: [{@option, true}, {:wikilinks_ignore_embeds, true}]]
 
         assert MDExNative.to_html!(markdown, ignore) ==
-                 ~s(<p>![[#{target}]] <a href="page" data-wikilink="true">Label</a></p>)
+                 ~s(<p>![[#{@target}]] <a href="page" data-wikilink="true">Label</a></p>)
       end
     end
   end
 
-  test "renders wide tables with correct alignment across rows and separate tables" do
-    columns = 1024
-    header = Enum.map_join(1..columns, "|", &"h#{&1}")
+  describe "wide tables" do
+    setup do
+      columns = 1024
+      header = Enum.map_join(1..columns, "|", &"h#{&1}")
 
-    separators =
-      Enum.map_join(1..columns, "|", fn i -> if rem(i, 2) == 1, do: ":--", else: "--:" end)
+      separators =
+        Enum.map_join(1..columns, "|", fn i -> if rem(i, 2) == 1, do: ":--", else: "--:" end)
 
-    row = Enum.map_join(1..columns, "|", &"v#{&1}")
-    markdown = "#{header}\n#{separators}\n#{row}\n#{row}\n\ncenter\n:--:\nlast\n"
-    options = [extension: [table: true]]
+      row = Enum.map_join(1..columns, "|", &"v#{&1}")
+      markdown = "#{header}\n#{separators}\n#{row}\n#{row}\n\ncenter\n:--:\nlast\n"
+      options = [extension: [table: true]]
 
-    headers =
-      Enum.map_join(1..columns, fn i ->
-        alignment = if rem(i, 2) == 1, do: "left", else: "right"
-        ~s(<th align="#{alignment}">h#{i}</th>\n)
-      end)
+      headers =
+        Enum.map_join(1..columns, fn i ->
+          alignment = if rem(i, 2) == 1, do: "left", else: "right"
+          ~s(<th align="#{alignment}">h#{i}</th>\n)
+        end)
 
-    cells =
-      Enum.map_join(1..columns, fn i ->
-        alignment = if rem(i, 2) == 1, do: "left", else: "right"
-        ~s(<td align="#{alignment}">v#{i}</td>\n)
-      end)
+      cells =
+        Enum.map_join(1..columns, fn i ->
+          alignment = if rem(i, 2) == 1, do: "left", else: "right"
+          ~s(<td align="#{alignment}">v#{i}</td>\n)
+        end)
 
-    expected =
-      "<table>\n<thead>\n<tr>\n#{headers}</tr>\n</thead>\n<tbody>\n" <>
-        "<tr>\n#{cells}</tr>\n<tr>\n#{cells}</tr>\n</tbody>\n</table>\n" <>
-        "<table>\n<thead>\n<tr>\n<th align=\"center\">center</th>\n</tr>\n</thead>\n" <>
-        "<tbody>\n<tr>\n<td align=\"center\">last</td>\n</tr>\n</tbody>\n</table>"
+      expected =
+        "<table>\n<thead>\n<tr>\n#{headers}</tr>\n</thead>\n<tbody>\n" <>
+          "<tr>\n#{cells}</tr>\n<tr>\n#{cells}</tr>\n</tbody>\n</table>\n" <>
+          "<table>\n<thead>\n<tr>\n<th align=\"center\">center</th>\n</tr>\n</thead>\n" <>
+          "<tbody>\n<tr>\n<td align=\"center\">last</td>\n</tr>\n</tbody>\n</table>"
 
-    assert MDExNative.to_html!(markdown, options) == expected
-    document = MDExNative.parse_document!(markdown, options)
-    assert MDExNative.to_html!(document, options) == expected
+      %{markdown: markdown, options: options, expected: expected}
+    end
+
+    test "to_html renders Markdown with correct alignment across rows and separate tables", %{
+      markdown: markdown,
+      options: options,
+      expected: expected
+    } do
+      assert MDExNative.to_html!(markdown, options) == expected
+    end
+
+    test "to_html renders the AST with correct alignment across rows and separate tables", %{
+      markdown: markdown,
+      options: options,
+      expected: expected
+    } do
+      document = MDExNative.parse_document!(markdown, options)
+      assert MDExNative.to_html!(document, options) == expected
+    end
   end
 
   test "renders heading anchors using Comrak 0.54 markup" do
@@ -1033,14 +1523,16 @@ defmodule MDExNativeTest do
                ~s(data-heading-content="Hello" class="anchor"></a></h1>)
   end
 
-  test "renders LaTeX-delimited math when math_latex is enabled" do
-    markdown = ~S"Inline \(1 + 2\) and display \[x = y\]"
+  @latex_markdown ~S"Inline \(1 + 2\) and display \[x = y\]"
 
-    assert MDExNative.to_html!(markdown, extension: [math_latex: true]) ==
+  test "renders LaTeX-delimited math when math_latex is enabled" do
+    assert MDExNative.to_html!(@latex_markdown, extension: [math_latex: true]) ==
              "<p>Inline <span data-math-style=\"inline\">1 + 2</span> and display " <>
                "<span data-math-style=\"display\">x = y</span></p>"
+  end
 
-    assert MDExNative.to_html!(markdown) ==
+  test "leaves LaTeX-delimited math as text by default" do
+    assert MDExNative.to_html!(@latex_markdown) ==
              "<p>Inline (1 + 2) and display [x = y]</p>"
   end
 
@@ -1102,26 +1594,28 @@ defmodule MDExNativeTest do
            } = document
   end
 
+  @inline_attributes_markdown "[link](https://example.com){#docs .external rel=nofollow} `code`{.lang} ![i](i.png){width=1}"
+  @inline_attributes_extension [inline_code_attributes: true, link_attributes: true]
+
   test "renders node attributes on links and images when unsafe" do
-    markdown =
-      "[link](https://example.com){#docs .external rel=nofollow} `code`{.lang} ![i](i.png){width=1}"
-
-    extension = [inline_code_attributes: true, link_attributes: true]
-
-    assert MDExNative.to_html!(markdown,
-             extension: extension,
+    assert MDExNative.to_html!(@inline_attributes_markdown,
+             extension: @inline_attributes_extension,
              render: [unsafe: true]
            ) ==
              ~s(<p><a href="https://example.com" id="docs" class="external" rel="nofollow">link</a> ) <>
                ~s(<code>code</code> ) <>
                ~s(<img src="i.png" alt="i" width="1" /></p>)
+  end
 
-    assert MDExNative.to_html!(markdown, extension: extension) ==
+  test "renders no node attributes on links and images by default" do
+    assert MDExNative.to_html!(@inline_attributes_markdown,
+             extension: @inline_attributes_extension
+           ) ==
              ~s(<p><a href="https://example.com">link</a> <code>code</code> <img src="i.png" alt="i" /></p>)
   end
 
-  test "renders node attributes on every supported node with render.attributes" do
-    markdown = """
+  describe "node attributes on every supported node" do
+    @attributes_markdown """
     # Title {#t .c}
 
     ```rust {#main .n}
@@ -1131,49 +1625,62 @@ defmodule MDExNativeTest do
     [a](/u "T"){href=/v title=O .x} `c`{.y} ![i](i.png){width=1}
     """
 
-    extension = [
+    @attributes_extension [
       header_attributes: true,
       fenced_code_attributes: true,
       inline_code_attributes: true,
       link_attributes: true
     ]
 
-    html =
-      ~s(<h1 id="t" class="c">Title</h1>\n) <>
-        ~s|<pre class="n" id="main"><code class="language-rust">fn main() {}\n</code></pre>\n| <>
-        ~s(<p><a href="/u" title="T" class="x">a</a> <code class="y">c</code> <img src="i.png" alt="i" width="1" /></p>)
+    @attributes_html ~s(<h1 id="t" class="c">Title</h1>\n) <>
+                       ~s|<pre class="n" id="main"><code class="language-rust">fn main() {}\n</code></pre>\n| <>
+                       ~s(<p><a href="/u" title="T" class="x">a</a> <code class="y">c</code> <img src="i.png" alt="i" width="1" /></p>)
 
-    assert MDExNative.to_html!(markdown,
-             extension: extension,
-             render: [unsafe: true, attributes: true]
-           ) == html
+    test "render from Markdown with render.attributes and unsafe" do
+      assert MDExNative.to_html!(@attributes_markdown,
+               extension: @attributes_extension,
+               render: [unsafe: true, attributes: true]
+             ) == @attributes_html
+    end
 
-    document = MDExNative.parse_document!(markdown, extension: extension)
+    test "render from the AST with render.attributes and unsafe" do
+      document =
+        MDExNative.parse_document!(@attributes_markdown, extension: @attributes_extension)
 
-    assert MDExNative.to_html!(document, render: [unsafe: true, attributes: true]) ==
-             html
+      assert MDExNative.to_html!(document, render: [unsafe: true, attributes: true]) ==
+               @attributes_html
+    end
 
-    assert MDExNative.to_html!(markdown,
-             extension: extension,
-             render: [unsafe: true]
-           ) ==
-             ~s|<h1>Title</h1>\n<pre><code class="language-rust">fn main() {}\n</code></pre>\n| <>
-               ~s(<p><a href="/u" title="T" class="x">a</a> <code>c</code> <img src="i.png" alt="i" width="1" /></p>)
+    test "render only on links and images when unsafe is on without render.attributes" do
+      assert MDExNative.to_html!(@attributes_markdown,
+               extension: @attributes_extension,
+               render: [unsafe: true]
+             ) ==
+               ~s|<h1>Title</h1>\n<pre><code class="language-rust">fn main() {}\n</code></pre>\n| <>
+                 ~s(<p><a href="/u" title="T" class="x">a</a> <code>c</code> <img src="i.png" alt="i" width="1" /></p>)
+    end
 
-    assert MDExNative.to_html!(markdown,
-             extension: extension,
-             render: [attributes: true]
-           ) ==
-             ~s|<h1>Title</h1>\n<pre><code class="language-rust">fn main() {}\n</code></pre>\n| <>
-               ~s(<p><a href="/u" title="T">a</a> <code>c</code> <img src="i.png" alt="i" /></p>)
+    test "do not render with render.attributes when unsafe is off" do
+      assert MDExNative.to_html!(@attributes_markdown,
+               extension: @attributes_extension,
+               render: [attributes: true]
+             ) ==
+               ~s|<h1>Title</h1>\n<pre><code class="language-rust">fn main() {}\n</code></pre>\n| <>
+                 ~s(<p><a href="/u" title="T">a</a> <code>c</code> <img src="i.png" alt="i" /></p>)
+    end
 
-    assert MDExNative.to_markdown!(document, extension: extension) ==
-             ~s|# Title {#t .c}\n\n```rust {#main .n}\nfn main() {}\n```\n\n| <>
-               ~s|[a](/u "T"){.x href="/v" title=O} `c`{.y} ![i](i.png){width=1}|
+    test "are written back by to_markdown" do
+      document =
+        MDExNative.parse_document!(@attributes_markdown, extension: @attributes_extension)
+
+      assert MDExNative.to_markdown!(document, extension: @attributes_extension) ==
+               ~s|# Title {#t .c}\n\n```rust {#main .n}\nfn main() {}\n```\n\n| <>
+                 ~s|[a](/u "T"){.x href="/v" title=O} `c`{.y} ![i](i.png){width=1}|
+    end
   end
 
-  test "renders node attributes set on a document, skipping unsafe keys" do
-    document = %{
+  describe "node attributes set on a document" do
+    @document_with_attributes %{
       sourcepos: %MDEx.Sourcepos{},
       nodes: [
         %Paragraph{
@@ -1189,16 +1696,29 @@ defmodule MDExNativeTest do
       ]
     }
 
-    for render <- [[unsafe: true], [unsafe: true, attributes: true]] do
-      assert MDExNative.to_html!(document, render: render) ==
+    test "render without their unsafe keys with unsafe" do
+      assert MDExNative.to_html!(@document_with_attributes, render: [unsafe: true]) ==
                ~s(<p><a href="https://example.com" target="_blank">link</a></p>)
     end
 
-    assert MDExNative.to_html!(document) ==
-             ~s(<p><a href="https://example.com">link</a></p>)
+    test "render without their unsafe keys with unsafe and render.attributes" do
+      assert MDExNative.to_html!(@document_with_attributes,
+               render: [unsafe: true, attributes: true]
+             ) ==
+               ~s(<p><a href="https://example.com" target="_blank">link</a></p>)
+    end
 
-    assert MDExNative.to_markdown!(document, extension: [link_attributes: true]) ==
-             "[link](https://example.com){target=_blank}"
+    test "do not render by default" do
+      assert MDExNative.to_html!(@document_with_attributes) ==
+               ~s(<p><a href="https://example.com">link</a></p>)
+    end
+
+    test "are written by to_markdown with link_attributes" do
+      assert MDExNative.to_markdown!(@document_with_attributes,
+               extension: [link_attributes: true]
+             ) ==
+               "[link](https://example.com){target=_blank}"
+    end
   end
 
   test "renders alerts with semantic HTML" do
@@ -1221,30 +1741,59 @@ defmodule MDExNativeTest do
            ) == "Title<p>Content</p>"
   end
 
-  test "render functions drop only the trailing line endings" do
+  test "to_markdown keeps a trailing space before the line ending it drops" do
     greentext = [extension: [greentext: true]]
 
     assert MDExNative.to_markdown!(MDExNative.parse_document!("> \n", greentext), greentext) ==
              "> "
-
-    assert MDExNative.to_html!("") == ""
-    assert MDExNative.to_markdown!(MDExNative.parse_document!("")) == ""
-
-    document = MDExNative.parse_document!("a\r\n\r\n")
-
-    for result <- [
-          MDExNative.to_html!("a\r\n\r\n"),
-          MDExNative.to_xml!("a\r\n\r\n"),
-          MDExNative.to_html!(document),
-          MDExNative.to_xml!(document),
-          MDExNative.to_markdown!(document)
-        ] do
-      refute String.ends_with?(result, ["\r", "\n"])
-    end
   end
 
-  test "render functions return rendered strings" do
+  test "to_html renders empty Markdown as an empty string" do
+    assert MDExNative.to_html!("") == ""
+  end
+
+  test "to_markdown renders an empty document as an empty string" do
+    assert MDExNative.to_markdown!(MDExNative.parse_document!("")) == ""
+  end
+
+  test "to_html of Markdown drops every trailing CR and LF" do
+    result = MDExNative.to_html!("a\r\n\r\n")
+
+    refute String.ends_with?(result, ["\r", "\n"])
+  end
+
+  test "to_xml of Markdown drops every trailing CR and LF" do
+    result = MDExNative.to_xml!("a\r\n\r\n")
+
+    refute String.ends_with?(result, ["\r", "\n"])
+  end
+
+  test "to_html of a document drops every trailing CR and LF" do
+    document = MDExNative.parse_document!("a\r\n\r\n")
+    result = MDExNative.to_html!(document)
+
+    refute String.ends_with?(result, ["\r", "\n"])
+  end
+
+  test "to_xml of a document drops every trailing CR and LF" do
+    document = MDExNative.parse_document!("a\r\n\r\n")
+    result = MDExNative.to_xml!(document)
+
+    refute String.ends_with?(result, ["\r", "\n"])
+  end
+
+  test "to_markdown of a document drops every trailing CR and LF" do
+    document = MDExNative.parse_document!("a\r\n\r\n")
+    result = MDExNative.to_markdown!(document)
+
+    refute String.ends_with?(result, ["\r", "\n"])
+  end
+
+  test "to_html returns the rendered string" do
     assert MDExNative.to_html!("**bold**") == "<p><strong>bold</strong></p>"
+  end
+
+  test "to_xml returns the rendered string" do
     assert MDExNative.to_xml!("# Hello") =~ ~s(<heading level="1">)
   end
 
@@ -1276,64 +1825,76 @@ defmodule MDExNativeTest do
                "<pre><code class=\"language-elixir\">%&lbrace;&rbrace;\n</code></pre>"
   end
 
-  test "renders parsed documents" do
+  test "to_html renders a parsed document" do
     document = MDExNative.parse_document!("# Hello")
 
     assert MDExNative.to_html!(document) == "<h1>Hello</h1>"
+  end
+
+  test "to_xml renders a parsed document" do
+    document = MDExNative.parse_document!("# Hello")
+
     assert MDExNative.to_xml!(document) =~ ~s(<heading level="1">)
+  end
+
+  test "to_markdown renders a parsed document" do
+    document = MDExNative.parse_document!("# Hello")
+
     assert MDExNative.to_markdown!(document) == "# Hello"
   end
 
-  test "to_html escapes curly braces in code only when phoenix_heex is enabled" do
-    document = %{
-      sourcepos: %MDEx.Sourcepos{},
-      nodes: [
-        %MDEx.CodeBlock{
-          info: "elixir",
-          literal: "%{}\n"
-        }
-      ]
-    }
+  @code_block_document %{
+    sourcepos: %MDEx.Sourcepos{},
+    nodes: [
+      %MDEx.CodeBlock{
+        info: "elixir",
+        literal: "%{}\n"
+      }
+    ]
+  }
 
-    assert MDExNative.to_html!(document) ==
+  test "to_html preserves curly braces in the code of a document by default" do
+    assert MDExNative.to_html!(@code_block_document) ==
              "<pre><code class=\"language-elixir\">%{}\n</code></pre>"
+  end
 
-    assert MDExNative.to_html!(document, extension: [phoenix_heex: true]) ==
+  test "to_html escapes curly braces in the code of a document when phoenix_heex is enabled" do
+    assert MDExNative.to_html!(@code_block_document, extension: [phoenix_heex: true]) ==
              "<pre><code class=\"language-elixir\">%&lbrace;&rbrace;\n</code></pre>"
   end
 
-  test "parses a mixed markdown document and renders it from the document AST" do
-    markdown = """
-    # Release Notes
+  @mixed_markdown """
+  # Release Notes
 
-    Intro with **bold**, _emphasis_, [a link](https://example.com), and `inline code`.
+  Intro with **bold**, _emphasis_, [a link](https://example.com), and `inline code`.
 
-    > A quote with nested content.
-    >
-    > - quoted item
-    > - another quoted item
+  > A quote with nested content.
+  >
+  > - quoted item
+  > - another quoted item
 
-    1. first
-    2. second
+  1. first
+  2. second
 
-    - [x] shipped
-    - [ ] pending
+  - [x] shipped
+  - [ ] pending
 
-    ```elixir
-    IO.puts("hello")
-    ```
+  ```elixir
+  IO.puts("hello")
+  ```
 
-    | Name | Value |
-    | ---- | ----- |
-    | one  | 1     |
-    | two  | 2     |
-    """
+  | Name | Value |
+  | ---- | ----- |
+  | one  | 1     |
+  | two  | 2     |
+  """
 
-    options = [extension: [tasklist: true, table: true]]
-    document = MDExNative.parse_document!(markdown, options)
+  @mixed_options [extension: [tasklist: true, table: true]]
+
+  test "parses a mixed markdown document into the document AST" do
+    document = MDExNative.parse_document!(@mixed_markdown, @mixed_options)
 
     assert document == %{
-             sourcepos: %MDEx.Sourcepos{},
              nodes: [
                %MDEx.Heading{
                  nodes: [
@@ -1695,9 +2256,13 @@ defmodule MDExNativeTest do
              ],
              sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {23, 16}}
            }
+  end
 
-    assert MDExNative.to_html!(document, options) ==
-             MDExNative.to_html!(markdown, options)
+  test "to_html renders a parsed mixed markdown document as the HTML of its Markdown" do
+    document = MDExNative.parse_document!(@mixed_markdown, @mixed_options)
+
+    assert MDExNative.to_html!(document, @mixed_options) ==
+             MDExNative.to_html!(@mixed_markdown, @mixed_options)
   end
 
   test "parses deeply nested documents without crashing the NIF" do
@@ -1779,26 +2344,32 @@ defmodule MDExNativeTest do
       assert %Escaped{nodes: [%Text{literal: "*"}]} = rebuilt
     end
 
-    test "to_markdown and to_xml round trip the escaped character" do
+    test "to_markdown writes the escaped character back" do
       document = MDExNative.parse_document!(~S(\*escaped\*), @escaped_options)
-      xml = MDExNative.to_xml!(document, @escaped_options)
 
       assert MDExNative.to_markdown!(document, @escaped_options) ==
                "\\*escaped\\*"
+    end
+
+    test "to_xml writes the escaped character inside an escaped element" do
+      document = MDExNative.parse_document!(~S(\*escaped\*), @escaped_options)
+      xml = MDExNative.to_xml!(document, @escaped_options)
 
       assert xml =~ ~r{<escaped>\s*<text xml:space="preserve">\*</text>\s*</escaped>}
       refute xml =~ "<escaped />"
     end
 
-    test "renders a manually built Escaped node" do
-      document = %{
-        sourcepos: %MDEx.Sourcepos{},
-        nodes: [%Paragraph{nodes: [%Escaped{nodes: [%Text{literal: "*"}]}]}]
-      }
+    @escaped_document %{
+      sourcepos: %MDEx.Sourcepos{},
+      nodes: [%Paragraph{nodes: [%Escaped{nodes: [%Text{literal: "*"}]}]}]
+    }
 
-      assert MDExNative.to_markdown!(document, @escaped_options) == "\\*"
+    test "to_markdown renders a manually built Escaped node" do
+      assert MDExNative.to_markdown!(@escaped_document, @escaped_options) == "\\*"
+    end
 
-      assert MDExNative.to_html!(document, @escaped_options) ==
+    test "to_html renders a manually built Escaped node" do
+      assert MDExNative.to_html!(@escaped_document, @escaped_options) ==
                "<p><span data-escaped-char>*</span></p>"
     end
   end
@@ -1829,30 +2400,73 @@ defmodule MDExNativeTest do
     error in MDEx.SyntaxHighlightError -> assert error.message =~ "Syntect is not enabled."
   end
 
-  test "non-bang functions return ok and error tuples" do
+  test "parse_document returns an ok tuple" do
     {:ok, document} = MDExNative.parse_document("# Hi")
     assert %{nodes: [%Heading{}]} = document
+  end
 
+  test "to_html returns an ok tuple for Markdown" do
     assert MDExNative.to_html("# Hi") == {:ok, "<h1>Hi</h1>"}
+  end
+
+  test "to_xml returns an ok tuple for Markdown" do
     assert {:ok, "<?xml" <> _} = MDExNative.to_xml("# Hi")
+  end
+
+  test "to_html returns an ok tuple for a document" do
+    {:ok, document} = MDExNative.parse_document("# Hi")
+
     assert MDExNative.to_html(document) == {:ok, "<h1>Hi</h1>"}
+  end
+
+  test "to_xml returns an ok tuple for a document" do
+    {:ok, document} = MDExNative.parse_document("# Hi")
+
     assert {:ok, "<?xml" <> _} = MDExNative.to_xml(document)
+  end
+
+  test "to_markdown returns an ok tuple" do
+    {:ok, document} = MDExNative.parse_document("# Hi")
+
     assert MDExNative.to_markdown(document) == {:ok, "# Hi"}
+  end
 
-    for engine <- [:lumis, :syntect] do
-      options = [syntax_highlight: [engine: engine]]
+  test "to_html returns an error tuple for Markdown when Lumis is not compiled" do
+    options = [syntax_highlight: [engine: :lumis]]
 
-      assert {:error, %MDEx.SyntaxHighlightError{message: message}} =
-               MDExNative.to_html(@code_block_markdown, options)
+    assert {:error, %MDEx.SyntaxHighlightError{message: message}} =
+             MDExNative.to_html(@code_block_markdown, options)
 
-      assert message =~ "is not enabled."
+    assert message =~ "is not enabled."
+  end
 
-      assert {:error, %MDEx.SyntaxHighlightError{}} =
-               MDExNative.to_html(
-                 MDExNative.parse_document!(@code_block_markdown),
-                 options
-               )
-    end
+  test "to_html returns an error tuple for Markdown when Syntect is not compiled" do
+    options = [syntax_highlight: [engine: :syntect]]
+
+    assert {:error, %MDEx.SyntaxHighlightError{message: message}} =
+             MDExNative.to_html(@code_block_markdown, options)
+
+    assert message =~ "is not enabled."
+  end
+
+  test "to_html returns an error tuple for a document when Lumis is not compiled" do
+    options = [syntax_highlight: [engine: :lumis]]
+
+    assert {:error, %MDEx.SyntaxHighlightError{}} =
+             MDExNative.to_html(
+               MDExNative.parse_document!(@code_block_markdown),
+               options
+             )
+  end
+
+  test "to_html returns an error tuple for a document when Syntect is not compiled" do
+    options = [syntax_highlight: [engine: :syntect]]
+
+    assert {:error, %MDEx.SyntaxHighlightError{}} =
+             MDExNative.to_html(
+               MDExNative.parse_document!(@code_block_markdown),
+               options
+             )
   end
 
   test "raises when syntect is requested but no syntax highlighter is compiled" do
@@ -1885,16 +2499,24 @@ defmodule MDExNativeTest do
   describe "safe_html/2" do
     @unsafe ~s|<p onclick="x">a & b</p><script>x</script><code>{:ok}</code>|
 
-    test "takes the options and defaults of MDEx.safe_html/2" do
+    @ammonia_html ~s|<script>x</script><h1>Title</h1><p><code>{:ok}</code></p>|
+
+    test "sanitizes and escapes the content and the curly braces in code by default" do
       assert MDExNative.safe_html(@unsafe) ==
                "&lt;p&gt;a &amp;amp; b&lt;&#x2f;p&gt;&lt;code&gt;&lbrace;:ok&rbrace;&lt;&#x2f;code&gt;"
+    end
 
+    test "escape: [content: false] leaves the sanitized content unescaped" do
       assert MDExNative.safe_html(@unsafe, escape: [content: false]) ==
                "<p>a &amp; b</p><code>&lbrace;:ok&rbrace;</code>"
+    end
 
+    test "escape: [curly_braces_in_code: false] leaves the curly braces in code unescaped" do
       assert MDExNative.safe_html(@unsafe, escape: [content: false, curly_braces_in_code: false]) ==
                "<p>a &amp; b</p><code>{:ok}</code>"
+    end
 
+    test "sanitize: [rm_tags: tags] removes the tags it lists" do
       assert MDExNative.safe_html(@unsafe,
                sanitize: [rm_tags: ["p"]],
                escape: [content: false]
@@ -1902,83 +2524,165 @@ defmodule MDExNativeTest do
                "a &amp; b<code>&lbrace;:ok&rbrace;</code>"
     end
 
-    test "sanitize: nil is the default sanitizer and sanitize: false turns it off" do
-      for escape <- [[], [content: false], [content: false, curly_braces_in_code: false]] do
-        assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: escape) ==
-                 MDExNative.safe_html(@unsafe, escape: escape)
+    for {escape_name, escape} <- [
+          {"the default escape", []},
+          {"escape: [content: false]", [content: false]},
+          {"escape: [content: false, curly_braces_in_code: false]",
+           [content: false, curly_braces_in_code: false]}
+        ] do
+      @escape escape
 
-        assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: escape) ==
-                 MDExNative.safe_html(@unsafe, sanitize: [], escape: escape)
+      test "sanitize: nil gives what no sanitize: gives with #{escape_name}" do
+        assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: @escape) ==
+                 MDExNative.safe_html(@unsafe, escape: @escape)
       end
 
+      test "sanitize: nil gives what sanitize: [] gives with #{escape_name}" do
+        assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: @escape) ==
+                 MDExNative.safe_html(@unsafe, sanitize: [], escape: @escape)
+      end
+    end
+
+    test "sanitize: nil with escape: [content: false] sanitizes with the default sanitizer" do
       assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: [content: false]) ==
                "<p>a &amp; b</p><code>&lbrace;:ok&rbrace;</code>"
+    end
 
+    test "sanitize: false turns the sanitizer off" do
       assert MDExNative.safe_html(@unsafe,
                sanitize: false,
                escape: [content: false, curly_braces_in_code: false]
              ) == @unsafe
     end
 
-    test "escape: nil gives the defaults and nil inside escape: means true" do
-      for sanitize <- [nil, false],
-          {escape, same_as} <- [
-            {nil, []},
-            {[content: nil], [content: true]},
-            {[curly_braces_in_code: nil], [curly_braces_in_code: true]},
-            {[content: false, curly_braces_in_code: nil], [content: false]}
-          ] do
-        assert {sanitize, escape,
-                MDExNative.safe_html(@unsafe, sanitize: sanitize, escape: escape)} ==
-                 {sanitize, escape,
-                  MDExNative.safe_html(@unsafe, sanitize: sanitize, escape: same_as)}
+    test "escape: nil gives the escape defaults with sanitize: nil" do
+      assert {nil, MDExNative.safe_html(@unsafe, sanitize: nil, escape: nil)} ==
+               {nil, MDExNative.safe_html(@unsafe, sanitize: nil, escape: [])}
+    end
+
+    test "escape: nil gives the escape defaults with sanitize: false" do
+      assert {false, MDExNative.safe_html(@unsafe, sanitize: false, escape: nil)} ==
+               {false, MDExNative.safe_html(@unsafe, sanitize: false, escape: [])}
+    end
+
+    for {sanitize_name, sanitize} <- [{"nil", nil}, {"false", false}],
+        {escape_name, escape, same_as} <- [
+          {"content: nil", [content: nil], [content: true]},
+          {"curly_braces_in_code: nil", [curly_braces_in_code: nil],
+           [curly_braces_in_code: true]},
+          {"content: false, curly_braces_in_code: nil",
+           [content: false, curly_braces_in_code: nil], [content: false]}
+        ] do
+      @sanitize sanitize
+      @escape escape
+      @same_as same_as
+
+      test "nil inside escape: means true for escape: [#{escape_name}] with sanitize: #{sanitize_name}" do
+        assert {@sanitize, @escape,
+                MDExNative.safe_html(@unsafe, sanitize: @sanitize, escape: @escape)} ==
+                 {@sanitize, @escape,
+                  MDExNative.safe_html(@unsafe, sanitize: @sanitize, escape: @same_as)}
       end
     end
 
-    test "raises what MDEx.safe_html/2 raises for an unknown option, at the top level and inside escape:" do
-      for {options, key, message} <- [
-            {[unknown: true], :unknown, "unknown option :unknown"},
-            {[escape_content: false], :escape_content, "unknown option :escape_content"},
-            {[sanitize: false, escape: [unknown: true]], :unknown, "unknown option :unknown"},
-            {[escape: [:curly_braces_in_code]], nil,
-             "expected options to be a keyword list, got: [:curly_braces_in_code]"},
-            {[escape: false], nil, "expected options to be a keyword list, got: false"},
-            {[escape: true], nil, "expected options to be a keyword list, got: true"},
-            {:x, nil, "expected options to be a keyword list, got: :x"}
-          ] do
-        error =
-          assert_raise NimbleOptions.ValidationError, fn ->
-            MDExNative.safe_html("<p>ok</p>", options)
-          end
+    test "raises what MDEx.safe_html/2 raises for the unknown top-level option :unknown" do
+      error =
+        assert_raise NimbleOptions.ValidationError, fn ->
+          MDExNative.safe_html("<p>ok</p>", unknown: true)
+        end
 
-        assert {error.key, Exception.message(error)} == {key, message}
-      end
+      assert {error.key, Exception.message(error)} == {:unknown, "unknown option :unknown"}
     end
 
-    test "MDExNative.Ammonia.safe_html/2 keeps its 0.4.0 options and returns what escape: [content: false] returns" do
-      html = ~s|<script>x</script><h1>Title</h1><p><code>{:ok}</code></p>|
+    test "raises what MDEx.safe_html/2 raises for the unknown top-level option :escape_content" do
+      error =
+        assert_raise NimbleOptions.ValidationError, fn ->
+          MDExNative.safe_html("<p>ok</p>", escape_content: false)
+        end
 
-      assert MDExNative.Ammonia.safe_html(html) ==
-               MDExNative.safe_html(html, escape: [content: false])
+      assert {error.key, Exception.message(error)} ==
+               {:escape_content, "unknown option :escape_content"}
+    end
 
-      assert MDExNative.Ammonia.safe_html(html,
+    test "raises what MDEx.safe_html/2 raises for an unknown option inside escape:" do
+      error =
+        assert_raise NimbleOptions.ValidationError, fn ->
+          MDExNative.safe_html("<p>ok</p>", sanitize: false, escape: [unknown: true])
+        end
+
+      assert {error.key, Exception.message(error)} == {:unknown, "unknown option :unknown"}
+    end
+
+    test "raises what MDEx.safe_html/2 raises for an escape: that is a list of atoms" do
+      error =
+        assert_raise NimbleOptions.ValidationError, fn ->
+          MDExNative.safe_html("<p>ok</p>", escape: [:curly_braces_in_code])
+        end
+
+      assert {error.key, Exception.message(error)} ==
+               {nil, "expected options to be a keyword list, got: [:curly_braces_in_code]"}
+    end
+
+    test "raises what MDEx.safe_html/2 raises for escape: false" do
+      error =
+        assert_raise NimbleOptions.ValidationError, fn ->
+          MDExNative.safe_html("<p>ok</p>", escape: false)
+        end
+
+      assert {error.key, Exception.message(error)} ==
+               {nil, "expected options to be a keyword list, got: false"}
+    end
+
+    test "raises what MDEx.safe_html/2 raises for escape: true" do
+      error =
+        assert_raise NimbleOptions.ValidationError, fn ->
+          MDExNative.safe_html("<p>ok</p>", escape: true)
+        end
+
+      assert {error.key, Exception.message(error)} ==
+               {nil, "expected options to be a keyword list, got: true"}
+    end
+
+    test "raises what MDEx.safe_html/2 raises for options that are not a keyword list" do
+      error =
+        assert_raise NimbleOptions.ValidationError, fn ->
+          MDExNative.safe_html("<p>ok</p>", :x)
+        end
+
+      assert {error.key, Exception.message(error)} ==
+               {nil, "expected options to be a keyword list, got: :x"}
+    end
+
+    test "MDExNative.Ammonia.safe_html/2 returns what escape: [content: false] returns" do
+      assert MDExNative.Ammonia.safe_html(@ammonia_html) ==
+               MDExNative.safe_html(@ammonia_html, escape: [content: false])
+    end
+
+    test "MDExNative.Ammonia.safe_html/2 takes escape_curly_braces_in_code: false as escape: [curly_braces_in_code: false]" do
+      assert MDExNative.Ammonia.safe_html(@ammonia_html,
                sanitize: [rm_tags: ["h1"]],
                escape_curly_braces_in_code: false
              ) ==
-               MDExNative.safe_html(html,
+               MDExNative.safe_html(@ammonia_html,
                  sanitize: [rm_tags: ["h1"]],
                  escape: [content: false, curly_braces_in_code: false]
                )
+    end
 
-      assert MDExNative.Ammonia.safe_html(html, escape_content: true) ==
-               MDExNative.safe_html(html)
+    test "MDExNative.Ammonia.safe_html/2 takes escape_content: true as the default escape" do
+      assert MDExNative.Ammonia.safe_html(@ammonia_html, escape_content: true) ==
+               MDExNative.safe_html(@ammonia_html)
+    end
 
+    test "MDExNative.Ammonia.safe_html/2 raises ArgumentError for escape:" do
       assert_raise ArgumentError, fn ->
-        MDExNative.Ammonia.safe_html(html, escape: [content: false])
+        MDExNative.Ammonia.safe_html(@ammonia_html, escape: [content: false])
       end
+    end
 
+    test "MDExNative.Ammonia.safe_html/2 raises FunctionClauseError for sanitize: false" do
       assert_raise FunctionClauseError, fn ->
-        MDExNative.Ammonia.safe_html(html, sanitize: false)
+        MDExNative.Ammonia.safe_html(@ammonia_html, sanitize: false)
       end
     end
   end
@@ -2089,47 +2793,53 @@ defmodule MDExNativeTest do
   end
 
   describe "MDExNative.SyntaxHighlight.legacy/1" do
-    test "reads the Lumis 0.10 wire format back into the options a caller writes" do
-      theme = %{__struct__: Lumis.Theme, name: "dracula"}
-
-      wire = %{
-        engine: :lumis,
-        opts: %{
-          language: nil,
-          rainbow_brackets: true,
-          formatter:
-            {:html_inline,
-             %{
-               structure: :block,
-               theme: {:string, "dracula"},
-               pre_class: nil,
-               pre_attrs: [{"id", "x"}],
-               code_attrs: [],
-               italic: false,
-               include_highlights: false,
-               highlight_lines: %{
-                 __struct__: Lumis.HTMLInlineHighlightLines,
-                 lines: [{:single, 1}, {:range, %{start: 3, end: 9, step: 2}}],
-                 style: {:style, %{style: "color: red"}},
-                 class: nil
-               },
-               line_numbers: false,
-               header: %{__struct__: Lumis.HTMLElement, open_tag: "<div>", close_tag: "</div>"}
-             }}
-        }
+    @lumis_wire %{
+      engine: :lumis,
+      opts: %{
+        language: nil,
+        rainbow_brackets: true,
+        formatter:
+          {:html_inline,
+           %{
+             structure: :block,
+             theme: {:string, "dracula"},
+             pre_class: nil,
+             pre_attrs: [{"id", "x"}],
+             code_attrs: [],
+             italic: false,
+             include_highlights: false,
+             highlight_lines: %{
+               __struct__: Lumis.HTMLInlineHighlightLines,
+               lines: [{:single, 1}, {:range, %{start: 3, end: 9, step: 2}}],
+               style: {:style, %{style: "color: red"}},
+               class: nil
+             },
+             line_numbers: false,
+             header: %{__struct__: Lumis.HTMLElement, open_tag: "<div>", close_tag: "</div>"}
+           }}
       }
+    }
 
+    test "reads the Lumis 0.10 wire format back into the options a caller writes" do
       assert %{engine: :lumis, opts: %{rainbow_brackets: true, formatter: {:html_inline, opts}}} =
-               MDExNative.SyntaxHighlight.legacy(wire)
+               MDExNative.SyntaxHighlight.legacy(@lumis_wire)
 
       assert opts[:theme] == "dracula"
       assert opts[:pre_attrs] == [{"id", "x"}]
       assert opts[:highlight_lines] == %{lines: [1, 3..9//2], style: "color: red", class: nil}
       assert opts[:header] == %{open_tag: "<div>", close_tag: "</div>"}
+    end
+
+    test "reads a Lumis theme struct in the wire format back as the theme" do
+      theme = %{__struct__: Lumis.Theme, name: "dracula"}
 
       assert %{opts: %{formatter: {:html_inline, opts}}} =
                MDExNative.SyntaxHighlight.legacy(
-                 put_in(wire, [:opts, :formatter], {:html_inline, %{theme: {:theme, theme}}})
+                 put_in(
+                   @lumis_wire,
+                   [:opts, :formatter],
+                   {:html_inline, %{theme: {:theme, theme}}}
+                 )
                )
 
       assert opts == [theme: theme]
@@ -2154,14 +2864,16 @@ defmodule MDExNativeTest do
       assert highlight_lines == %{lines: [2], class: "l-highlighted"}
     end
 
-    test "reads multi-theme ids and a terminal background" do
+    test "reads multi-theme ids" do
       theme = %{__struct__: Lumis.Theme, name: "github_light"}
 
       assert %{opts: %{formatter: {:html_multi_themes, [themes: [light: ^theme]]}}} =
                MDExNative.SyntaxHighlight.legacy(%{
                  opts: %{formatter: {:html_multi_themes, %{themes: %{"light" => theme}}}}
                })
+    end
 
+    test "reads a terminal background" do
       assert %{opts: %{formatter: {:terminal, [background: "#ffffff"]}}} =
                MDExNative.SyntaxHighlight.legacy(%{
                  opts: %{formatter: {:terminal, %{background: {:string, "#ffffff"}}}}
