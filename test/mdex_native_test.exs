@@ -1954,14 +1954,25 @@ defmodule MDExNativeTest do
 
     @migration_html ~s|<h1 id="h">T</h1><p title="p">a <a href="https://e.x/" rel="me">l</a> <a href="javascript:x">j</a> <a href="/r">r</a></p><x-y data-k="v">c</x-y><span class="s">s</span><pre><code class="language-elixir">x</code></pre><!-- c --><script>x</script><img src="ftp://e.x/i.png">|
 
-    test ":clean gives the bytes of MDEx.Options.clean_sanitize_options/0" do
-      for html <- [Enum.join(@attribute_fragments) | @attribute_fragments] do
-        assert {html, MDExNative.safe_html(html, sanitize: :clean, escape: [content: false])} ==
-                 {html,
-                  MDExNative.safe_html(html,
-                    sanitize: MDEx.Options.clean_sanitize_options(),
-                    escape: [content: false]
-                  )}
+    test ":clean gives the bytes of MDEx.Options.clean_sanitize_options/0 for all attribute fragments joined" do
+      html = Enum.join(@attribute_fragments)
+
+      assert MDExNative.safe_html(html, sanitize: :clean, escape: [content: false]) ==
+               MDExNative.safe_html(html,
+                 sanitize: MDEx.Options.clean_sanitize_options(),
+                 escape: [content: false]
+               )
+    end
+
+    for html <- @attribute_fragments do
+      @html html
+
+      test ":clean gives the bytes of MDEx.Options.clean_sanitize_options/0 for #{html}" do
+        assert MDExNative.safe_html(@html, sanitize: :clean, escape: [content: false]) ==
+                 MDExNative.safe_html(@html,
+                   sanitize: MDEx.Options.clean_sanitize_options(),
+                   escape: [content: false]
+                 )
       end
     end
 
