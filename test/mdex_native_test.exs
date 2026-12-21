@@ -65,8 +65,11 @@ defmodule MDExNativeTest do
     assert MDExNative.dangerous_url?("javascript:" <> <<255>>)
   end
 
-  test "dangerous_url? is false for invalid UTF-8 that does not start with a dangerous scheme" do
+  test "dangerous_url? is false for a lone invalid UTF-8 byte" do
     refute MDExNative.dangerous_url?(<<255>>)
+  end
+
+  test "dangerous_url? is false for an invalid UTF-8 byte before a dangerous scheme" do
     refute MDExNative.dangerous_url?(<<255>> <> "data:text/html")
   end
 
