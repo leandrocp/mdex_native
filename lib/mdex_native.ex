@@ -92,6 +92,8 @@ defmodule MDExNative do
                    {:ok, "<p>Visible  text</p>"}
                """
 
+  import MDEx.Fragment, only: [is_fragment: 1]
+
   @behaviour MDEx.Parser
 
   @compile {:no_warn_undefined, Lumis}
@@ -405,7 +407,7 @@ defmodule MDExNative do
   """
   @impl true
   @spec to_html(
-          markdown() | MDEx.Parser.document() | MDEx.Parser.fragment(),
+          markdown() | MDEx.Parser.document() | MDEx.Fragment.t(),
           MDExNative.options()
         ) ::
           {:ok, html()}
@@ -442,7 +444,7 @@ defmodule MDExNative do
   Same as `to_html/2` but raises the error instead of returning it.
   """
   @spec to_html!(
-          markdown() | MDEx.Parser.document() | MDEx.Parser.fragment(),
+          markdown() | MDEx.Parser.document() | MDEx.Fragment.t(),
           MDExNative.options()
         ) :: html()
   def to_html!(source, options \\ []) do
@@ -462,7 +464,7 @@ defmodule MDExNative do
       {:ok, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document sourcepos=\"1:1-1:7\" xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading sourcepos=\"1:1-1:7\" level=\"1\">\n    <text sourcepos=\"1:3-1:7\" xml:space=\"preserve\">Hello</text>\n  </heading>\n</document>"}
   """
   @impl true
-  @spec to_xml(markdown() | MDEx.Parser.document() | MDEx.Parser.fragment(), MDExNative.options()) ::
+  @spec to_xml(markdown() | MDEx.Parser.document() | MDEx.Fragment.t(), MDExNative.options()) ::
           {:ok, xml()}
           | {:error,
              NimbleOptions.ValidationError.t()
@@ -497,7 +499,7 @@ defmodule MDExNative do
   Same as `to_xml/2` but raises the error instead of returning it.
   """
   @spec to_xml!(
-          markdown() | MDEx.Parser.document() | MDEx.Parser.fragment(),
+          markdown() | MDEx.Parser.document() | MDEx.Fragment.t(),
           MDExNative.options()
         ) :: xml()
   def to_xml!(source, options \\ []) do
@@ -509,7 +511,7 @@ defmodule MDExNative do
   A node or a list of nodes renders as a document that holds them.
   """
   @impl true
-  @spec to_markdown(MDEx.Parser.document() | MDEx.Parser.fragment(), MDExNative.options()) ::
+  @spec to_markdown(MDEx.Parser.document() | MDEx.Fragment.t(), MDExNative.options()) ::
           {:ok, markdown()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
   def to_markdown(document, options \\ [])
@@ -532,7 +534,7 @@ defmodule MDExNative do
   @doc """
   Same as `to_markdown/2` but raises the error instead of returning it.
   """
-  @spec to_markdown!(MDEx.Parser.document() | MDEx.Parser.fragment(), MDExNative.options()) ::
+  @spec to_markdown!(MDEx.Parser.document() | MDEx.Fragment.t(), MDExNative.options()) ::
           markdown()
   def to_markdown!(document, options \\ []) do
     document |> to_markdown(options) |> unwrap!()
@@ -596,12 +598,12 @@ defmodule MDExNative do
 
   @spec document_source(
           MDEx.Parser.document()
-          | MDEx.Parser.fragment()
+          | MDEx.Fragment.t()
           | MDEx.InvalidInputError.input()
         ) :: {:ok, MDEx.Parser.document()} | :error
   defp document_source(source) do
     cond do
-      MDEx.Parser.fragment?(source) ->
+      is_fragment(source) ->
         {:ok, %{nodes: List.wrap(source), sourcepos: %MDEx.Sourcepos{}}}
 
       is_struct(source, MDEx.Document) ->

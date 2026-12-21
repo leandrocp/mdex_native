@@ -739,6 +739,13 @@ defmodule MDExNativeTest do
       end
     end
 
+    test "to_html returns InvalidInputError for a list whose first element is a list of nodes" do
+      source = [[%Text{literal: "a"}]]
+
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: ^source}} =
+               MDExNative.to_html(source)
+    end
+
     test "to_html returns DecodeError for a map that is not a node" do
       assert {:error, %MDEx.DecodeError{}} = MDExNative.to_html(%{a: 1}, [])
     end
