@@ -87,39 +87,87 @@ defmodule MDExNative.OptionsTest do
     end
   end
 
-  test "every function returns the same result for a struct as for the options it was built from" do
-    markdown = "# T\n\n| a | b |\n|-|-|\n| ~~c~~ | www.d.e |\n\n- [x] f\n\n```elixir\ng\n```\n"
+  @struct_markdown "# T\n\n| a | b |\n|-|-|\n| ~~c~~ | www.d.e |\n\n- [x] f\n\n```elixir\ng\n```\n"
 
-    for options <- [
-          [],
-          [
-            extension: [table: true, strikethrough: true, autolink: true, tasklist: true],
-            render: [unsafe: true, sourcepos: true]
-          ],
-          %{
-            extension: %{header_id_prefix: "h-"},
-            parse: %{smart: true},
-            render: %{list_style: :star, width: 20}
-          },
-          [
-            extension: [table: true],
-            sanitize: false,
-            syntax_highlight: [engine: :lumis],
-            budget: [parse_time: 0]
-          ]
-        ] do
+  @struct_option_sets [
+    {"no options", []},
+    {"GFM extensions with unsafe sourcepos rendering",
+     [
+       extension: [table: true, strikethrough: true, autolink: true, tasklist: true],
+       render: [unsafe: true, sourcepos: true]
+     ]},
+    {"a map of extension, parse and render options",
+     %{
+       extension: %{header_id_prefix: "h-"},
+       parse: %{smart: true},
+       render: %{list_style: :star, width: 20}
+     }},
+    {"table, no sanitizer, Lumis and zero parse_time",
+     [
+       extension: [table: true],
+       sanitize: false,
+       syntax_highlight: [engine: :lumis],
+       budget: [parse_time: 0]
+     ]}
+  ]
+
+  for {name, options} <- @struct_option_sets do
+    @options options
+
+    test "parse_document returns the same result for a struct as for the options it was built from with #{name}" do
+      markdown = @struct_markdown
+      options = @options
       struct = Options.validate!(options)
-      {:ok, document} = MDExNative.Comrak.parse_document(markdown, options)
 
-      for fun <- [:parse_document, :markdown_to_html, :markdown_to_xml] do
-        assert {fun, options, apply(MDExNative.Comrak, fun, [markdown, struct])} ==
-                 {fun, options, apply(MDExNative.Comrak, fun, [markdown, options])}
-      end
+      assert {:parse_document, options, MDExNative.Comrak.parse_document(markdown, struct)} ==
+               {:parse_document, options, MDExNative.Comrak.parse_document(markdown, options)}
+    end
 
-      for fun <- [:document_to_html, :document_to_xml, :document_to_commonmark] do
-        assert {fun, options, apply(MDExNative.Comrak, fun, [document, struct])} ==
-                 {fun, options, apply(MDExNative.Comrak, fun, [document, options])}
-      end
+    test "markdown_to_html returns the same result for a struct as for the options it was built from with #{name}" do
+      markdown = @struct_markdown
+      options = @options
+      struct = Options.validate!(options)
+
+      assert {:markdown_to_html, options, MDExNative.Comrak.markdown_to_html(markdown, struct)} ==
+               {:markdown_to_html, options, MDExNative.Comrak.markdown_to_html(markdown, options)}
+    end
+
+    test "markdown_to_xml returns the same result for a struct as for the options it was built from with #{name}" do
+      markdown = @struct_markdown
+      options = @options
+      struct = Options.validate!(options)
+
+      assert {:markdown_to_xml, options, MDExNative.Comrak.markdown_to_xml(markdown, struct)} ==
+               {:markdown_to_xml, options, MDExNative.Comrak.markdown_to_xml(markdown, options)}
+    end
+
+    test "document_to_html returns the same result for a struct as for the options it was built from with #{name}" do
+      options = @options
+      struct = Options.validate!(options)
+      {:ok, document} = MDExNative.Comrak.parse_document(@struct_markdown, options)
+
+      assert {:document_to_html, options, MDExNative.Comrak.document_to_html(document, struct)} ==
+               {:document_to_html, options, MDExNative.Comrak.document_to_html(document, options)}
+    end
+
+    test "document_to_xml returns the same result for a struct as for the options it was built from with #{name}" do
+      options = @options
+      struct = Options.validate!(options)
+      {:ok, document} = MDExNative.Comrak.parse_document(@struct_markdown, options)
+
+      assert {:document_to_xml, options, MDExNative.Comrak.document_to_xml(document, struct)} ==
+               {:document_to_xml, options, MDExNative.Comrak.document_to_xml(document, options)}
+    end
+
+    test "document_to_commonmark returns the same result for a struct as for the options it was built from with #{name}" do
+      options = @options
+      struct = Options.validate!(options)
+      {:ok, document} = MDExNative.Comrak.parse_document(@struct_markdown, options)
+
+      assert {:document_to_commonmark, options,
+              MDExNative.Comrak.document_to_commonmark(document, struct)} ==
+               {:document_to_commonmark, options,
+                MDExNative.Comrak.document_to_commonmark(document, options)}
     end
   end
 
@@ -164,16 +212,58 @@ defmodule MDExNative.OptionsTest do
     end
   end
 
-  test "valid options and a struct never call NimbleOptions.validate/2" do
-    options = [
-      extension: [table: true, header_id_prefix: "h-"],
-      render: %{list_style: :plus, width: 80},
-      budget: nil,
-      sanitize: false
-    ]
+  @traced_options [
+    extension: [table: true, header_id_prefix: "h-"],
+    render: %{list_style: :plus, width: 80},
+    budget: nil,
+    sanitize: false
+  ]
 
-    struct = Options.validate!(options)
-    every_option = Map.new(@groups, &{&1, Map.fetch!(struct, &1)})
+  for {name, given} <- [
+        {"an empty list", :empty_list},
+        {"an empty map", :empty_map},
+        {"valid options", :options},
+        {"a map of every option group", :every_option},
+        {"a struct", :struct}
+      ] do
+    @given given
+
+    test "#{name} never calls NimbleOptions.validate/2" do
+      options = @traced_options
+      struct = Options.validate!(options)
+      every_option = Map.new(@groups, &{&1, Map.fetch!(struct, &1)})
+
+      given =
+        Map.fetch!(
+          %{
+            empty_list: [],
+            empty_map: %{},
+            options: options,
+            every_option: every_option,
+            struct: struct
+          },
+          @given
+        )
+
+      tracer = spawn_link(fn -> collect([]) end)
+
+      Code.ensure_loaded!(NimbleOptions)
+      assert :erlang.trace_pattern({NimbleOptions, :validate, 2}, true, [:local]) == 1
+      :erlang.trace(self(), true, [:call, {:tracer, tracer}])
+
+      try do
+        assert {:ok, _validated} = Options.validate(given)
+        assert {:ok, _html} = MDExNative.Comrak.markdown_to_html("*a*", given)
+
+        assert calls(tracer) == []
+      after
+        :erlang.trace(self(), false, [:call])
+        :erlang.trace_pattern({NimbleOptions, :validate, 2}, false, [:local])
+      end
+    end
+  end
+
+  test "invalid options call NimbleOptions.validate/2 once" do
     tracer = spawn_link(fn -> collect([]) end)
 
     Code.ensure_loaded!(NimbleOptions)
@@ -181,13 +271,6 @@ defmodule MDExNative.OptionsTest do
     :erlang.trace(self(), true, [:call, {:tracer, tracer}])
 
     try do
-      for given <- [[], %{}, options, every_option, struct] do
-        assert {:ok, _validated} = Options.validate(given)
-        assert {:ok, _html} = MDExNative.Comrak.markdown_to_html("*a*", given)
-      end
-
-      assert calls(tracer) == []
-
       assert {:error, _error} = Options.validate(extension: [table: 1])
       assert calls(tracer) == [{NimbleOptions, :validate, 2}]
     after
@@ -196,9 +279,11 @@ defmodule MDExNative.OptionsTest do
     end
   end
 
-  test "the defaults are comrak's, and the NIF decodes and applies every option" do
+  test "the defaults are comrak's" do
     assert Map.take(Options.validate!([]), @groups) == MDExNative.Native.decoded_options(%{})
+  end
 
+  test "the NIF decodes and applies every option" do
     changed =
       Map.new(@groups, fn group ->
         {group,
