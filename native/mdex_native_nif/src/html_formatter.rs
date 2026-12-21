@@ -36,7 +36,9 @@
 
 use comrak::create_formatter;
 use comrak::html::{self, ChildRendering, Context};
-use comrak::nodes::{Attributes, Node, NodeCode, NodeLink, NodeValue};
+use comrak::nodes::{
+    Attributes, GridTableSection, Node, NodeCode, NodeGridTableCell, NodeLink, NodeValue,
+};
 use std::fmt::{self, Write};
 use std::sync::Arc;
 
@@ -79,6 +81,9 @@ create_formatter!(MdexFormatter<Highlighters>, {
     },
     NodeValue::Link(ref nl) => |context, node, entering| {
         return render_link(context, node, entering, nl);
+    },
+    NodeValue::GridTableCell(ref cell) => |context, node, entering| {
+        return render_grid_table_cell(context, node, entering, cell);
     },
 });
 
@@ -173,6 +178,50 @@ fn render_code_block(
     }
 
     Ok(rendering)
+}
+
+fn render_grid_table_cell(
+    context: &mut Context<Highlighters>,
+    node: Node<'_>,
+    entering: bool,
+    cell: &NodeGridTableCell,
+) -> Result<ChildRendering, fmt::Error> {
+    let row = node.parent();
+    let has_column = row.and_then(|row| row.parent()).is_some_and(|table| {
+        matches!(table.data().value, NodeValue::GridTable(ref table) if cell.column < table.columns.len())
+    });
+
+    if has_column {
+        return html::format_node_default(context, node, entering);
+    }
+
+    let tag = if row.is_some_and(|row| {
+        matches!(
+            row.data().value,
+            NodeValue::GridTableRow(GridTableSection::Head)
+        )
+    }) {
+        "th"
+    } else {
+        "td"
+    };
+
+    if entering {
+        context.cr()?;
+        write!(context, "<{tag}")?;
+        html::render_sourcepos(context, node)?;
+        if cell.colspan > 1 {
+            write!(context, " colspan=\"{}\"", cell.colspan)?;
+        }
+        if cell.rowspan > 1 {
+            write!(context, " rowspan=\"{}\"", cell.rowspan)?;
+        }
+        context.write_str(">")?;
+    } else {
+        write!(context, "</{tag}>")?;
+    }
+
+    Ok(ChildRendering::HTML)
 }
 
 /// Highlights inline code that names its language, as rehype-lumis and
@@ -889,5 +938,46 @@ mod tests {
                 );
             }
         }
+    }
+
+    fn grid_cell_html(columns: Vec<comrak::nodes::GridTableColumn>) -> String {
+        let arena = Arena::new();
+        let table = arena.alloc(
+            NodeValue::GridTable(Box::new(comrak::nodes::NodeGridTable::new(columns))).into(),
+        );
+        let row = arena.alloc(NodeValue::GridTableRow(GridTableSection::Head).into());
+        let cell = arena.alloc(NodeValue::GridTableCell(NodeGridTableCell::new(0, 2, 2)).into());
+        let text = arena.alloc(NodeValue::Text("a".into()).into());
+        cell.data_mut().sourcepos = (1, 1, 3, 5).into();
+        cell.append(text);
+        row.append(cell);
+        table.append(row);
+
+        let mut options = Options::default();
+        options.extension.grid_table = true;
+        options.render.sourcepos = true;
+        let mut buffer = String::new();
+        MdexFormatter::format_document_with_plugins(
+            table,
+            &options,
+            &mut buffer,
+            &Plugins::default(),
+            Highlighters::default(),
+        )
+        .unwrap();
+        buffer
+    }
+
+    #[test]
+    fn grid_table_cell_without_column_renders_as_comrak_renders_one_with_a_default_column() {
+        let comrak = grid_cell_html(vec![comrak::nodes::GridTableColumn::new(
+            comrak::nodes::TableAlignment::None,
+            0,
+        )]);
+
+        assert!(
+            comrak.contains("<th data-sourcepos=\"1:1-3:5\" colspan=\"2\" rowspan=\"2\">a</th>")
+        );
+        assert_eq!(grid_cell_html(vec![]), comrak);
     }
 }

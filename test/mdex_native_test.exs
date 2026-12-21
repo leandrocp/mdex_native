@@ -65,8 +65,11 @@ defmodule MDExNativeTest do
     assert MDExNative.dangerous_url?("javascript:" <> <<255>>)
   end
 
-  test "dangerous_url? is false for invalid UTF-8 that does not start with a dangerous scheme" do
+  test "dangerous_url? is false for a lone invalid UTF-8 byte" do
     refute MDExNative.dangerous_url?(<<255>>)
+  end
+
+  test "dangerous_url? is false for an invalid UTF-8 byte before a dangerous scheme" do
     refute MDExNative.dangerous_url?(<<255>> <> "data:text/html")
   end
 
@@ -541,6 +544,196 @@ defmodule MDExNativeTest do
           apply(MDExNative, :"#{fun}!", args)
         end
       end
+    end
+  end
+
+  describe "hand-built documents" do
+    @text %MDEx.Text{literal: "x"}
+    @cell %MDEx.TableCell{nodes: [@text]}
+    @grid_cell %MDEx.GridTableCell{nodes: [%MDEx.Paragraph{nodes: [@text]}]}
+    @heading %MDEx.Heading{level: 1, nodes: [@text]}
+
+    test "to_html returns DecodeError for a table cell outside a table row" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_html(@cell)
+    end
+
+    test "to_html returns DecodeError for a table row outside a table" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_html(%MDEx.TableRow{nodes: [@cell]})
+    end
+
+    test "to_html returns DecodeError for a grid table cell outside a grid table row" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_html(@grid_cell)
+    end
+
+    test "to_html returns DecodeError for a grid table cell in a paragraph of a grid table" do
+      grid = %MDEx.GridTable{nodes: [%MDEx.Paragraph{nodes: [@grid_cell]}]}
+
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_html(grid)
+    end
+
+    test "to_xml returns DecodeError for a table cell outside a table row" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_xml(@cell)
+    end
+
+    test "to_markdown returns DecodeError for a list item outside a list" do
+      item = %MDEx.ListItem{nodes: [%MDEx.Paragraph{nodes: [@text]}]}
+
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown(item)
+    end
+
+    test "to_markdown returns DecodeError for description details outside a description item" do
+      details = %MDEx.DescriptionDetails{nodes: [%MDEx.Paragraph{nodes: [@text]}]}
+
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown(details)
+    end
+
+    test "to_markdown returns DecodeError for a description item outside a description list" do
+      term = %MDEx.DescriptionTerm{nodes: [%MDEx.Paragraph{nodes: [@text]}]}
+
+      assert {:error, %MDEx.DecodeError{}} =
+               MDExNative.to_markdown(%MDEx.DescriptionItem{nodes: [term]})
+    end
+
+    test "to_html returns DecodeError for an improper list of nodes" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_html([@heading | :x])
+    end
+
+    test "to_xml returns DecodeError for a document whose nodes end in an improper list" do
+      document = %{nodes: [%MDEx.Paragraph{nodes: [@text | :x]}], sourcepos: %MDEx.Sourcepos{}}
+
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_xml(document)
+    end
+
+    test "to_markdown returns DecodeError for an improper list of nodes" do
+      assert {:error, %MDEx.DecodeError{}} = MDExNative.to_markdown([@heading | :x])
+    end
+
+    test "to_markdown renders the text of a list item inside an escaped node" do
+      item = %MDEx.ListItem{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "i"}]}]}
+      paragraph = %MDEx.Paragraph{nodes: [%MDEx.Escaped{nodes: [item]}]}
+
+      assert MDExNative.to_markdown(paragraph) == {:ok, "i"}
+    end
+
+    test "to_markdown renders a list item inside a wikilink as its title" do
+      item = %MDEx.ListItem{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "i"}]}]}
+      paragraph = %MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: "u", nodes: [item]}]}
+
+      assert MDExNative.to_markdown(paragraph, extension: [wikilinks_title_after_pipe: true]) ==
+               {:ok, "[[u|i]]"}
+    end
+
+    test "to_html renders a table cell inside an image as its alt text" do
+      cell = %MDEx.TableCell{nodes: [%MDEx.Text{literal: "a"}]}
+      paragraph = %MDEx.Paragraph{nodes: [%MDEx.Image{url: "u", nodes: [cell]}]}
+
+      assert MDExNative.to_html(paragraph) == {:ok, "<p><img src=\"u\" alt=\"a\" /></p>"}
+    end
+  end
+
+  describe "hand-built tables" do
+    @rows [
+      %MDEx.TableRow{
+        header: true,
+        nodes: [
+          %MDEx.TableCell{nodes: [%MDEx.Text{literal: "a"}]},
+          %MDEx.TableCell{nodes: [%MDEx.Text{literal: "b"}]}
+        ]
+      },
+      %MDEx.TableRow{
+        nodes: [
+          %MDEx.TableCell{nodes: [%MDEx.Text{literal: "c"}]},
+          %MDEx.TableCell{nodes: [%MDEx.Text{literal: "d"}]}
+        ]
+      }
+    ]
+
+    @grid_a %MDEx.GridTableCell{
+      column: 0,
+      nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "a"}]}]
+    }
+    @grid_b %MDEx.GridTableCell{
+      column: 1,
+      nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "b"}]}]
+    }
+    @no_columns %MDEx.GridTable{columns: [], nodes: [%MDEx.GridTableRow{nodes: [@grid_a]}]}
+    @short_columns %MDEx.GridTable{
+      columns: [%MDEx.GridTableColumn{}],
+      nodes: [%MDEx.GridTableRow{nodes: [@grid_a, @grid_b]}]
+    }
+
+    test "to_html renders a table without alignments" do
+      assert MDExNative.to_html(%MDEx.Table{nodes: @rows}) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html renders a table with fewer alignments than cells in a row" do
+      table = %MDEx.Table{alignments: [:center], num_columns: 1, nodes: @rows}
+
+      assert MDExNative.to_html(table) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th align=\"center\">a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"center\">c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html ignores the alignments past the cells in a row" do
+      table = %MDEx.Table{alignments: [:left, :right, :center], num_columns: 3, nodes: @rows}
+
+      assert MDExNative.to_html(table) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th align=\"left\">a</th>\n<th align=\"right\">b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"left\">c</td>\n<td align=\"right\">d</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_xml renders a table without alignments" do
+      assert MDExNative.to_xml(%MDEx.Table{nodes: @rows}) ==
+               {:ok,
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <table>\n    <table_header>\n      <table_cell>\n        <text xml:space=\"preserve\">a</text>\n      </table_cell>\n      <table_cell>\n        <text xml:space=\"preserve\">b</text>\n      </table_cell>\n    </table_header>\n    <table_row>\n      <table_cell>\n        <text xml:space=\"preserve\">c</text>\n      </table_cell>\n      <table_cell>\n        <text xml:space=\"preserve\">d</text>\n      </table_cell>\n    </table_row>\n  </table>\n</document>"}
+    end
+
+    test "to_xml renders a table with fewer alignments than cells in a row" do
+      table = %MDEx.Table{alignments: [:center], num_columns: 1, nodes: @rows}
+
+      assert MDExNative.to_xml(table) ==
+               {:ok,
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <table>\n    <table_header>\n      <table_cell align=\"center\">\n        <text xml:space=\"preserve\">a</text>\n      </table_cell>\n      <table_cell>\n        <text xml:space=\"preserve\">b</text>\n      </table_cell>\n    </table_header>\n    <table_row>\n      <table_cell>\n        <text xml:space=\"preserve\">c</text>\n      </table_cell>\n      <table_cell>\n        <text xml:space=\"preserve\">d</text>\n      </table_cell>\n    </table_row>\n  </table>\n</document>"}
+    end
+
+    test "to_html renders a grid table without columns" do
+      assert MDExNative.to_html(@no_columns) ==
+               {:ok, "<table>\n<tbody>\n<tr>\n<td>a</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html renders a grid table with fewer columns than cells in a row" do
+      assert MDExNative.to_html(@short_columns) ==
+               {:ok, "<table>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html with grid_table_widths writes an empty colgroup for a grid table without columns" do
+      assert MDExNative.to_html(@no_columns, render: [grid_table_widths: true]) ==
+               {:ok,
+                "<table>\n<colgroup>\n</colgroup>\n<tbody>\n<tr>\n<td>a</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html with grid_table_widths writes only the given columns of a grid table" do
+      assert MDExNative.to_html(@short_columns, render: [grid_table_widths: true]) ==
+               {:ok,
+                "<table>\n<colgroup>\n<col style=\"width:NaN%\" />\n</colgroup>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html renders a grid table cell whose column is past the columns without alignment" do
+      far = %MDEx.GridTableCell{
+        column: 5_000_000_000,
+        nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "b"}]}]
+      }
+
+      grid = %MDEx.GridTable{
+        columns: [%MDEx.GridTableColumn{alignment: :center}],
+        nodes: [%MDEx.GridTableRow{nodes: [@grid_a, far]}]
+      }
+
+      assert MDExNative.to_html(grid) ==
+               {:ok,
+                "<table>\n<tbody>\n<tr>\n<td align=\"center\">a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"}
     end
   end
 
