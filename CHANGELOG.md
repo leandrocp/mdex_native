@@ -4,7 +4,7 @@
 
 ### Bug Fixes
 
-- Keep the NIF file out of deps in [\#222](https://github.com/leandrocp/mdex_native/pull/222). In 0.4.0 all Mix environments shared one `.so`, and compiling in one could crash a BEAM running in another.
+- Keep the NIF file out of deps in [\#222](https://github.com/leandrocp/mdex_native/pull/222)
 
 ## [0.4.0](https://github.com/leandrocp/mdex_native/compare/v0.3.8...v0.4.0) (2026-12-16)
 
