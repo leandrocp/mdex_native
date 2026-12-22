@@ -7,6 +7,7 @@
 
 ### Features
 
+- Highlight code with makeup through `syntax_highlight: [engine: :makeup]`, on every artifact. Add `{:makeup, "~> 1.2"}` and a lexer package per language, such as `{:makeup_elixir, "~> 1.0"}`, and the CSS of `Makeup.stylesheet/2` to the page.
 - Implement MDEx.Parser and deprecate MDExNative.Comrak in [\#193](https://github.com/leandrocp/mdex_native/pull/193). To migrate, call the function of the same name on `MDExNative` and match on the `MDEx` structs and exceptions.
 - Add `MDExNative.safe_html/1` and deprecate `MDExNative.Ammonia.safe_html/2` in [\#194](https://github.com/leandrocp/mdex_native/pull/194). To migrate, call `MDExNative.safe_html/2`.
 - Add to_html, to_xml and to_markdown in [\#195](https://github.com/leandrocp/mdex_native/pull/195)

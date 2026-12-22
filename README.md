@@ -12,6 +12,8 @@ It uses the following Rust crates:
 - [`ammonia`](https://github.com/rust-ammonia/ammonia) for HTML sanitization
 - [`lumis`](https://lumis.sh) or [`syntect`](https://crates.io/crates/syntect)/[`two-face`](https://crates.io/crates/two-face) for syntax highlighting
 
+It can also highlight with [`makeup`](https://hex.pm/packages/makeup), an Elixir library.
+
 Most applications should use `MDEx` directly to benefit from plugins, Document AST, Phoenix LiveView integration, streaming, additional syntax highlighting features, extra formats, MD sigil, and more.
 
 But this project offers direct access to underlying Rust crates when you don't need all those features, or need a bit more performance, or less dependencies.

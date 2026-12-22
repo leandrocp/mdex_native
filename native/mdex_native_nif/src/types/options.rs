@@ -5,6 +5,7 @@ mod sanitize;
 #[cfg(feature = "lumis")]
 pub use budget::ExBudget;
 
+use crate::makeup_adapter::MakeupAdapter;
 use comrak::options::{
     AlertStyleType, Extension, GridTableWidthUnit, ListStyleType, Options, Parse, Render,
     URLRewriter,
@@ -52,6 +53,7 @@ mod atoms {
         header_id_prefix,
         header_id_prefix_in_href,
         highlight,
+        highlighted,
         ignore_empty_links,
         ignore_setext,
         image_url_rewriter,
@@ -918,6 +920,7 @@ pub enum ExSyntaxHighlightEngine {
     #[default]
     Lumis,
     Syntect,
+    Makeup,
 }
 
 #[derive(Debug, Default)]
@@ -959,6 +962,19 @@ impl<'a> Decoder<'a> for ExSyntectOptions {
 pub enum ExSyntaxHighlightEngineOptions {
     Lumis(Box<ExLumisOptions>),
     Syntect(ExSyntectOptions),
+    Makeup(MakeupAdapter),
+}
+
+/// `MDExNative.Render` replaces the caller's `:opts` with these for the render.
+/// `code_spans` and the functions that write no HTML get the caller's own,
+/// whose keys are read as missing.
+impl<'a> Decoder<'a> for MakeupAdapter {
+    fn decode(term: Term<'a>) -> NifResult<Self> {
+        Ok(Self {
+            attributes: optional_field(term, atoms::attributes())?.unwrap_or_default(),
+            highlighted: optional_field(term, atoms::highlighted())?.unwrap_or_default(),
+        })
+    }
 }
 
 /// Every option `Lumis.highlight/2` takes is accepted, decoded by the same
@@ -994,8 +1010,7 @@ impl ExLumisOptions {
 #[derive(Debug)]
 pub struct ExSyntaxHighlightOptions {
     pub opts: ExSyntaxHighlightEngineOptions,
-    /// Also highlight inline code that names its language. Lumis only.
-    #[cfg_attr(not(feature = "lumis"), allow(dead_code))]
+    /// Also highlight inline code that names its language.
     pub inline_code: bool,
 }
 
@@ -1018,6 +1033,10 @@ impl<'a> Decoder<'a> for ExSyntaxHighlightOptions {
                 ExSyntaxHighlightEngine::Syntect => {
                     let opts = optional_field(term, atoms::opts())?.unwrap_or_default();
                     ExSyntaxHighlightEngineOptions::Syntect(opts)
+                }
+                ExSyntaxHighlightEngine::Makeup => {
+                    let opts = optional_field(term, atoms::opts())?.unwrap_or_default();
+                    ExSyntaxHighlightEngineOptions::Makeup(opts)
                 }
             };
 

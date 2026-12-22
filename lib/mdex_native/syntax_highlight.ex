@@ -15,7 +15,10 @@ defmodule MDExNative.SyntaxHighlight do
 
   @spec native(keyword(value()) | %{optional(atom()) => value()}) ::
           keyword(value()) | %{optional(atom()) => value()}
-  def native(value) when is_list(value), do: syntax_highlight_options(value)
+  def native(value) when is_list(value) do
+    if value[:engine] == :makeup, do: Map.new(value), else: syntax_highlight_options(value)
+  end
+
   def native(value) when is_map(value), do: legacy(value)
 
   @spec syntax_highlight_options(keyword(value())) :: %{optional(atom()) => value()}

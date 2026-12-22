@@ -1,6 +1,6 @@
 # Architecture
 
-mdex_native is a single [Rustler] NIF, [`native/mdex_native_nif`][nif], loaded by [`MDExNative.Native`][native.ex]. It parses and renders Markdown with [comrak], can highlight code fences with [Lumis] or [syntect], and can sanitize the HTML with [ammonia].
+mdex_native is a single [Rustler] NIF, [`native/mdex_native_nif`][nif], loaded by [`MDExNative.Native`][native.ex]. It parses and renders Markdown with [comrak], can highlight code fences with [Lumis], [syntect] or [makeup], and can sanitize the HTML with [ammonia].
 
 ```text
 Markdown, or an MDEx document term
@@ -10,6 +10,7 @@ Markdown, or an MDEx document term
        code fences -> the build's highlighter adapter, if it has one
                         lumis:   lumis_adapter -> lumis_runtime -> lumis_render
                         syntect: comrak's SyntectAdapter with two-face syntaxes and themes
+                      or makeup_adapter, in every build
   -> ammonia, when :sanitize is set
   -> lol_html escapes curly braces inside code, when phoenix_heex is on
   -> HTML
@@ -19,7 +20,7 @@ Markdown, or an MDEx document term
 
 ## Build variants
 
-`config :mdex_native, syntax_highlighter: :lumis | :syntect | nil` is read at compile time in [`native.ex`][native.ex]. It turns on the matching Cargo feature in [`Cargo.toml`][cargo] and picks the [rustler_precompiled] artifact: `--lumis`, `--syntect` or plain, each with a `legacy_cpu` build. A NIF has at most one highlighter. Asking for the other one at render time returns `:lumis_not_enabled` or `:syntect_not_enabled`.
+`config :mdex_native, syntax_highlighter: :lumis | :syntect | nil` is read at compile time in [`native.ex`][native.ex]. It turns on the matching Cargo feature in [`Cargo.toml`][cargo] and picks the [rustler_precompiled] artifact: `--lumis`, `--syntect` or plain, each with a `legacy_cpu` build. A NIF has at most one of these two highlighters. Asking for the other one at render time returns `:lumis_not_enabled` or `:syntect_not_enabled`.
 
 `MDEX_NATIVE_BUILD=1` compiles the NIF from source instead of downloading it.
 
@@ -49,6 +50,12 @@ This is on purpose. comrak calls the adapter synchronously inside the NIF call, 
 
 The `syntect` feature uses comrak's [`SyntectAdapter`][syntect-adapter] with the syntax definitions and themes from [two-face], all compiled into the NIF. There is no runtime setup, no parser package and no data directory. The set of supported languages is fixed when the NIF is built.
 
+## makeup
+
+makeup is an Elixir library, and the NIF can't call Elixir while it renders. [`MDExNative.Render`][render.ex] makes two NIF calls instead. `code_spans/2` parses the source and returns the `{language, code}` pair of each fence and of each inline code that names a language. [`MDExNative.Makeup`][makeup.ex] highlights each distinct pair. The render NIF receives the HTML in a map keyed by the same pair, and [`makeup_adapter.rs`][makeup_adapter] writes it. A pair without an entry renders as it does without a highlighter.
+
+The source is parsed twice, and `budget:` applies to each parse. The adapter is behind no Cargo feature.
+
 [Rustler]: https://github.com/rusterlium/rustler
 [rustler_precompiled]: https://github.com/philss/rustler_precompiled
 [comrak]: https://github.com/kivikakk/comrak
@@ -57,6 +64,7 @@ The `syntect` feature uses comrak's [`SyntectAdapter`][syntect-adapter] with the
 [ammonia]: https://github.com/rust-ammonia/ammonia
 [lol_html]: https://github.com/cloudflare/lol-html
 [Lumis]: https://lumis.sh
+[makeup]: https://hex.pm/packages/makeup
 [lumis-core]: https://docs.rs/lumis-core
 [lumis-wasm-runtime]: https://docs.rs/lumis-wasm-runtime
 [lumis-core-elixir]: https://github.com/leandrocp/lumis/blob/main/crates/lumis-core/src/elixir.rs
@@ -70,8 +78,11 @@ The `syntect` feature uses comrak's [`SyntectAdapter`][syntect-adapter] with the
 [lib.rs]: native/mdex_native_nif/src/lib.rs
 [html_formatter]: native/mdex_native_nif/src/html_formatter.rs
 [lumis_adapter]: native/mdex_native_nif/src/lumis_adapter.rs
+[makeup_adapter]: native/mdex_native_nif/src/makeup_adapter.rs
 [lumis_runtime]: native/mdex_native_nif/src/lumis_runtime.rs
 [lumis_render]: native/mdex_native_nif/src/lumis_render.rs
+[render.ex]: lib/mdex_native/render.ex
+[makeup.ex]: lib/mdex_native/makeup.ex
 [native.ex]: lib/mdex_native/native.ex
 [application.ex]: lib/mdex_native/application.ex
 [sanitization]: guides/sanitization.md

@@ -267,7 +267,7 @@ fn render_code(
     Ok(ChildRendering::HTML)
 }
 
-fn inline_code_language<'a>(
+pub fn inline_code_language<'a>(
     literal: &'a str,
     attrs: Option<&'a Attributes>,
 ) -> Option<(&'a str, &'a str)> {

@@ -14,7 +14,8 @@ defmodule MDExNative.Render do
           {:ok, String.t()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error()}
   def markdown_to_html(markdown, options) do
-    with {:ok, options} <- native_options(options) do
+    with {:ok, options} <- native_options(options),
+         {:ok, options} <- highlight(markdown, options) do
       markdown
       |> MDExNative.Native.markdown_to_html_with_options(options)
       |> native_result(markdown)
@@ -25,7 +26,8 @@ defmodule MDExNative.Render do
           {:ok, String.t()}
           | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.document_error()}
   def document_to_html(document, options) do
-    with {:ok, options} <- native_options(options) do
+    with {:ok, options} <- native_options(options),
+         {:ok, options} <- highlight(document, options) do
       document
       |> MDExNative.Native.document_to_html_with_options(options)
       |> native_result(document)
@@ -76,6 +78,52 @@ defmodule MDExNative.Render do
     MDExNative.Options.native(options)
   end
 
+  # The NIF can't call Elixir while it renders, so makeup highlights the code
+  # of the source first, and the NIF writes the HTML in its place.
+  @spec highlight(
+          String.t() | MDEx.Root.t(),
+          MDExNative.Options.t() | MDEx.Options.t() | map()
+        ) ::
+          {:ok, MDExNative.Options.t() | MDEx.Options.t() | map()}
+          | {:error,
+             NimbleOptions.ValidationError.t()
+             | MDEx.Parser.markdown_error()
+             | MDEx.Parser.document_error()}
+  defp highlight(source, %{syntax_highlight: %{engine: :makeup} = syntax_highlight} = options) do
+    with {:ok, makeup} <- MDExNative.Makeup.validate(syntax_highlight[:opts]),
+         :ok <- makeup_available(),
+         {:ok, spans} <-
+           source |> MDExNative.Native.code_spans(options) |> native_result(source) do
+      highlighted =
+        for {lang, code} = span <- Enum.uniq(spans),
+            {:ok, html} <- [MDExNative.Makeup.highlight(code, lang, makeup)],
+            into: %{},
+            do: {span, html}
+
+      opts = %{attributes: [{"class", makeup.css_class}], highlighted: highlighted}
+      {:ok, %{options | syntax_highlight: Map.put(syntax_highlight, :opts, opts)}}
+    end
+  end
+
+  defp highlight(_source, options), do: {:ok, options}
+
+  @spec makeup_available() :: :ok | {:error, MDEx.SyntaxHighlightError.t()}
+  defp makeup_available do
+    if MDExNative.Makeup.available?() do
+      :ok
+    else
+      highlight_error("""
+      makeup is not installed.
+
+      Add it to your deps, with a lexer package for every language you highlight:
+
+          {:makeup, "~> 1.2"},
+          {:makeup_elixir, "~> 1.0"}
+
+      """)
+    end
+  end
+
   @spec native_result(
           {:error,
            {:lumis_error, String.t()}
@@ -86,10 +134,11 @@ defmodule MDExNative.Render do
           | :lumis_not_enabled
           | :syntect_not_enabled
           | String.t()
-          | MDEx.Root.t(),
+          | MDEx.Root.t()
+          | [{lang :: String.t(), code :: String.t()}],
           String.t() | MDEx.Root.t()
         ) ::
-          {:ok, String.t() | MDEx.Root.t()}
+          {:ok, String.t() | MDEx.Root.t() | [{lang :: String.t(), code :: String.t()}]}
           | {:error, MDEx.Parser.markdown_error() | MDEx.Parser.document_error()}
   defp native_result({:error, {:lumis_error, reason}}, _input) do
     highlight_error("""
