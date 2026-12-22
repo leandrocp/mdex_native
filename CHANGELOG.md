@@ -26,6 +26,7 @@
 - Take invalid UTF-8 in anchorize/1 and dangerous_url?/1 in [\#203](https://github.com/leandrocp/mdex_native/pull/203)
 - Return DecodeError for a node outside its parent in [\#204](https://github.com/leandrocp/mdex_native/pull/204)
 - Return DecodeError for grid tables that comrak cannot lay out in to_markdown in [\#205](https://github.com/leandrocp/mdex_native/pull/205)
+- `sanitize: nil` turns off the `safe_html/2` sanitizer, as in `MDEx.safe_html/2`, in [\#221](https://github.com/leandrocp/mdex_native/pull/221)
 
 ## [0.4.0](https://github.com/leandrocp/mdex_native/compare/v0.3.8...v0.4.0) (2026-12-16)
 
