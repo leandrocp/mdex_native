@@ -92,6 +92,7 @@ defmodule MDExNative.Render do
   defp highlight(source, %{syntax_highlight: %{engine: :makeup} = syntax_highlight} = options) do
     with {:ok, makeup} <- MDExNative.Makeup.validate(syntax_highlight[:opts]),
          :ok <- makeup_available(),
+         :ok <- MDExNative.Makeup.start(),
          {:ok, spans} <-
            source |> MDExNative.Native.code_spans(options) |> native_result(source) do
       highlighted =
