@@ -2508,26 +2508,18 @@ defmodule MDExNativeTest do
 
     @ammonia_html ~s|<script>x</script><h1>Title</h1><p><code>{:ok}</code></p>|
 
-    test "escapes the content and the curly braces in code without sanitizing by default" do
+    test "sanitizes and escapes the content and the curly braces in code by default" do
       assert MDExNative.safe_html(@unsafe) ==
-               "&lt;p onclick=&quot;x&quot;&gt;a &amp; b&lt;&#x2f;p&gt;&lt;script&gt;x&lt;&#x2f;script&gt;&lt;code&gt;&lbrace;:ok&rbrace;&lt;&#x2f;code&gt;"
-    end
-
-    test "sanitize: [] sanitizes with the default sanitize options and escapes the content" do
-      assert MDExNative.safe_html(@unsafe, sanitize: []) ==
                "&lt;p&gt;a &amp;amp; b&lt;&#x2f;p&gt;&lt;code&gt;&lbrace;:ok&rbrace;&lt;&#x2f;code&gt;"
     end
 
     test "escape: [content: false] leaves the sanitized content unescaped" do
-      assert MDExNative.safe_html(@unsafe, sanitize: [], escape: [content: false]) ==
+      assert MDExNative.safe_html(@unsafe, escape: [content: false]) ==
                "<p>a &amp; b</p><code>&lbrace;:ok&rbrace;</code>"
     end
 
     test "escape: [curly_braces_in_code: false] leaves the curly braces in code unescaped" do
-      assert MDExNative.safe_html(@unsafe,
-               sanitize: [],
-               escape: [content: false, curly_braces_in_code: false]
-             ) ==
+      assert MDExNative.safe_html(@unsafe, escape: [content: false, curly_braces_in_code: false]) ==
                "<p>a &amp; b</p><code>{:ok}</code>"
     end
 
@@ -2547,14 +2539,14 @@ defmodule MDExNativeTest do
         ] do
       @escape escape
 
-      test "sanitize: nil gives what no sanitize: gives with #{escape_name}" do
-        assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: @escape) ==
-                 MDExNative.safe_html(@unsafe, escape: @escape)
-      end
-
       test "sanitize: nil gives what sanitize: false gives with #{escape_name}" do
         assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: @escape) ==
                  MDExNative.safe_html(@unsafe, sanitize: false, escape: @escape)
+      end
+
+      test "no sanitize: gives what sanitize: [] gives with #{escape_name}" do
+        assert MDExNative.safe_html(@unsafe, escape: @escape) ==
+                 MDExNative.safe_html(@unsafe, sanitize: [], escape: @escape)
       end
     end
 
@@ -2670,9 +2662,9 @@ defmodule MDExNativeTest do
                {nil, "expected options to be a keyword list, got: :x"}
     end
 
-    test "MDExNative.Ammonia.safe_html/2 returns what sanitize: :clean, escape: [content: false] returns" do
+    test "MDExNative.Ammonia.safe_html/2 returns what escape: [content: false] returns" do
       assert MDExNative.Ammonia.safe_html(@ammonia_html) ==
-               MDExNative.safe_html(@ammonia_html, sanitize: :clean, escape: [content: false])
+               MDExNative.safe_html(@ammonia_html, escape: [content: false])
     end
 
     test "MDExNative.Ammonia.safe_html/2 takes escape_curly_braces_in_code: false as escape: [curly_braces_in_code: false]" do
@@ -2688,7 +2680,7 @@ defmodule MDExNativeTest do
 
     test "MDExNative.Ammonia.safe_html/2 takes escape_content: true as the default escape" do
       assert MDExNative.Ammonia.safe_html(@ammonia_html, escape_content: true) ==
-               MDExNative.safe_html(@ammonia_html, sanitize: :clean)
+               MDExNative.safe_html(@ammonia_html)
     end
 
     test "MDExNative.Ammonia.safe_html/2 raises ArgumentError for escape:" do
@@ -2705,9 +2697,8 @@ defmodule MDExNativeTest do
   end
 
   describe "safe_html/2 sanitize options" do
-    test "sanitize: [] keeps class and filters style on span as MDEx's default sanitize options do" do
+    test "the default keeps class and filters style on span as MDEx's default sanitize options do" do
       assert MDExNative.safe_html(~s|<span class="k" style="color:red;position:fixed">x</span>|,
-               sanitize: [],
                escape: [content: false]
              ) ==
                ~s|<span class="k" style="color:red">x</span>|
