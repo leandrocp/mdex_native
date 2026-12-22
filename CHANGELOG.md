@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.1](https://github.com/leandrocp/mdex_native/compare/v0.4.0...v0.4.1) (2026-12-22)
+
+### Bug Fixes
+
+- Keep the NIF file out of deps in [\#222](https://github.com/leandrocp/mdex_native/pull/222)
+
 ## [0.4.0](https://github.com/leandrocp/mdex_native/compare/v0.3.8...v0.4.0) (2026-12-16)
 
 ### Features
