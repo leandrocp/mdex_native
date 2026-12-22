@@ -2524,7 +2524,10 @@ defmodule MDExNativeTest do
     end
 
     test "escape: [curly_braces_in_code: false] leaves the curly braces in code unescaped" do
-      assert MDExNative.safe_html(@unsafe, sanitize: [], escape: [content: false, curly_braces_in_code: false]) ==
+      assert MDExNative.safe_html(@unsafe,
+               sanitize: [],
+               escape: [content: false, curly_braces_in_code: false]
+             ) ==
                "<p>a &amp; b</p><code>{:ok}</code>"
     end
 
