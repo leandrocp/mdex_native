@@ -28,8 +28,6 @@ def deps do
 end
 ```
 
-mdex_native 0.5.0 and later need MDEx 0.16.0 or later. With MDEx 0.15, keep `{:mdex_native, "0.4.0"}`, or run `mix deps.update mdex` to get MDEx 0.15.3, which keeps it.
-
 ## Quickstart
 
 See all [examples](https://github.com/leandrocp/mdex_native/tree/main/examples).
