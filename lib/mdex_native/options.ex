@@ -1,5 +1,5 @@
 defmodule MDExNative.Options do
-  @contract_path Path.expand("../../priv/options.exs", __DIR__)
+  @contract_path Path.expand("../../native/options.exs", __DIR__)
   @external_resource @contract_path
   {contract, _binding} = Code.eval_file(@contract_path)
 

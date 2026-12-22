@@ -41,7 +41,7 @@ defmodule MDExNative.MixProject do
       files: ~w[
         lib/mdex_native.ex
         lib/mdex_native
-        priv/options.exs
+        native/options.exs
         examples
         guides
         native/mdex_native_nif/src
