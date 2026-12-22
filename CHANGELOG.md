@@ -19,7 +19,6 @@
   - `:default` becomes `:clean`.
   - `{:custom, map}` and a 0.4.0 keyword list `keys` become `Keyword.merge(MDEx.Options.clean_sanitize_options() ++ [link_rel: nil], keys)`.
   - In a map, `tags: %{set: a, add: b, rm: c}` becomes `tags: a, add_tags: b, rm_tags: c`, and the same holds for `clean_content_tags`, `tag_attributes`, `tag_attribute_values`, `generic_attribute_prefixes`, `generic_attributes`, `url_schemes` and `allowed_classes`. `set_tag_attribute_values: %{set: a, add: b, rm: c}` becomes `set_tag_attribute_values: a, set_tag_attribute_value: b, rm_set_tag_attribute_value: c`. `link_rel`, `url_relative`, `strip_comments`, `id_prefix` and `filter_style_properties` keep their names. Leave out a key that is `nil`.
-- Take mdex_core from Hex in [\#217](https://github.com/leandrocp/mdex_native/pull/217)
 
 ### Bug Fixes
 
