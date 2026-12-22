@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      MDEX_NATIVE_E2E_MDEX_REF: main
+      MDEX_NATIVE_E2E_MDEX_REF: makeup
 
     steps:
       - uses: actions/checkout@v7.0.1
