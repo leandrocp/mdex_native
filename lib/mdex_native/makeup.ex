@@ -63,11 +63,11 @@ defmodule MDExNative.Makeup do
   end
 
   @doc """
-  The HTML makeup writes for `code`, or `:error` when `lang` has no lexer or its lexer raises.
+  The HTML makeup writes for `code`, or `:error` when `lang` has no lexer or its lexer raises. Call `start/0` first.
   """
   @spec highlight(code :: String.t(), lang :: String.t(), t()) :: {:ok, String.t()} | :error
   def highlight(code, lang, %{formatter_options: formatter_options, lexer_options: lexer_options}) do
-    with {:ok, {lexer, registered_options}} <- lang |> String.downcase() |> fetch_lexer() do
+    with {:ok, {lexer, registered_options}} <- lang |> String.downcase() |> registered_lexer() do
       lexer_options = Keyword.merge(registered_options, lexer_options)
 
       {:ok,
@@ -81,32 +81,26 @@ defmodule MDExNative.Makeup do
     _error -> :error
   end
 
-  @spec fetch_lexer(String.t()) :: {:ok, {module(), keyword()}} | :error
-  defp fetch_lexer(lang) do
-    {:ok, _started} = Application.ensure_all_started(:makeup)
-
-    with :error <- registered_lexer(lang),
-         :ok <- start_lexers(),
-         do: registered_lexer(lang)
-  end
-
   @spec registered_lexer(String.t()) :: {:ok, {module(), keyword()}} | :error
   defp registered_lexer(lang) do
     with :error <- Registry.fetch_lexer_by_name(lang), do: Registry.fetch_lexer_by_extension(lang)
   end
 
-  @spec start_lexers() :: :ok | :error
-  defp start_lexers do
-    path = :code.get_path()
-
-    if :persistent_term.get(@started, nil) == path do
-      :error
-    else
+  @doc """
+  Starts makeup, and the makeup lexer applications on the code path when the code path changed since the last call.
+  """
+  @spec start() :: :ok
+  def start do
+    with {:ok, _started} <- Application.ensure_all_started(:makeup),
+         path = :code.get_path(),
+         true <- :persistent_term.get(@started, nil) != path do
       for dir <- path, "makeup_" <> _ = app <- [dir |> Path.dirname() |> Path.basename()] do
         app |> String.split("-") |> hd() |> String.to_atom() |> Application.ensure_all_started()
       end
 
       :persistent_term.put(@started, path)
     end
+
+    :ok
   end
 end
