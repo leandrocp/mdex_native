@@ -105,8 +105,11 @@ defmodule MDExNative.MakeupTest do
     assert MDExNative.to_html!(@markdown, @makeup) =~ ~s(<span class="ss">:ok</span>)
   end
 
-  test "a lexer application that fails to start is started again by the next render" do
-    ebin = Path.join([System.tmp_dir!(), "mdex_native_makeup_test", "makeup_failing", "ebin"])
+  @tag :tmp_dir
+  test "a lexer application that fails to start is started again by the next render", %{
+    tmp_dir: tmp_dir
+  } do
+    ebin = Path.join([tmp_dir, "makeup_failing", "ebin"])
     File.mkdir_p!(ebin)
 
     app =
