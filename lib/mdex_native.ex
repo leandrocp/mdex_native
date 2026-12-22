@@ -6,16 +6,10 @@ defmodule MDExNative do
                ## Return values
 
                `parse_document/2`, `to_html/2`, `to_xml/2` and `to_markdown/2` return
-               `{:ok, result}` or `{:error, exception}`.
-               A failed or unavailable syntax highlighter is a `MDEx.SyntaxHighlightError`.
-               Markdown that isn't valid UTF-8 is a `MDEx.InvalidInputError`, and a document
-               with a node or field that the NIF can't decode is a `MDEx.DecodeError`.
-               Each has a bang variant, such as `to_html!/2`, that returns the result
-               or raises the exception. Invalid options are a `NimbleOptions.ValidationError`;
-               see `MDEx.Options`.
+               `{:ok, result}` or `{:error, exception}`. Their bang variants, such as
+               `to_html!/2`, return the result or raise the exception.
 
-               The `:tagfilter` extension is deprecated but retains its existing behavior
-               for compatibility. Use `:sanitize` to clean rendered HTML instead.
+               The `:tagfilter` extension is deprecated. Use `:sanitize` instead.
 
                ## Obsidian Flavored Markdown
 
