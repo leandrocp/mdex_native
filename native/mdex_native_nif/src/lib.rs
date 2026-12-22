@@ -11,6 +11,7 @@ mod lumis_adapter;
 mod lumis_render;
 #[cfg(feature = "lumis")]
 mod lumis_runtime;
+mod makeup_adapter;
 mod memory;
 mod shape;
 mod types;
@@ -28,9 +29,9 @@ use lol_html::html_content::ContentType;
 use lol_html::{rewrite_str, text, RewriteStrSettings};
 #[cfg(feature = "lumis")]
 use lumis_adapter::LumisAdapter;
+use makeup_adapter::MakeupAdapter;
 use rustler::types::list::ListIterator;
 use rustler::{Binary, Encoder, Env, NifResult, Term};
-#[cfg(any(feature = "lumis", feature = "syntect"))]
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use types::{document::*, options::*};
@@ -303,6 +304,27 @@ fn parse_document<'a>(env: Env<'a>, md: Binary<'a>, options: ExOptions) -> NifRe
         options.parse_memory_limit(),
     )?;
     comrak_ast_to_document_term(env, root)
+}
+
+/// The `(language, code)` pairs `MDExNative.Render` highlights with makeup
+/// before it renders the same source.
+#[cfg_attr(not(test), rustler::nif(schedule = "DirtyCpu"))]
+fn code_spans<'a>(env: Env<'a>, source: Term<'a>, options: ExOptions) -> NifResult<Term<'a>> {
+    let arena = Arena::new();
+    let root = match source.decode::<Binary>() {
+        Ok(md) => parse(
+            &arena,
+            utf8(&md)?,
+            &options.comrak_options(),
+            options.parse_time_limit(),
+            options.parse_memory_limit(),
+        )?,
+        Err(_) => document_term_to_comrak_ast(&arena, source)?,
+    };
+    let inline_code = options
+        .syntax_highlight
+        .is_some_and(|syntax_highlight| syntax_highlight.inline_code);
+    Ok(makeup_adapter::code_spans(root, inline_code).encode(env))
 }
 
 #[cfg_attr(not(test), rustler::nif)]
@@ -643,6 +665,9 @@ fn syntax_highlighter(
                 Err(rustler::Error::Atom("syntect_not_enabled"))
             }
         }
+        ExSyntaxHighlightEngineOptions::Makeup(adapter) => {
+            Ok(Some(CodeFenceSyntaxHighlighter::Makeup(Arc::new(adapter))))
+        }
     }
 }
 
@@ -671,8 +696,7 @@ impl CodeFenceSyntaxHighlighter {
             Self::Lumis(adapter) => adapter.take_failure(),
             #[cfg(feature = "syntect")]
             Self::Syntect(_) => None,
-            #[cfg(not(any(feature = "lumis", feature = "syntect")))]
-            _ => None,
+            Self::Makeup(_) => None,
         }
     }
 }
@@ -682,11 +706,11 @@ enum CodeFenceSyntaxHighlighter {
     Lumis(Arc<LumisAdapter>),
     #[cfg(feature = "syntect")]
     Syntect(Arc<SyntectAdapter>),
+    Makeup(Arc<MakeupAdapter>),
 }
 
 type TagAttributes<'a> = std::collections::BTreeMap<&'a str, std::borrow::Cow<'a, str>>;
 
-#[cfg(any(feature = "lumis", feature = "syntect"))]
 impl SyntaxHighlighterAdapter for CodeFenceSyntaxHighlighter {
     fn write_highlighted(
         &self,
@@ -698,6 +722,7 @@ impl SyntaxHighlighterAdapter for CodeFenceSyntaxHighlighter {
             Self::Lumis(adapter) => adapter.write_highlighted(output, highlight),
             #[cfg(feature = "syntect")]
             Self::Syntect(adapter) => adapter.write_highlighted(output, highlight),
+            Self::Makeup(adapter) => adapter.write_highlighted(output, highlight),
         }
     }
 
@@ -712,6 +737,7 @@ impl SyntaxHighlighterAdapter for CodeFenceSyntaxHighlighter {
             Self::Lumis(adapter) => adapter.write_pre_tag(output, highlight, attributes),
             #[cfg(feature = "syntect")]
             Self::Syntect(adapter) => adapter.write_pre_tag(output, highlight, attributes),
+            Self::Makeup(adapter) => adapter.write_pre_tag(output, highlight, attributes),
         }
     }
 
@@ -726,36 +752,8 @@ impl SyntaxHighlighterAdapter for CodeFenceSyntaxHighlighter {
             Self::Lumis(adapter) => adapter.write_code_tag(output, highlight, attributes),
             #[cfg(feature = "syntect")]
             Self::Syntect(adapter) => adapter.write_code_tag(output, highlight, attributes),
+            Self::Makeup(adapter) => adapter.write_code_tag(output, highlight, attributes),
         }
-    }
-}
-
-#[cfg(not(any(feature = "lumis", feature = "syntect")))]
-impl SyntaxHighlighterAdapter for CodeFenceSyntaxHighlighter {
-    fn write_highlighted(
-        &self,
-        _output: &mut dyn std::fmt::Write,
-        _highlight: &SyntaxHighlightMeta<'_>,
-    ) -> std::fmt::Result {
-        match *self {}
-    }
-
-    fn write_pre_tag(
-        &self,
-        _output: &mut dyn std::fmt::Write,
-        _highlight: &SyntaxHighlightMeta<'_>,
-        _attributes: TagAttributes<'_>,
-    ) -> std::fmt::Result {
-        match *self {}
-    }
-
-    fn write_code_tag(
-        &self,
-        _output: &mut dyn std::fmt::Write,
-        _highlight: &SyntaxHighlightMeta<'_>,
-        _attributes: TagAttributes<'_>,
-    ) -> std::fmt::Result {
-        match *self {}
     }
 }
 
@@ -774,11 +772,10 @@ impl CodeFenceSyntaxHighlighter {
                 inline_code: inline_code.then(|| adapter.clone() as _),
                 code_block: None,
             },
-            #[cfg(not(any(feature = "lumis", feature = "syntect")))]
-            _ => {
-                let _ = inline_code;
-                Highlighters::default()
-            }
+            Self::Makeup(adapter) => Highlighters {
+                inline_code: inline_code.then(|| adapter.clone() as _),
+                code_block: None,
+            },
         }
     }
 }

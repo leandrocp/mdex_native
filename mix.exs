@@ -63,6 +63,8 @@ defmodule MDExNative.MixProject do
       {:rustler_precompiled, "~> 0.8"},
       {:nimble_options, "~> 1.0"},
       mdex_core_dep(),
+      {:makeup, "~> 1.2", optional: true},
+      {:makeup_elixir, "~> 1.0", only: :test},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:stream_data, "~> 1.0", only: :test}
     ]
@@ -72,7 +74,7 @@ defmodule MDExNative.MixProject do
     if path = System.get_env("MDEX_CORE_PATH") do
       {:mdex_core, path: path}
     else
-      {:mdex_core, "~> 0.1"}
+      {:mdex_core, "~> 0.2"}
     end
   end
 

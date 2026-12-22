@@ -124,6 +124,8 @@ defmodule MDExNative.Native do
 
   def configure_lumis_store(_data_dir, _installed_dirs), do: :erlang.nif_error(:nif_not_loaded)
 
+  def code_spans(_source, _opts), do: :erlang.nif_error(:nif_not_loaded)
+
   def decoded_options(_opts), do: :erlang.nif_error(:nif_not_loaded)
 
   def text_to_anchor(_text), do: :erlang.nif_error(:nif_not_loaded)

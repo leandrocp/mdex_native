@@ -351,7 +351,7 @@ defmodule MDExNative do
 
     Defaults to `syntax_highlight: nil`.
 
-    To highlight code, compile MDExNative with a highlighter and choose the engine:
+    To highlight code with Lumis or Syntect, compile MDExNative with it and choose the engine:
 
       **Lumis**
 
@@ -367,6 +367,15 @@ defmodule MDExNative do
       config :mdex_native, syntax_highlighter: :syntect
 
       [engine: :syntect, opts: [theme: "Catppuccin Macchiato"]]
+      ```
+
+      **Makeup**
+
+      Add `{:makeup, "~> 1.2"}` and a lexer package per language to your deps. It needs no config.
+      It writes CSS classes, so add the CSS of `Makeup.stylesheet(:tango_style)` to the page.
+
+      ```
+      [engine: :makeup, opts: [formatter_options: [css_class: "highlight"]]]
       ```
 
     See the [Syntax highlighting](syntax_highlighting.md) guide for complete examples.
