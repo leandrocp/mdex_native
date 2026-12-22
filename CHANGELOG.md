@@ -25,6 +25,8 @@
 - Return `MDEx.DecodeError` instead of crashing for a hand-built document with a node under the wrong parent in [\#204](https://github.com/leandrocp/mdex_native/pull/204)
 - `to_markdown/2` returns `MDEx.DecodeError` for a grid table that comrak cannot lay out in [\#205](https://github.com/leandrocp/mdex_native/pull/205)
 - `safe_html/2` turns sanitizing off for `sanitize: nil`, as `MDEx.safe_html/2` does, in [\#221](https://github.com/leandrocp/mdex_native/pull/221)
+- Start a makeup lexer application again after it fails to start
+- Give identical makeup code blocks their own `data-group-id` values
 
 ## [0.4.1](https://github.com/leandrocp/mdex_native/compare/v0.4.0...v0.4.1) (2026-12-22)
 

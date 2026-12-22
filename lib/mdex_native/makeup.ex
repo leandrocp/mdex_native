@@ -87,18 +87,21 @@ defmodule MDExNative.Makeup do
   end
 
   @doc """
-  Starts makeup, and the makeup lexer applications on the code path when the code path changed since the last call.
+  Starts makeup, and the makeup lexer applications on the code path when the code path changed since the last call
+  that started them all.
   """
   @spec start() :: :ok
   def start do
     with {:ok, _started} <- Application.ensure_all_started(:makeup),
          path = :code.get_path(),
          true <- :persistent_term.get(@started, nil) != path do
-      for dir <- path, "makeup_" <> _ = app <- [dir |> Path.dirname() |> Path.basename()] do
-        app |> String.split("-") |> hd() |> String.to_atom() |> Application.ensure_all_started()
-      end
+      results =
+        for dir <- path, "makeup_" <> _ = app <- [dir |> Path.dirname() |> Path.basename()] do
+          app |> String.split("-") |> hd() |> String.to_atom() |> Application.ensure_all_started()
+        end
 
-      :persistent_term.put(@started, path)
+      if Enum.all?(results, &match?({:ok, _started}, &1)),
+        do: :persistent_term.put(@started, path)
     end
 
     :ok

@@ -1,13 +1,14 @@
 //! Writes the HTML that Elixir highlighted with makeup before the render.
 //!
 //! A NIF can't call Elixir halfway through, so `MDExNative.Render` asks for the
-//! code first, with [`code_spans`], highlights it, and passes the HTML back
-//! keyed by language and code. Code without an entry, because no lexer took it,
-//! renders as it does without a highlighter.
+//! code first, with [`code_spans`], highlights each occurrence, and passes the
+//! HTML back keyed by language and code. Code without an entry, because no
+//! lexer took it, renders as it does without a highlighter.
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fmt::{self, Write};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use comrak::adapters::{SyntaxHighlightMeta, SyntaxHighlighterAdapter};
 use comrak::html;
@@ -20,8 +21,9 @@ pub struct MakeupAdapter {
     /// The attributes of a highlighted `<pre>`, or of a highlighted inline
     /// `<code>`, such as `class="highlight"`.
     pub attributes: Vec<(String, String)>,
-    /// The HTML inside `<code>`, by language and code.
-    pub highlighted: HashMap<(String, String), String>,
+    /// The HTML inside `<code>` of each occurrence of a language and code, in
+    /// document order.
+    pub highlighted: Mutex<HashMap<(String, String), VecDeque<String>>>,
 }
 
 /// The language and code of every code block, and of every inline code that
@@ -51,8 +53,22 @@ fn merge(value: &str, authored: &str) -> String {
 }
 
 impl MakeupAdapter {
-    fn html(&self, lang: &str, code: &str) -> Option<&String> {
-        self.highlighted.get(&(lang.to_string(), code.to_string()))
+    fn highlighted(&self) -> MutexGuard<'_, HashMap<(String, String), VecDeque<String>>> {
+        self.highlighted
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn has_html(&self, lang: &str, code: &str) -> bool {
+        self.highlighted()
+            .get(&(lang.to_string(), code.to_string()))
+            .is_some_and(|htmls| !htmls.is_empty())
+    }
+
+    fn next_html(&self, lang: &str, code: &str) -> Option<String> {
+        self.highlighted()
+            .get_mut(&(lang.to_string(), code.to_string()))?
+            .pop_front()
     }
 }
 
@@ -64,7 +80,7 @@ impl SyntaxHighlighterAdapter for MakeupAdapter {
         attributes: BTreeMap<&str, Cow<'_, str>>,
     ) -> fmt::Result {
         let mut attributes: BTreeMap<&str, Cow<'_, str>> = attributes;
-        if self.html(highlight.lang, highlight.code).is_some() {
+        if self.has_html(highlight.lang, highlight.code) {
             for (name, value) in &self.attributes {
                 attributes
                     .entry(name)
@@ -89,8 +105,8 @@ impl SyntaxHighlighterAdapter for MakeupAdapter {
         output: &mut dyn Write,
         highlight: &SyntaxHighlightMeta<'_>,
     ) -> fmt::Result {
-        match self.html(highlight.lang, highlight.code) {
-            Some(html) => output.write_str(html),
+        match self.next_html(highlight.lang, highlight.code) {
+            Some(html) => output.write_str(&html),
             None => html::escape(output, highlight.code),
         }
     }
@@ -105,7 +121,7 @@ impl InlineCodeHighlighter for MakeupAdapter {
         attrs: &[(String, String)],
     ) -> fmt::Result {
         let mut attrs = attrs.to_vec();
-        match self.html(language, source) {
+        match self.next_html(language, source) {
             Some(html) => {
                 for (name, value) in self.attributes.iter().rev() {
                     match attrs.iter_mut().find(|(key, _)| key == name) {
@@ -114,7 +130,7 @@ impl InlineCodeHighlighter for MakeupAdapter {
                     }
                 }
                 html::write_opening_tag(output, "code", attrs)?;
-                output.write_str(html)?;
+                output.write_str(&html)?;
             }
             None => {
                 html::write_opening_tag(output, "code", attrs)?;
@@ -148,10 +164,15 @@ mod tests {
     fn render(markdown: &str, highlighted: &[(&str, &str, &str)]) -> String {
         let adapter = Arc::new(MakeupAdapter {
             attributes: vec![("class".into(), "highlight".into())],
-            highlighted: highlighted
-                .iter()
-                .map(|(lang, code, html)| ((lang.to_string(), code.to_string()), html.to_string()))
-                .collect(),
+            highlighted: Mutex::new(highlighted.iter().fold(
+                HashMap::new(),
+                |mut map: HashMap<_, VecDeque<_>>, (lang, code, html)| {
+                    map.entry((lang.to_string(), code.to_string()))
+                        .or_default()
+                        .push_back(html.to_string());
+                    map
+                },
+            )),
         });
         let mut plugins = Plugins::default();
         plugins.render.codefence_syntax_highlighter = Some(adapter.as_ref());
@@ -202,6 +223,24 @@ mod tests {
             ),
             "<pre class=\"highlight\"><code class=\"language-a\"><i>1</i></code></pre>\n\
              <p><code class=\"highlight\"><b>1</b></code></p>\n"
+        );
+    }
+
+    #[test]
+    fn writes_each_occurrence_its_own_html() {
+        assert_eq!(
+            render(
+                "```a\n1\n```\n\n`1{:a}` `1{:a}`\n\n```a\n1\n```\n",
+                &[
+                    ("a", "1\n", "<i>1</i>"),
+                    ("a", "1", "<b>1</b>"),
+                    ("a", "1", "<b>2</b>"),
+                    ("a", "1\n", "<i>2</i>")
+                ]
+            ),
+            "<pre class=\"highlight\"><code class=\"language-a\"><i>1</i></code></pre>\n\
+             <p><code class=\"highlight\"><b>1</b></code> <code class=\"highlight\"><b>2</b></code></p>\n\
+             <pre class=\"highlight\"><code class=\"language-a\"><i>2</i></code></pre>\n"
         );
     }
 
