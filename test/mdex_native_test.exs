@@ -2539,20 +2539,22 @@ defmodule MDExNativeTest do
         ] do
       @escape escape
 
-      test "sanitize: nil gives what no sanitize: gives with #{escape_name}" do
+      test "sanitize: nil gives what sanitize: false gives with #{escape_name}" do
         assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: @escape) ==
-                 MDExNative.safe_html(@unsafe, escape: @escape)
+                 MDExNative.safe_html(@unsafe, sanitize: false, escape: @escape)
       end
 
-      test "sanitize: nil gives what sanitize: [] gives with #{escape_name}" do
-        assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: @escape) ==
+      test "no sanitize: gives what sanitize: [] gives with #{escape_name}" do
+        assert MDExNative.safe_html(@unsafe, escape: @escape) ==
                  MDExNative.safe_html(@unsafe, sanitize: [], escape: @escape)
       end
     end
 
-    test "sanitize: nil with escape: [content: false] sanitizes with the default sanitizer" do
-      assert MDExNative.safe_html(@unsafe, sanitize: nil, escape: [content: false]) ==
-               "<p>a &amp; b</p><code>&lbrace;:ok&rbrace;</code>"
+    test "sanitize: nil turns the sanitizer off" do
+      assert MDExNative.safe_html(@unsafe,
+               sanitize: nil,
+               escape: [content: false, curly_braces_in_code: false]
+             ) == @unsafe
     end
 
     test "sanitize: false turns the sanitizer off" do
