@@ -74,7 +74,7 @@ defmodule MDExNative.MixProject do
     if path = System.get_env("MDEX_CORE_PATH") do
       {:mdex_core, path: path}
     else
-      {:mdex_core, "~> 0.2"}
+      {:mdex_core, github: "leandrocp/mdex_core"}
     end
   end
 
