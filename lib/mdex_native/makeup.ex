@@ -91,10 +91,9 @@ defmodule MDExNative.Makeup do
   """
   @spec start() :: :ok
   def start do
-    {:ok, _started} = Application.ensure_all_started(:makeup)
-    path = :code.get_path()
-
-    if :persistent_term.get(@started, nil) != path do
+    with {:ok, _started} <- Application.ensure_all_started(:makeup),
+         path = :code.get_path(),
+         true <- :persistent_term.get(@started, nil) != path do
       for dir <- path, "makeup_" <> _ = app <- [dir |> Path.dirname() |> Path.basename()] do
         app |> String.split("-") |> hd() |> String.to_atom() |> Application.ensure_all_started()
       end
