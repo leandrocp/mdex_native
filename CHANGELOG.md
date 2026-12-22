@@ -7,16 +7,16 @@
 
 ### Features
 
+- Highlight code with makeup through `syntax_highlight: [engine: :makeup]` in [\#220](https://github.com/leandrocp/mdex_native/pull/220)
 - Implement `MDEx.Parser` and deprecate `MDExNative.Comrak` in [\#193](https://github.com/leandrocp/mdex_native/pull/193). To migrate, call the function of the same name on `MDExNative`, and match on the `MDEx` structs and exceptions.
 - Add `MDExNative.safe_html/2` and deprecate `MDExNative.Ammonia.safe_html/2` in [\#194](https://github.com/leandrocp/mdex_native/pull/194)
 - Add `to_html/2`, `to_xml/2` and `to_markdown/2` in [\#195](https://github.com/leandrocp/mdex_native/pull/195)
-- `safe_html/2` takes the options and defaults of `MDEx.safe_html/2`, so it escapes the content by default, in [\#196](https://github.com/leandrocp/mdex_native/pull/196). To migrate from `MDExNative.Ammonia.safe_html/2`, pass `escape: [content: false]`, and move `escape_content:` and `escape_curly_braces_in_code:` into `escape: [content: ..., curly_braces_in_code: ...]`.
+- `safe_html/2` takes the options and defaults of `MDEx.safe_html/2`, so it escapes the content by default, in [\#196](https://github.com/leandrocp/mdex_native/pull/196). To migrate from `MDExNative.Ammonia.safe_html/2`, pass `sanitize: :clean, escape: [content: false]`, and move `escape_content:` and `escape_curly_braces_in_code:` into `escape: [content: ..., curly_braces_in_code: ...]`.
 - `to_html/2`, `to_xml/2` and `to_markdown/2` don't end with a newline in [\#197](https://github.com/leandrocp/mdex_native/pull/197)
 - Return `MDEx.InvalidInputError` for a source of the wrong type in [\#198](https://github.com/leandrocp/mdex_native/pull/198)
 - Render a node or a list of nodes as a document in [\#199](https://github.com/leandrocp/mdex_native/pull/199)
 - Take `MDEx.Options` and deprecate `MDExNative.Options` in [\#207](https://github.com/leandrocp/mdex_native/pull/207). To migrate, call `MDEx.Options.validate!/1` instead of `MDExNative.Options.validate!/1`.
 - Take MDEx sanitize options in [\#208](https://github.com/leandrocp/mdex_native/pull/208). A keyword list now merges over `MDEx.Options.default_sanitize_options/0`, as in MDEx. To migrate, replace `:default` with `:clean`, and pass `Keyword.merge(MDEx.Options.clean_sanitize_options() ++ [link_rel: nil], opts)` to keep the 0.4.0 output.
-- Highlight code with makeup through `syntax_highlight: [engine: :makeup]` in [\#220](https://github.com/leandrocp/mdex_native/pull/220)
 
 ### Bug Fixes
 
