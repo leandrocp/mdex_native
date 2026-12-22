@@ -3,30 +3,34 @@
 ### Breaking Changes
 
 - Use this release with MDEx 0.16.0 or later.
-- mdex_native requires Elixir 1.16 or later, as its dependency rustler_precompiled 0.10.1 does. On Elixir 1.15, keep `{:mdex_native, "0.4.0"}`. Mix then picks rustler_precompiled 0.10.1 and warns that it requires Elixir 1.16, and the NIF still loads. Add `{:rustler_precompiled, "~> 0.9.0"}` to remove the warning.
+- Requires Elixir 1.16 or later.
 
 ### Features
 
-- Highlight code with makeup through `syntax_highlight: [engine: :makeup]`, on every artifact. Add `{:makeup, "~> 1.2"}` and a lexer package per language, such as `{:makeup_elixir, "~> 1.0"}`, and the CSS of `Makeup.stylesheet/2` to the page.
-- Implement MDEx.Parser and deprecate MDExNative.Comrak in [\#193](https://github.com/leandrocp/mdex_native/pull/193). To migrate, call the function of the same name on `MDExNative` and match on the `MDEx` structs and exceptions.
-- Add `MDExNative.safe_html/1` and deprecate `MDExNative.Ammonia.safe_html/2` in [\#194](https://github.com/leandrocp/mdex_native/pull/194). To migrate, call `MDExNative.safe_html/2`.
-- Add to_html, to_xml and to_markdown in [\#195](https://github.com/leandrocp/mdex_native/pull/195)
-- Take MDEx's safe_html/2 options and defaults in [\#196](https://github.com/leandrocp/mdex_native/pull/196). To migrate, replace `MDExNative.Ammonia.safe_html(html, opts)` with `MDExNative.safe_html(html, escape: [content: false])`, and write `escape_content:` and `escape_curly_braces_in_code:` as `escape: [content: ..., curly_braces_in_code: ...]`.
-- Drop the trailing newline from rendered output in [\#197](https://github.com/leandrocp/mdex_native/pull/197)
-- Return InvalidInputError for a source of the wrong type in [\#198](https://github.com/leandrocp/mdex_native/pull/198)
+- Implement `MDEx.Parser` and deprecate `MDExNative.Comrak` in [\#193](https://github.com/leandrocp/mdex_native/pull/193). To migrate, call the function of the same name on `MDExNative`, and match on the `MDEx` structs and exceptions.
+- Add `MDExNative.safe_html/2` and deprecate `MDExNative.Ammonia.safe_html/2` in [\#194](https://github.com/leandrocp/mdex_native/pull/194)
+- Add `to_html/2`, `to_xml/2` and `to_markdown/2` in [\#195](https://github.com/leandrocp/mdex_native/pull/195)
+- `safe_html/2` takes the options and defaults of `MDEx.safe_html/2`, so it escapes the content by default, in [\#196](https://github.com/leandrocp/mdex_native/pull/196). To migrate from `MDExNative.Ammonia.safe_html/2`, pass `escape: [content: false]`, and move `escape_content:` and `escape_curly_braces_in_code:` into `escape: [content: ..., curly_braces_in_code: ...]`.
+- `to_html/2`, `to_xml/2` and `to_markdown/2` don't end with a newline in [\#197](https://github.com/leandrocp/mdex_native/pull/197)
+- Return `MDEx.InvalidInputError` for a source of the wrong type in [\#198](https://github.com/leandrocp/mdex_native/pull/198)
 - Render a node or a list of nodes as a document in [\#199](https://github.com/leandrocp/mdex_native/pull/199)
-- Take MDEx.Options and deprecate MDExNative.Options in [\#207](https://github.com/leandrocp/mdex_native/pull/207). To migrate, replace `MDExNative.Options.validate!/1` with `MDEx.Options.validate!/1`.
-- Take MDEx sanitize options and deprecate the old `sanitize:` forms in [\#208](https://github.com/leandrocp/mdex_native/pull/208). To migrate, rewrite each old form:
-  - `:default` becomes `:clean`.
-  - `{:custom, map}` and a 0.4.0 keyword list `keys` become `Keyword.merge(MDEx.Options.clean_sanitize_options() ++ [link_rel: nil], keys)`.
-  - In a map, `tags: %{set: a, add: b, rm: c}` becomes `tags: a, add_tags: b, rm_tags: c`, and the same holds for `clean_content_tags`, `tag_attributes`, `tag_attribute_values`, `generic_attribute_prefixes`, `generic_attributes`, `url_schemes` and `allowed_classes`. `set_tag_attribute_values: %{set: a, add: b, rm: c}` becomes `set_tag_attribute_values: a, set_tag_attribute_value: b, rm_set_tag_attribute_value: c`. `link_rel`, `url_relative`, `strip_comments`, `id_prefix` and `filter_style_properties` keep their names. Leave out a key that is `nil`.
+- Take `MDEx.Options` and deprecate `MDExNative.Options` in [\#207](https://github.com/leandrocp/mdex_native/pull/207). To migrate, call `MDEx.Options.validate!/1` instead of `MDExNative.Options.validate!/1`.
+- Take MDEx sanitize options in [\#208](https://github.com/leandrocp/mdex_native/pull/208). A keyword list now merges over `MDEx.Options.default_sanitize_options/0`, as in MDEx. To migrate, replace `:default` with `:clean`, and pass `Keyword.merge(MDEx.Options.clean_sanitize_options() ++ [link_rel: nil], opts)` to keep the 0.4.0 output.
+- Highlight code with makeup through `syntax_highlight: [engine: :makeup]` in [\#220](https://github.com/leandrocp/mdex_native/pull/220)
 
 ### Bug Fixes
 
-- Take invalid UTF-8 in anchorize/1 and dangerous_url?/1 in [\#203](https://github.com/leandrocp/mdex_native/pull/203)
-- Return DecodeError for a node outside its parent in [\#204](https://github.com/leandrocp/mdex_native/pull/204)
-- Return DecodeError for grid tables that comrak cannot lay out in to_markdown in [\#205](https://github.com/leandrocp/mdex_native/pull/205)
-- `sanitize: nil` turns off the `safe_html/2` sanitizer, as in `MDEx.safe_html/2`, in [\#221](https://github.com/leandrocp/mdex_native/pull/221)
+- `safe_html/2` uses the default for `escape: nil` and for `nil` inside `escape:`, as `MDEx.safe_html/2` does, in [\#202](https://github.com/leandrocp/mdex_native/pull/202)
+- `anchorize/1` and `dangerous_url?/1` no longer raise for input that is not valid UTF-8 in [\#203](https://github.com/leandrocp/mdex_native/pull/203)
+- Return `MDEx.DecodeError` instead of crashing for a hand-built document with a node under the wrong parent in [\#204](https://github.com/leandrocp/mdex_native/pull/204)
+- `to_markdown/2` returns `MDEx.DecodeError` for a grid table that comrak cannot lay out in [\#205](https://github.com/leandrocp/mdex_native/pull/205)
+- `safe_html/2` turns sanitizing off for `sanitize: nil`, as `MDEx.safe_html/2` does, in [\#221](https://github.com/leandrocp/mdex_native/pull/221)
+
+## [0.4.1](https://github.com/leandrocp/mdex_native/compare/v0.4.0...v0.4.1) (2026-12-22)
+
+### Bug Fixes
+
+- Keep the NIF file out of deps in [\#222](https://github.com/leandrocp/mdex_native/pull/222)
 
 ## [0.4.0](https://github.com/leandrocp/mdex_native/compare/v0.3.8...v0.4.0) (2026-12-16)
 
