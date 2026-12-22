@@ -52,7 +52,7 @@ jobs:
         with:
           workspaces: native/mdex_native_nif
 
-      - name: Check priv/options.exs against MDEx
+      - name: Check native/options.exs against MDEx
         run: |
           mix deps.get
           mix mdex_native.options --check
@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      MDEX_NATIVE_E2E_MDEX_REF: main
+      MDEX_NATIVE_E2E_MDEX_REF: v0.15.3
 
     steps:
       - uses: actions/checkout@v7.0.1

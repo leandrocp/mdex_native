@@ -7,7 +7,7 @@ defmodule MDExNative.OptionsTest do
   @contract Options.contract()
   @groups [:extension, :parse, :render, :budget]
 
-  test "every entry of cases in priv/options.exs" do
+  test "every entry of cases in native/options.exs" do
     for {options, expected} <- @contract.cases do
       result =
         case Options.validate(options) do

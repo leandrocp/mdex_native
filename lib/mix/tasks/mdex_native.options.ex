@@ -1,12 +1,12 @@
 defmodule Mix.Tasks.MdexNative.Options do
-  @shortdoc "Copies MDEx's options contract into priv/options.exs"
+  @shortdoc "Copies MDEx's options contract into native/options.exs"
 
   @moduledoc """
-  Copies `priv/options.exs` from MDEx at a commit and records the commit in `priv/options.sha`:
+  Copies `priv/options.exs` from MDEx at a commit to `native/options.exs` and records the commit in `native/options.sha`:
 
       mix mdex_native.options 5c632a9dc249004f819467d3a04f0472c032fe8a
 
-  With `--check`, fails when `priv/options.exs` differs from MDEx's file at the commit in `priv/options.sha`:
+  With `--check`, fails when `native/options.exs` differs from MDEx's file at the commit in `native/options.sha`:
 
       mix mdex_native.options --check
   """
@@ -15,8 +15,8 @@ defmodule Mix.Tasks.MdexNative.Options do
 
   @compile {:no_warn_undefined, :public_key}
 
-  @contract_path "priv/options.exs"
-  @sha_path "priv/options.sha"
+  @contract_path "native/options.exs"
+  @sha_path "native/options.sha"
   @host "https://raw.githubusercontent.com"
 
   @impl Mix.Task
