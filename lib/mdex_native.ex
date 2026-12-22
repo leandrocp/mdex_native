@@ -204,8 +204,8 @@ defmodule MDExNative do
   The options and defaults are those of `MDEx.safe_html/2`.
 
   - `:sanitize` - a keyword list or a map of the sanitize options of `MDEx.Options`, merged over
-    `MDEx.Options.default_sanitize_options/0`, `:clean` for ammonia's own allowlists, `nil` for the
-    defaults, or `false`, which turns the sanitizer off. Defaults to `nil`.
+    `MDEx.Options.default_sanitize_options/0`, so `[]` gives the defaults, `:clean` for ammonia's own
+    allowlists, or `false` or `nil`, which turn the sanitizer off. Defaults to `nil`.
   - `:escape` - a keyword list of booleans, where `nil` means `true`. `escape: nil` gives the defaults:
     - `:content` - escapes the full sanitized HTML string. Defaults to `true`.
     - `:curly_braces_in_code` - escapes `{` and `}` inside `<code>` tags. Defaults to `true`.
@@ -215,9 +215,9 @@ defmodule MDExNative do
 
   ## Examples
 
-  Sanitize and escape the full string, the defaults:
+  Sanitize with the default sanitize options and escape the full string:
 
-      iex> MDExNative.safe_html(~s|<p onclick="x">a & b</p><script>x</script>|)
+      iex> MDExNative.safe_html(~s|<p onclick="x">a & b</p><script>x</script>|, sanitize: [])
       "&lt;p&gt;a &amp;amp; b&lt;&#x2f;p&gt;"
 
   Set allowed tags, replacing the default tag list:
@@ -260,7 +260,7 @@ defmodule MDExNative do
 
   @spec safe_html_sanitize(MDEx.Options.sanitize_input()) ::
           MDEx.Options.sanitize_options() | :clean | nil
-  defp safe_html_sanitize(nil), do: safe_html_sanitize(MDEx.Options.default_sanitize_options())
+  defp safe_html_sanitize(nil), do: nil
 
   defp safe_html_sanitize(sanitize) do
     case MDEx.Options.validate_sanitize(sanitize) do

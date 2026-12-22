@@ -78,12 +78,12 @@ html = MDExNative.to_html!("- [x] done", extension: [tasklist: true])
 
 It also exposes XML, CommonMark, AST parsing, and heading anchor helpers, and returns the node structs and exceptions of `MDEx`. See the moduledoc.
 
-`MDExNative.safe_html/2` sanitizes HTML with Ammonia, with the options and defaults of `MDEx.safe_html/2`. By default it also escapes the whole string; `escape: [content: false]` keeps the tags:
+`MDExNative.safe_html/2` sanitizes HTML with Ammonia when given `sanitize:`, with the options and defaults of `MDEx.safe_html/2`. By default it also escapes the whole string; `escape: [content: false]` keeps the tags:
 
 ```elixir
 html = ~s|<script>alert("xss")</script><p>Hello <strong>MDEx</strong></p>|
 
-MDExNative.safe_html(html, escape: [content: false])
+MDExNative.safe_html(html, sanitize: [], escape: [content: false])
 #=> "<p>Hello <strong>MDEx</strong></p>"
 ```
 
