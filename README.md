@@ -32,6 +32,17 @@ end
 
 ## Quickstart
 
+```elixir
+MDExNative.to_html!("# Hello **world**")
+#=> "<h1>Hello <strong>world</strong></h1>"
+
+MDExNative.to_html!("- [x] done", extension: [tasklist: true])
+#=> "<ul>\n<li><input type=\"checkbox\" checked=\"\" disabled=\"\" /> done</li>\n</ul>"
+
+MDExNative.safe_html(~s|<script>alert("xss")</script><p>Hi</p>|, escape: [content: false])
+#=> "<p>Hi</p>"
+```
+
 See all [examples](https://github.com/leandrocp/mdex_native/tree/main/examples).
 
 Guides:
@@ -61,32 +72,3 @@ Defaults to `:github`.
 
 Artifacts target the NIF ABI rather than individual OTP releases. The NIF 2.15
 artifacts support OTP 22 and newer.
-
-## Packages
-
-### [MDExNative](https://mdex-native.hexdocs.pm/MDExNative.html)
-
-Markdown parsing and rendering.
-
-```elixir
-html = MDExNative.to_html!("# Hello")
-```
-
-Comrak options are accepted as a keyword list, a map or an `%MDExNative.Options{}` struct from `MDExNative.Options.validate/1`, which skips checking them again on each call. See [`comrak::Options`](https://docs.rs/comrak/latest/comrak/struct.Options.html). MDExNative also accepts `:sanitize` and `:syntax_highlight`.
-
-```elixir
-html = MDExNative.to_html!("- [x] done", extension: [tasklist: true])
-```
-
-It also exposes XML, CommonMark, AST parsing, and heading anchor helpers, and returns the node structs and exceptions of `MDEx`. See the moduledoc.
-
-`MDExNative.safe_html/2` sanitizes HTML with Ammonia, with the options and defaults of `MDEx.safe_html/2`. By default it also escapes the whole string; `escape: [content: false]` keeps the tags:
-
-```elixir
-html = ~s|<script>alert("xss")</script><p>Hello <strong>MDEx</strong></p>|
-
-MDExNative.safe_html(html, escape: [content: false])
-#=> "<p>Hello <strong>MDEx</strong></p>"
-```
-
-`MDExNative.Comrak`, its `MDExNative.Comrak.*` node structs and the `MDExNative.*Error` exceptions are deprecated.
