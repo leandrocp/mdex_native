@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.5.0](https://github.com/leandrocp/mdex_native/compare/v0.4.1...v0.5.0) (2026-12-23)
+
 ### Breaking Changes
 
 - Use this release with MDEx 0.16.0 or later.
@@ -28,6 +30,393 @@
 - Start a makeup lexer application again after it fails to start in [\#231](https://github.com/leandrocp/mdex_native/pull/231)
 - Give identical makeup code blocks their own `data-group-id` values in [\#231](https://github.com/leandrocp/mdex_native/pull/231)
 - Return an error instead of raising for an invalid list in `syntax_highlight: [opts: ...]` in [\#232](https://github.com/leandrocp/mdex_native/pull/232)
+
+### Features
+
+- Implement MDEx.Parser and return MDEx nodes
+- Keep MDExNative.Comrak as a deprecated 0.4.0 API
+- Add MDExNative.safe_html/1
+- Name the MDExNative functions to_html, to_xml and to_markdown
+- Take the safe_html/2 options and defaults of MDEx
+- Drop the trailing line ending of to_html, to_xml and to_markdown
+- Return a source of the wrong type as InvalidInputError
+- Render a node or a list of nodes as a document that holds them
+- Implement the MDEx.Parser bang callbacks
+- Take MDEx.Options in MDExNative and deprecate MDExNative.Options
+- Take the sanitize options of MDEx.Options in MDExNative
+- Implement MDEx.Parser in [\#193](https://github.com/leandrocp/mdex_native/pull/193)
+- Add MDExNative.safe_html/1 in [\#194](https://github.com/leandrocp/mdex_native/pull/194)
+- Add to_html, to_xml and to_markdown in [\#195](https://github.com/leandrocp/mdex_native/pull/195)
+- Take MDEx's safe_html/2 options and defaults in [\#196](https://github.com/leandrocp/mdex_native/pull/196)
+- Drop the trailing newline from rendered output in [\#197](https://github.com/leandrocp/mdex_native/pull/197)
+- Wrong source type returns InvalidInputError in [\#198](https://github.com/leandrocp/mdex_native/pull/198)
+- Render a node or node list as a document in [\#199](https://github.com/leandrocp/mdex_native/pull/199)
+- Take MDEx.Options, deprecate MDExNative.Options in [\#207](https://github.com/leandrocp/mdex_native/pull/207)
+- Take MDEx sanitize options in [\#208](https://github.com/leandrocp/mdex_native/pull/208)
+- Highlight code with makeup in [\#220](https://github.com/leandrocp/mdex_native/pull/220)
+
+### Bug Fixes
+
+- Keep parse_code_fence_info/1 only in MDExNative.Comrak
+- Return invalid syntax_highlight opts as NimbleOptions.ValidationError
+- Raise NimbleOptions.ValidationError from safe_html/2, as MDEx.safe_html/2 does
+- Safe_html/2 reads sanitize: nil as the default sanitizer
+- Safe_html/2 reads escape: nil and nil inside escape: as MDEx does
+- Safe_html/2 raises for escape: false as it does for escape: true
+- Return DecodeError in Markdown for a grid table its cells do not fit
+- Deprecate the MDExNative.Comrak functions with @deprecated
+- Deprecate MDExNative.Ammonia.safe_html/2 with @deprecated
+- Deprecate the MDExNative.Options functions with @deprecated
+- Safe_html/2 reads sanitize: nil as default in [\#201](https://github.com/leandrocp/mdex_native/pull/201)
+- Read escape: nil in safe_html/2 as MDEx does in [\#202](https://github.com/leandrocp/mdex_native/pull/202)
+- Invalid UTF-8 in anchorize and dangerous_url? in [\#203](https://github.com/leandrocp/mdex_native/pull/203)
+- DecodeError for a node outside its parent in [\#204](https://github.com/leandrocp/mdex_native/pull/204)
+- DecodeError for unfit grid tables in Markdown in [\#205](https://github.com/leandrocp/mdex_native/pull/205)
+- Safe_html/2 sanitizes only when given sanitize:
+- Keep the safe_html/2 default and read sanitize: nil as off
+- Read safe_html/2 sanitize: nil as off in [\#221](https://github.com/leandrocp/mdex_native/pull/221)
+- Makeup lexer retry and group ids
+- Makeup lexer retry and group ids in [\#231](https://github.com/leandrocp/mdex_native/pull/231)
+- Return an error for invalid Lumis lists
+- Return an error for invalid Lumis lists in [\#232](https://github.com/leandrocp/mdex_native/pull/232)
+
+### Performance Improvements
+
+- Look up the makeup lexers once per render in [\#227](https://github.com/leandrocp/mdex_native/pull/227)
+
+### Code Refactoring
+
+- Read the options contract from mdex_core
+- Use MDEx.Fragment for nodes rendered alone
+- Use MDEx.Root for the root map of a document
+- Tell a fragment apart with MDEx.Fragment.is_fragment/1
+- Read options from mdex_core in [\#192](https://github.com/leandrocp/mdex_native/pull/192)
+- Call each MDExNative.Render function directly
+- Mark bang callbacks @impl true in [\#200](https://github.com/leandrocp/mdex_native/pull/200)
+- Use MDEx.Fragment for nodes rendered alone in [\#210](https://github.com/leandrocp/mdex_native/pull/210)
+- Use MDEx.Root for a document's root map in [\#211](https://github.com/leandrocp/mdex_native/pull/211)
+
+### Documentation
+
+- Show ex_doc output and fail on errors in [\#188](https://github.com/leandrocp/mdex_native/pull/188)
+- Note that 0.4.1 needs MDEx 0.16.0
+- Shorten the deprecation notes to Use X instead
+- List the Comrak nodes under Document Nodes again
+- Name mdex_native 0.5.0 as the release that needs MDEx 0.16.0
+- One short changelog line for #193
+- One short changelog line for #194
+- One short changelog line for #195
+- One short changelog line for #196
+- One short changelog line for #197
+- One short changelog line for #198
+- One short changelog line for #199
+- One short changelog line for #203
+- One short changelog line for #204
+- One short changelog line for #205
+- One short changelog line for #207
+- One short changelog line for #208
+- Deprecate functions only with @deprecated
+- Drop the deprecation note on safe_html/2 from sanitize_options
+- Drop the deprecation note on safe_html/2 from sanitize_option
+- Call functions directly, never through an atom
+- Drop the trailing newline from the sanitization guide outputs
+- Fix the rm_tags example in the sanitization guide
+- One behaviour per test
+- Release pull requests end with the release diff
+- Release pull requests end with the release diff in [\#213](https://github.com/leandrocp/mdex_native/pull/213)
+- Start the changelog block with Breaking Changes
+- Start the changelog with Breaking Changes in [\#216](https://github.com/leandrocp/mdex_native/pull/216)
+- Drop the changelog line for the Hex switch
+- Drop the changelog line for the Hex switch in [\#218](https://github.com/leandrocp/mdex_native/pull/218)
+- Shorten Return values and drop the MDEx 0.15 note
+- Shorten Return values and drop the MDEx 0.15 note in [\#219](https://github.com/leandrocp/mdex_native/pull/219)
+- Changelog line for #221
+- Replace README Packages section with quickstart examples in [\#224](https://github.com/leandrocp/mdex_native/pull/224)
+- Shorter and plainer 0.5.0 changelog in [\#229](https://github.com/leandrocp/mdex_native/pull/229)
+- Point the Ammonia.safe_html/2 deprecation at MDExNative.safe_html/2 in [\#230](https://github.com/leandrocp/mdex_native/pull/230)
+- Link #231 in the changelog
+
+### Dependencies
+
+- **Breaking:** Require Elixir 1.16 in [\#206](https://github.com/leandrocp/mdex_native/pull/206)
+- Update lumis to 6.7.0 in [\#233](https://github.com/leandrocp/mdex_native/pull/233)
+
+### Other Changes
+
+- Merge branch 'rename-to-mdex' into safe-html-options
+- Merge branch 'trim-line-ending' into error-tuples
+- Merge branch 'error-tuples' into fragments
+- Take invalid UTF-8 in anchorize/1 and dangerous_url?/1
+
+The text_to_anchor and dangerous_url NIFs take a Binary and read it
+with String::from_utf8_lossy, so a binary that is not valid UTF-8 gets
+the result mdex_pure returns instead of ArgumentError.
+
+- Return DecodeError for a node outside the parent its format needs
+
+A hand-built document whose nodes stop comrak's formatter, such as a
+MDEx.TableCell outside a MDEx.TableRow of a MDEx.Table in HTML, a
+MDEx.TableCell directly in the document in XML or a MDEx.ListItem
+outside a MDEx.List in Markdown, made the NIF panic and the call raise
+ErlangError (:nif_panicked). shape.rs checks the tree the NIF built for
+the format and its extension flags before the formatter runs, and skips
+the subtrees the formatter does not render, so the render returns
+:invalid_document, which MDExNative returns as MDEx.DecodeError. An
+improper list under :nodes returns it too, where Rustler's
+ListIterator panicked.
+
+- Render a table with missing alignments or grid columns
+
+A hand-built MDEx.Table with fewer alignments than cells in a row made
+comrak's HTML and XML formatters index past NodeTable.alignments and
+panic. The NIF extends alignments with TableAlignment::None up to the
+largest child count of a row of the table, in the tree it builds for
+HTML and XML only, since the CommonMark formatter writes every entry.
+
+A MDEx.GridTableCell whose column is not in MDEx.GridTable columns made
+the HTML formatter panic at columns\[cell.column\]. MdexFormatter renders
+such a cell with comrak's cell markup and no alignment, and calls
+comrak's formatter for every other cell, so columns and the colgroup it
+writes stay as given.
+
+- Format the table test
+- Merge branch 'native-parser' into safe-html
+- Merge branch 'safe-html' into rename-to-mdex
+- Merge branch 'rename-to-mdex' into safe-html-options
+- Merge branch 'safe-html-options' into trim-line-ending
+- Merge branch 'trim-line-ending' into error-tuples
+- Merge branch 'error-tuples' into fragments
+- Merge branch 'fragments' into bang-callbacks
+- Merge branch 'bang-callbacks' into safe-html-nil
+- Merge branch 'safe-html-nil' into safe-html-escape
+- Merge branch 'safe-html-escape' into nif-lossy-utf8
+- Merge branch 'nif-lossy-utf8' into nif-panic-decode-error
+- Merge branch 'nif-panic-decode-error' into grid-markdown-decode-error
+- Merge branch 'main' into core-options
+- Merge branch 'core-options' into native-parser
+
+# Conflicts:
+
+# CHANGELOG.md
+
+- Merge branch 'native-parser' into safe-html
+
+# Conflicts:
+
+# test/mdex_native_test.exs
+
+- Merge branch 'safe-html' into rename-to-mdex
+
+# Conflicts:
+
+# test/mdex_native_test.exs
+
+- Merge branch 'rename-to-mdex' into safe-html-options
+- Merge branch 'safe-html-options' into trim-line-ending
+- Merge branch 'trim-line-ending' into error-tuples
+- Merge branch 'error-tuples' into fragments
+- Merge branch 'fragments' into bang-callbacks
+- Merge branch 'bang-callbacks' into safe-html-nil
+- Merge branch 'safe-html-nil' into safe-html-escape
+- Merge branch 'safe-html-escape' into nif-lossy-utf8
+- Merge branch 'nif-lossy-utf8' into nif-panic-decode-error
+- Merge branch 'nif-panic-decode-error' into grid-markdown-decode-error
+- Merge branch 'mdex-sanitize' into one-scenario-tests
+- Merge branch 'fragment-type' into root-type
+
+# Conflicts:
+
+# mix.lock
+
+- Merge branch 'native-parser' into safe-html
+
+# Conflicts:
+
+# CHANGELOG.md
+
+- Merge branch 'safe-html' into rename-to-mdex
+
+# Conflicts:
+
+# CHANGELOG.md
+
+- Merge branch 'rename-to-mdex' into safe-html-options
+
+# Conflicts:
+
+# CHANGELOG.md
+
+- Merge branch 'safe-html-options' into trim-line-ending
+
+# Conflicts:
+
+# CHANGELOG.md
+
+- Merge branch 'trim-line-ending' into error-tuples
+
+# Conflicts:
+
+# CHANGELOG.md
+
+- Merge branch 'error-tuples' into fragments
+
+# Conflicts:
+
+# CHANGELOG.md
+
+- Merge branch 'fragments' into bang-callbacks
+- Merge branch 'bang-callbacks' into safe-html-nil
+- Merge branch 'safe-html-nil' into safe-html-escape
+- Merge branch 'safe-html-escape' into nif-lossy-utf8
+
+# Conflicts:
+
+# CHANGELOG.md
+
+- Merge branch 'nif-lossy-utf8' into nif-panic-decode-error
+
+# Conflicts:
+
+# CHANGELOG.md
+
+- Merge branch 'nif-panic-decode-error' into grid-markdown-decode-error
+
+# Conflicts:
+
+# CHANGELOG.md
+
+- Merge branch 'grid-markdown-decode-error' into mdex-options
+
+# Conflicts:
+
+# CHANGELOG.md
+
+- Merge branch 'mdex-options' into mdex-sanitize
+
+# Conflicts:
+
+# CHANGELOG.md
+
+- Merge branch 'mdex-sanitize' into one-scenario-tests
+- Merge branch 'one-scenario-tests' into fragment-type
+- Merge branch 'fragment-type' into root-type
+- Merge branch 'native-parser' into safe-html
+- Merge branch 'safe-html' into rename-to-mdex
+
+# Conflicts:
+
+# lib/mdex_native/comrak.ex
+
+- Merge branch 'rename-to-mdex' into safe-html-options
+
+# Conflicts:
+
+# lib/mdex_native/ammonia.ex
+
+- Merge branch 'safe-html-options' into trim-line-ending
+- Merge branch 'trim-line-ending' into error-tuples
+- Merge branch 'error-tuples' into fragments
+- Merge branch 'fragments' into bang-callbacks
+- Merge branch 'bang-callbacks' into safe-html-nil
+- Merge branch 'safe-html-nil' into safe-html-escape
+- Merge branch 'safe-html-escape' into nif-lossy-utf8
+- Merge branch 'nif-lossy-utf8' into nif-panic-decode-error
+- Merge branch 'nif-panic-decode-error' into grid-markdown-decode-error
+- Merge branch 'grid-markdown-decode-error' into mdex-options
+
+# Conflicts:
+
+# lib/mdex_native/comrak.ex
+
+- Merge branch 'mdex-options' into mdex-sanitize
+- Merge branch 'mdex-sanitize' into one-scenario-tests
+- Merge branch 'one-scenario-tests' into fragment-type
+- Merge branch 'fragment-type' into root-type
+- Merge branch 'safe-html' into rename-to-mdex
+- Merge branch 'rename-to-mdex' into safe-html-options
+
+# Conflicts:
+
+# lib/mdex_native/ammonia.ex
+
+- Merge branch 'safe-html-options' into trim-line-ending
+- Merge branch 'trim-line-ending' into error-tuples
+- Merge branch 'error-tuples' into fragments
+- Merge branch 'fragments' into bang-callbacks
+- Merge branch 'bang-callbacks' into safe-html-nil
+- Merge branch 'safe-html-nil' into safe-html-escape
+- Merge branch 'safe-html-escape' into nif-lossy-utf8
+- Merge branch 'nif-lossy-utf8' into nif-panic-decode-error
+- Merge branch 'nif-panic-decode-error' into grid-markdown-decode-error
+- Merge branch 'grid-markdown-decode-error' into mdex-options
+- Merge branch 'mdex-options' into mdex-sanitize
+- Merge branch 'mdex-sanitize' into one-scenario-tests
+- Merge branch 'one-scenario-tests' into fragment-type
+- Merge branch 'fragment-type' into root-type
+- Merge branch 'mdex-options' into mdex-sanitize
+- Merge branch 'mdex-sanitize' into one-scenario-tests
+- Merge branch 'one-scenario-tests' into fragment-type
+- Merge branch 'fragment-type' into root-type
+- Merge branch 'main' into error-tuples
+
+# Conflicts:
+
+# lib/mdex_native.ex
+
+- Merge branch 'main' into fragments
+
+# Conflicts:
+
+# lib/mdex_native.ex
+
+- Merge branch 'main' into mdex-options
+
+# Conflicts:
+
+# lib/mdex_native.ex
+
+# lib/mdex_native/render.ex
+
+- Merge branch 'main' into nif-panic-decode-error
+
+# Conflicts:
+
+# AGENTS.md
+
+- Merge branch 'main' into mdex-options
+- Merge branch 'mdex-options' into mdex-sanitize
+
+# Conflicts:
+
+# test/mdex_native/options_test.exs
+
+- Merge branch 'mdex-options' into mdex-sanitize
+- Merge branch 'main' into one-scenario-tests
+
+# Conflicts:
+
+# test/mdex_native_test.exs
+
+- Check one scenario per test in [\#209](https://github.com/leandrocp/mdex_native/pull/209)
+- Merge branch 'main' into fragment-type
+
+# Conflicts:
+
+# test/mdex_native_test.exs
+
+- Merge branch 'main' into root-type
+
+# Conflicts:
+
+# lib/mdex_native.ex
+
+# lib/mdex_native/render.ex
+
+- Check one input per test in the remaining test files in [\#212](https://github.com/leandrocp/mdex_native/pull/212)
+- Align package description in [\#214](https://github.com/leandrocp/mdex_native/pull/214)
+- Run e2e against MDEx main in [\#215](https://github.com/leandrocp/mdex_native/pull/215)
+- Merge remote-tracking branch 'origin/main' into changelog-breaking
+- Take mdex_core from Hex in [\#217](https://github.com/leandrocp/mdex_native/pull/217)
 
 ## [0.4.1](https://github.com/leandrocp/mdex_native/compare/v0.4.0...v0.4.1) (2026-12-22)
 
