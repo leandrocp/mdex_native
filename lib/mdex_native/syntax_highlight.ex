@@ -14,12 +14,29 @@ defmodule MDExNative.SyntaxHighlight do
   @typep formatter :: atom() | {atom(), keyword(value()) | %{optional(atom()) => value()}}
 
   @spec native(keyword(value()) | %{optional(atom()) => value()}) ::
-          keyword(value()) | %{optional(atom()) => value()}
-  def native(value) when is_list(value) do
-    if value[:engine] == :makeup, do: Map.new(value), else: syntax_highlight_options(value)
+          keyword(value()) | %{optional(atom()) => value()} | no_return()
+  def native(value) do
+    if list = improper_list(value), do: invalid!("expected a proper list, got: #{inspect(list)}")
+
+    cond do
+      is_map(value) -> legacy(value)
+      value[:engine] == :makeup -> Map.new(value)
+      true -> syntax_highlight_options(value)
+    end
   end
 
-  def native(value) when is_map(value), do: legacy(value)
+  @spec improper_list(value()) :: nonempty_improper_list(value(), value()) | nil
+  defp improper_list(value) when is_list(value) do
+    if List.improper?(value), do: value, else: Enum.find_value(value, &improper_list/1)
+  end
+
+  defp improper_list(value) when is_tuple(value), do: value |> Tuple.to_list() |> improper_list()
+  defp improper_list(value) when is_map(value), do: value |> Map.to_list() |> improper_list()
+  defp improper_list(_value), do: nil
+
+  @spec invalid!(String.t()) :: no_return()
+  defp invalid!(message),
+    do: raise(ArgumentError, "invalid value for :syntax_highlight option: " <> message)
 
   @spec syntax_highlight_options(keyword(value())) :: %{optional(atom()) => value()}
   defp syntax_highlight_options(options) do
@@ -46,15 +63,17 @@ defmodule MDExNative.SyntaxHighlight do
     end
   end
 
-  @spec normalize_opts(atom(), keyword(value()) | [{atom(), value()}]) ::
-          keyword(value()) | %{optional(atom()) => value()}
-  defp normalize_opts(:lumis, opts) do
-    if Keyword.keyword?(opts),
-      do: opts,
-      else: Map.new(opts, &syntax_highlight_option/1)
-  end
+  @spec normalize_opts(atom(), keyword(value()) | [value()]) ::
+          keyword(value()) | %{optional(atom()) => value()} | no_return()
+  defp normalize_opts(engine, opts) do
+    if not Keyword.keyword?(opts) do
+      invalid!(
+        "invalid value for :opts option: expected a keyword list or a map, got: #{inspect(opts)}"
+      )
+    end
 
-  defp normalize_opts(_engine, opts), do: Map.new(opts, &syntax_highlight_option/1)
+    if engine == :lumis, do: opts, else: Map.new(opts, &syntax_highlight_option/1)
+  end
 
   @spec legacy(%{optional(atom()) => value()}) :: %{optional(atom()) => value()}
   def legacy(%{opts: %{} = opts} = options),

@@ -27,6 +27,7 @@
 - `safe_html/2` turns sanitizing off for `sanitize: nil`, as `MDEx.safe_html/2` does, in [\#221](https://github.com/leandrocp/mdex_native/pull/221)
 - Start a makeup lexer application again after it fails to start in [\#231](https://github.com/leandrocp/mdex_native/pull/231)
 - Give identical makeup code blocks their own `data-group-id` values in [\#231](https://github.com/leandrocp/mdex_native/pull/231)
+- Return an error instead of raising for an invalid list in `syntax_highlight: [opts: ...]` in [\#232](https://github.com/leandrocp/mdex_native/pull/232)
 
 ## [0.4.1](https://github.com/leandrocp/mdex_native/compare/v0.4.0...v0.4.1) (2026-12-22)
 

@@ -2456,6 +2456,24 @@ defmodule MDExNativeTest do
     assert message =~ "is not enabled."
   end
 
+  test "to_html returns a validation error for a Lumis header: that is an improper list" do
+    header = [{:open_tag, "<div>"} | :improper]
+
+    options = [
+      syntax_highlight: [engine: :lumis, opts: [formatter: {:html_inline, header: header}]]
+    ]
+
+    assert {:error, %NimbleOptions.ValidationError{key: :syntax_highlight}} =
+             MDExNative.to_html(@code_block_markdown, options)
+  end
+
+  test "to_html returns a validation error for syntax_highlight opts: that is not a keyword list" do
+    options = [syntax_highlight: [engine: :lumis, opts: [:a]]]
+
+    assert {:error, %NimbleOptions.ValidationError{key: :syntax_highlight}} =
+             MDExNative.to_html(@code_block_markdown, options)
+  end
+
   test "to_html returns an error tuple for a document when Lumis is not compiled" do
     options = [syntax_highlight: [engine: :lumis]]
 
