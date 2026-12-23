@@ -15,7 +15,8 @@ use lumis_core::elixir::ExFormatterOption;
 use rustler::types::atom::{self, Atom};
 use rustler::{Decoder, Encoder, Env, NifResult, NifUnitEnum, Term};
 pub use sanitize::*;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 /// Every option key is read on every call, so they are interned once when the
 /// NIF loads instead of being looked up from a string each time.
@@ -972,7 +973,16 @@ impl<'a> Decoder<'a> for MakeupAdapter {
     fn decode(term: Term<'a>) -> NifResult<Self> {
         Ok(Self {
             attributes: optional_field(term, atoms::attributes())?.unwrap_or_default(),
-            highlighted: optional_field(term, atoms::highlighted())?.unwrap_or_default(),
+            highlighted: Mutex::new(
+                optional_field::<HashMap<(String, String), Vec<String>>>(
+                    term,
+                    atoms::highlighted(),
+                )?
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(span, htmls)| (span, htmls.into()))
+                .collect(),
+            ),
         })
     }
 }

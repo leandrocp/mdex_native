@@ -16,6 +16,19 @@ defmodule MDExNative.MakeupTest do
     def lex(_source, options), do: [{:text, %{}, options |> Enum.sort() |> inspect()}]
   end
 
+  defmodule FailingApp do
+    use Application
+
+    def start(_type, _args) do
+      if :persistent_term.get(__MODULE__) do
+        Registry.register_lexer(Makeup.Lexers.ElixirLexer, names: ["failing"])
+        Supervisor.start_link([], strategy: :one_for_one)
+      else
+        {:error, :not_yet}
+      end
+    end
+  end
+
   test "to_html/2 returns the HTML of every entry of priv/makeup.exs" do
     for {markdown, options, html} <- @cases do
       assert {markdown, options, MDExNative.to_html!(markdown, options)} ==
@@ -49,6 +62,16 @@ defmodule MDExNative.MakeupTest do
     assert MDExNative.to_html!("```elixir\n{:ok}\n```", @makeup) =~ ~r/data-group-id="\d{10}-1"/
   end
 
+  test "to_html/2 gives identical fences their own group ids" do
+    [_, first, second] =
+      "```elixir\n{:ok}\n```\n\n```elixir\n{:ok}\n```"
+      |> MDExNative.to_html!(@makeup)
+      |> String.split(~s(<pre class="highlight">))
+
+    assert [[_, id]] = ~r/data-group-id="([^"]+)"/ |> Regex.scan(first) |> Enum.uniq()
+    refute second =~ id
+  end
+
   test "a fence without a lexer renders as it does without syntax_highlight:" do
     markdown = "```nope\n<a>\n```"
 
@@ -80,6 +103,29 @@ defmodule MDExNative.MakeupTest do
     :persistent_term.erase({MDExNative.Makeup, :started})
 
     assert MDExNative.to_html!(@markdown, @makeup) =~ ~s(<span class="ss">:ok</span>)
+  end
+
+  @tag :tmp_dir
+  test "a lexer application that fails to start is started again by the next render", %{
+    tmp_dir: tmp_dir
+  } do
+    ebin = Path.join([tmp_dir, "makeup_failing", "ebin"])
+    File.mkdir_p!(ebin)
+
+    app =
+      ~s({application, makeup_failing, [{vsn, "0.1.0"}, {modules, []}, {applications, [kernel, stdlib]}, {mod, {'#{FailingApp}', []}}]}.\n)
+
+    File.write!(Path.join(ebin, "makeup_failing.app"), app)
+    on_exit(fn -> :code.del_path(String.to_charlist(ebin)) end)
+    on_exit(fn -> Application.stop(:makeup_failing) end)
+    :code.add_pathz(String.to_charlist(ebin))
+    :persistent_term.put(FailingApp, false)
+    markdown = "```failing\n:ok\n```"
+    refute MDExNative.to_html!(markdown, @makeup) =~ "<span"
+
+    :persistent_term.put(FailingApp, true)
+
+    assert MDExNative.to_html!(markdown, @makeup) =~ ~s(<span class="ss">:ok</span>)
   end
 
   test "a lexer added to the code path after the first lookup is found" do

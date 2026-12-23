@@ -95,13 +95,16 @@ defmodule MDExNative.Render do
          :ok <- MDExNative.Makeup.start(),
          {:ok, spans} <-
            source |> MDExNative.Native.code_spans(options) |> native_result(source) do
-      highlighted =
-        for {lang, code} = span <- Enum.uniq(spans),
+      htmls =
+        for {lang, code} = span <- spans,
             {:ok, html} <- [MDExNative.Makeup.highlight(code, lang, makeup)],
-            into: %{},
             do: {span, html}
 
-      opts = %{attributes: [{"class", makeup.css_class}], highlighted: highlighted}
+      opts = %{
+        attributes: [{"class", makeup.css_class}],
+        highlighted: Enum.group_by(htmls, &elem(&1, 0), &elem(&1, 1))
+      }
+
       {:ok, %{options | syntax_highlight: Map.put(syntax_highlight, :opts, opts)}}
     end
   end
