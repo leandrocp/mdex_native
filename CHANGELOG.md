@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.5.0](https://github.com/leandrocp/mdex_native/compare/v0.4.1...v0.5.0) (2026-12-23)
+
 ### Breaking Changes
 
 - Use this release with MDEx 0.16.0 or later.
@@ -28,6 +30,16 @@
 - Start a makeup lexer application again after it fails to start in [\#231](https://github.com/leandrocp/mdex_native/pull/231)
 - Give identical makeup code blocks their own `data-group-id` values in [\#231](https://github.com/leandrocp/mdex_native/pull/231)
 - Return an error instead of raising for an invalid list in `syntax_highlight: [opts: ...]` in [\#232](https://github.com/leandrocp/mdex_native/pull/232)
+
+### Code Refactoring
+
+- Read options from mdex_core in [\#192](https://github.com/leandrocp/mdex_native/pull/192)
+- Use MDEx.Fragment for nodes rendered alone in [\#210](https://github.com/leandrocp/mdex_native/pull/210)
+- Use MDEx.Root for a document's root map in [\#211](https://github.com/leandrocp/mdex_native/pull/211)
+
+### Dependencies
+
+- Update lumis to 6.7.0 in [\#233](https://github.com/leandrocp/mdex_native/pull/233)
 
 ## [0.4.1](https://github.com/leandrocp/mdex_native/compare/v0.4.0...v0.4.1) (2026-12-22)
 
