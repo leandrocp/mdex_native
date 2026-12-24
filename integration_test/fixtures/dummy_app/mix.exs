@@ -25,7 +25,8 @@ defmodule MDExNativeE2E.MixProject do
 
   defp deps do
     [
-      {:mdex_native, path: "../../.."}
+      {:mdex_native, path: "../../.."},
+      {:rustler, ">= 0.0.0", optional: true}
     ] ++
       lumis() ++
       [

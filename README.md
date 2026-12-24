@@ -72,3 +72,19 @@ Defaults to `:github`.
 
 Artifacts target the NIF ABI rather than individual OTP releases. The NIF 2.15
 artifacts support OTP 22 and newer.
+
+## Compile from Source
+
+Install [Rust](https://www.rust-lang.org/tools/install) and a C compiler, and add `:rustler` to your deps:
+
+```elixir
+{:rustler, ">= 0.0.0", optional: true}
+```
+
+Then force the build in `config/config.exs`:
+
+```elixir
+config :rustler_precompiled, :force_build, mdex_native: true
+```
+
+Or set `MDEX_NATIVE_BUILD=1` when compiling.

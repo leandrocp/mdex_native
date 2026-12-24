@@ -13,7 +13,9 @@ defmodule MDExNative.Native do
     raise ArgumentError, "invalid mdex_native syntax highlighter: #{inspect(syntax_highlighter)}"
   end
 
-  force_build = System.get_env("MDEX_NATIVE_BUILD") in ["1", "true"]
+  force_build =
+    System.get_env("MDEX_NATIVE_BUILD") in ["1", "true"] or
+      Application.compile_env(:rustler_precompiled, [:force_build, :mdex_native], false)
 
   syntax_highlighter_features =
     case syntax_highlighter do

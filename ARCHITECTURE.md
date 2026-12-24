@@ -22,7 +22,7 @@ Markdown, or an MDEx document term
 
 `config :mdex_native, syntax_highlighter: :lumis | :syntect | nil` is read at compile time in [`native.ex`][native.ex]. It turns on the matching Cargo feature in [`Cargo.toml`][cargo] and picks the [rustler_precompiled] artifact: `--lumis`, `--syntect` or plain, each with a `legacy_cpu` build. A NIF has at most one of these two highlighters. Asking for the other one at render time returns `:lumis_not_enabled` or `:syntect_not_enabled`.
 
-`MDEX_NATIVE_BUILD=1` compiles the NIF from source instead of downloading it.
+`MDEX_NATIVE_BUILD=1` or `config :rustler_precompiled, :force_build, mdex_native: true` compiles the NIF from source instead of downloading it.
 
 ## Lumis
 
