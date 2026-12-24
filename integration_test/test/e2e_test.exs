@@ -23,6 +23,22 @@ defmodule MDExNative.Integration.E2ETest do
     end
   end
 
+  test "rustler_precompiled force_build config compiles the NIF from source" do
+    native_checkout_path = prepare_native_checkout!("native/force_build")
+    dummy_app_path = prepare_dummy_app!("force_build", native_checkout_path)
+
+    env =
+      e2e_env("force_build", native_checkout_path,
+        build_path: "dummy_app/force_build",
+        force_build: false
+      )
+
+    run_mix!(dummy_app_path, ["deps.get"], env, label: "dummy_app/force_build")
+    output = run_mix!(dummy_app_path, ["compile"], env, label: "dummy_app/force_build")
+
+    assert output =~ "Compiling crate mdex_native_nif"
+  end
+
   test "mdex test suite passes against this checkout" do
     mdex_path = Path.join(workspace_path(), "mdex")
     native_checkout_path = prepare_native_checkout!("native/lumis")
@@ -166,7 +182,7 @@ defmodule MDExNative.Integration.E2ETest do
     if Keyword.get(opts, :force_build, true) do
       [{"MDEX_NATIVE_BUILD", "1"} | env]
     else
-      env
+      [{"MDEX_NATIVE_BUILD", nil} | env]
     end
   end
 
