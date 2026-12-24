@@ -29,7 +29,7 @@ jobs:
 
   release-nifs:
     needs: wasmtime-cache
-    uses: leandrocp/github-actions/.github/workflows/nif-release.yml@dc799bb3b5cc127472568015f8c747f439e1c4cb
+    uses: leandrocp/github-actions/.github/workflows/nif-release.yml@9e99891eb342dca723816d5604f564cf2c3b5bdc
     with:
       locked: true
       project-name: mdex_native_nif
