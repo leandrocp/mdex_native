@@ -24,8 +24,8 @@ And enable Lumis in `config/config.exs` before compiling dependencies:
 config :mdex_native, syntax_highlighter: :lumis
 ```
 
-To install less, or a language the bundle leaves out, add
-[single packages](https://docs.lumis.sh/reference/languages) such as `{:lumis_wasm_elixir, "~> 0.26"}`.
+To install only specific languages, add their packages from the
+[languages list](https://docs.lumis.sh/reference/languages), such as `{:lumis_wasm_elixir, "~> 0.26"}`.
 
 Then pass `syntax_highlight` when rendering:
 
