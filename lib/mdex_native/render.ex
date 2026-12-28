@@ -200,6 +200,10 @@ defmodule MDExNative.Render do
 
         {:lumis_wasm_bundle_full, "~> 0.2"}
 
+    Languages the bundle leaves out, such as F# and Julia, need their own package:
+
+        https://docs.lumis.sh/reference/languages
+
     """
   end
 end
