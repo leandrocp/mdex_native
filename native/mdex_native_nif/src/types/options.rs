@@ -71,6 +71,7 @@ mod atoms {
         math_dollars,
         math_dollars_block,
         math_latex,
+        math_latex_block,
         multiline_block_quotes,
         ofm_block_ids,
         ofm_callouts,
@@ -188,6 +189,7 @@ pub struct ExExtensionOptions {
     pub math_dollars: Option<bool>,
     pub math_dollars_block: Option<bool>,
     pub math_latex: Option<bool>,
+    pub math_latex_block: Option<bool>,
     pub math_code: Option<bool>,
     pub shortcodes: Option<bool>,
     pub wikilinks_ignore_embeds: Option<bool>,
@@ -235,6 +237,7 @@ impl<'a> Decoder<'a> for ExExtensionOptions {
             math_dollars: optional_field(term, atoms::math_dollars())?,
             math_dollars_block: optional_field(term, atoms::math_dollars_block())?,
             math_latex: optional_field(term, atoms::math_latex())?,
+            math_latex_block: optional_field(term, atoms::math_latex_block())?,
             math_code: optional_field(term, atoms::math_code())?,
             shortcodes: optional_field(term, atoms::shortcodes())?,
             wikilinks_ignore_embeds: optional_field(term, atoms::wikilinks_ignore_embeds())?,
@@ -306,6 +309,7 @@ impl ExExtensionOptions {
         overwrite(&mut extension.math_dollars, self.math_dollars);
         overwrite(&mut extension.math_dollars_block, self.math_dollars_block);
         overwrite(&mut extension.math_latex, self.math_latex);
+        overwrite(&mut extension.math_latex_block, self.math_latex_block);
         overwrite(&mut extension.math_code, self.math_code);
         overwrite(&mut extension.shortcodes, self.shortcodes);
         overwrite(
@@ -708,6 +712,10 @@ pub fn decoded_options<'a>(env: Env<'a>, ex: &ExOptions) -> NifResult<Term<'a>> 
                 extension.math_dollars_block.encode(env),
             ),
             (atoms::math_latex(), extension.math_latex.encode(env)),
+            (
+                atoms::math_latex_block(),
+                extension.math_latex_block.encode(env),
+            ),
             (atoms::math_code(), extension.math_code.encode(env)),
             (atoms::shortcodes(), extension.shortcodes.encode(env)),
             (

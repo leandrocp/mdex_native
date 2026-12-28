@@ -649,6 +649,33 @@ defmodule MDExNativeTest do
 
       assert MDExNative.to_markdown!(document, @latex_options) == "\\(y\\)"
     end
+
+    @latex_block_options [extension: [math_latex: true, math_latex_block: true]]
+    @latex_block_markdown "\\[\nx = *1*\n\\]\n"
+
+    test "parse lines between \\[ and \\] as a display math block marked latex" do
+      assert %{nodes: [%MathBlock{literal: "x = *1*\n", closed: true, latex: true}]} =
+               MDExNative.parse_document!(@latex_block_markdown, @latex_block_options)
+    end
+
+    test "mark a $$ block as not latex" do
+      assert %{nodes: [%MathBlock{latex: false}]} =
+               MDExNative.parse_document!("$$\nx\n$$\n",
+                 extension: [math_dollars: true, math_dollars_block: true, math_latex: true]
+               )
+    end
+
+    test "write a latex block back between \\[ and \\] by to_markdown" do
+      document = MDExNative.parse_document!(@latex_block_markdown, @latex_block_options)
+
+      assert MDExNative.to_markdown!(document, @latex_block_options) ==
+               String.trim_trailing(@latex_block_markdown, "\n")
+    end
+
+    test "need math_latex_block for \\[ and \\] on their own lines" do
+      assert %{nodes: [%Paragraph{}]} =
+               MDExNative.parse_document!(@latex_block_markdown, extension: [math_latex: true])
+    end
   end
 
   describe "nested documents" do
