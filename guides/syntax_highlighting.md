@@ -12,10 +12,10 @@ unchanged, and the language name goes on the `<pre>` class.
 
 ## Lumis
 
-Add the bundle of Lumis parsers to your deps in `mix.exs`:
+Add the bundle of common Lumis parsers to your deps in `mix.exs`:
 
 ```elixir
-{:lumis_wasm_bundle_full, "~> 0.2"}
+{:lumis_wasm_bundle_common, "~> 0.1"}
 ```
 
 And enable Lumis in `config/config.exs` before compiling dependencies:
@@ -24,8 +24,8 @@ And enable Lumis in `config/config.exs` before compiling dependencies:
 config :mdex_native, syntax_highlighter: :lumis
 ```
 
-To install only specific languages, add their packages from the
-[languages list](https://docs.lumis.sh/reference/languages), such as `{:lumis_wasm_elixir, "~> 0.26"}`.
+The bundle has 20 common languages. To add others, or to install only specific languages, use packages
+from the [languages list](https://docs.lumis.sh/reference/languages), such as `{:lumis_wasm_ruby, "~> 0.26"}`.
 
 Then pass `syntax_highlight` when rendering:
 
