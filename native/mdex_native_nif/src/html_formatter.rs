@@ -915,7 +915,7 @@ mod tests {
                 options(|options| {
                     options.render.r#unsafe = true;
                     options.render.sourcepos = true;
-                    options.render.ignore_empty_links = true;
+                    options.parse.ignore_empty_links = true;
                     options.extension.autolink = true;
                     options.parse.relaxed_autolinks = true;
                 }),
