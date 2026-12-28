@@ -198,9 +198,9 @@ defmodule MDExNative.Render do
 
     And add the Lumis parsers to your deps:
 
-        {:lumis_wasm_bundle_full, "~> 0.2"}
+        {:lumis_wasm_bundle_common, "~> 0.1"}
 
-    Languages the bundle leaves out, such as F# and Julia, need their own package:
+    The bundle has 20 common languages. Others, such as Ruby, need their own package:
 
         https://docs.lumis.sh/reference/languages
 
