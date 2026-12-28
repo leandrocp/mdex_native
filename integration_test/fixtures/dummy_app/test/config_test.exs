@@ -14,7 +14,7 @@ defmodule MDExNativeE2E.ConfigTest do
           end
 
         assert lumis_error.message ==
-                 "Lumis is not enabled.\n\nComrak tried to syntax highlight a code block with Lumis, but this NIF was not compiled with Lumis support.\n\nEnable it in your config:\n\n    config :mdex_native, syntax_highlighter: :lumis\n\nAnd add a parser package to your deps for every language you highlight:\n\n    {:lumis_wasm_elixir, \"~> 0.26\"}\n\n"
+                 "Lumis is not enabled.\n\nComrak tried to syntax highlight a code block with Lumis, but this NIF was not compiled with Lumis support.\n\nEnable it in your config:\n\n    config :mdex_native, syntax_highlighter: :lumis\n\nAnd add the Lumis parsers to your deps:\n\n    {:lumis_wasm_bundle_full, \"~> 0.2\"}\n\nLanguages the bundle leaves out, such as F# and Julia, need their own package:\n\n    https://docs.lumis.sh/reference/languages\n\n"
 
         syntect_error =
           assert_raise MDExNative.SyntaxHighlightError, fn ->
@@ -66,7 +66,7 @@ defmodule MDExNativeE2E.ConfigTest do
           end
 
         assert error.message ==
-                 "Lumis is not enabled.\n\nComrak tried to syntax highlight a code block with Lumis, but this NIF was not compiled with Lumis support.\n\nEnable it in your config:\n\n    config :mdex_native, syntax_highlighter: :lumis\n\nAnd add a parser package to your deps for every language you highlight:\n\n    {:lumis_wasm_elixir, \"~> 0.26\"}\n\n"
+                 "Lumis is not enabled.\n\nComrak tried to syntax highlight a code block with Lumis, but this NIF was not compiled with Lumis support.\n\nEnable it in your config:\n\n    config :mdex_native, syntax_highlighter: :lumis\n\nAnd add the Lumis parsers to your deps:\n\n    {:lumis_wasm_bundle_full, \"~> 0.2\"}\n\nLanguages the bundle leaves out, such as F# and Julia, need their own package:\n\n    https://docs.lumis.sh/reference/languages\n\n"
     end
   end
 

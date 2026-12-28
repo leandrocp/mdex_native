@@ -12,20 +12,20 @@ unchanged, and the language name goes on the `<pre>` class.
 
 ## Lumis
 
-Add a parser to your deps for every language you highlight:
+Add the bundle of Lumis parsers to your deps in `mix.exs`:
 
 ```elixir
-{:lumis_wasm_rust, "~> 0.26"},
-{:lumis_wasm_elixir, "~> 0.26"}
+{:lumis_wasm_bundle_full, "~> 0.2"}
 ```
 
-The full list is at [docs.lumis.sh/reference/languages](https://docs.lumis.sh/reference/languages).
-
-Configure MDExNative before compiling dependencies:
+And enable Lumis in `config/config.exs` before compiling dependencies:
 
 ```elixir
 config :mdex_native, syntax_highlighter: :lumis
 ```
+
+To install only specific languages, add their packages from the
+[languages list](https://docs.lumis.sh/reference/languages), such as `{:lumis_wasm_elixir, "~> 0.26"}`.
 
 Then pass `syntax_highlight` when rendering:
 
@@ -54,7 +54,7 @@ same Rust code as the `:lumis` package, so the `:lumis` package itself is not
 needed. Install it only to build a custom `%Lumis.Theme{}`.
 
 Set `word_diff: true` in the engine options to mark changed words in `diff`
-fences. This requires the `:lumis_wasm_diff` parser package.
+fences. This requires the `:lumis_wasm_diff` parser package, which the bundle includes.
 
 ### Inline code
 
@@ -106,6 +106,7 @@ still apply, and the rest of the document renders normally. Invalid options
 and formatter errors still raise.
 
 Loading happens on first use, which costs a Wasmtime compile the first time.
+Parsers in the bundle that no document uses are never loaded.
 Compiled parsers are cached where `:lumis` keeps its own, `config :lumis,
 :data_dir` or `LUMIS_DATA_DIR` or the `:lumis` application's `priv`, so later
 runs skip the compile and a project that also uses `:lumis` compiles each
@@ -231,7 +232,7 @@ Bundle size depends on the selected highlighter:
 | `syntax_highlighter: nil` | 1 MB |
 
 Parsers are not in those numbers. They arrive as their own Hex packages, so you
-only download the languages you asked for.
+only download the bundle or the languages you add to your deps.
 
 ## Legacy CPUs
 

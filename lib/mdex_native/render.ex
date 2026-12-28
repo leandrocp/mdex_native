@@ -196,9 +196,13 @@ defmodule MDExNative.Render do
 
         config :mdex_native, syntax_highlighter: :lumis
 
-    And add a parser package to your deps for every language you highlight:
+    And add the Lumis parsers to your deps:
 
-        {:lumis_wasm_elixir, "~> 0.26"}
+        {:lumis_wasm_bundle_full, "~> 0.2"}
+
+    Languages the bundle leaves out, such as F# and Julia, need their own package:
+
+        https://docs.lumis.sh/reference/languages
 
     """
   end
