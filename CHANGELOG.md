@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.5.1](https://github.com/leandrocp/mdex_native/compare/v0.5.0...v0.5.1) (2026-12-28)
+
+### Features
+
+- Add latex to MDEx.Math and MDEx.MathBlock in [\#240](https://github.com/leandrocp/mdex_native/pull/240)
+- Add parse.ignore_empty_links in [\#241](https://github.com/leandrocp/mdex_native/pull/241)
+- Add extension.math_latex_block in [\#242](https://github.com/leandrocp/mdex_native/pull/242)
+
+### Bug Fixes
+
+- Build from source with the rustler_precompiled force_build config in [\#236](https://github.com/leandrocp/mdex_native/pull/236)
+
+### Documentation
+
+- Install Lumis parsers with the full bundle first in [\#238](https://github.com/leandrocp/mdex_native/pull/238)
+
+### Dependencies
+
+- Update comrak to 1.5.0 in [\#239](https://github.com/leandrocp/mdex_native/pull/239)
+- Update finl_unicode to 1.5.0 in [\#243](https://github.com/leandrocp/mdex_native/pull/243)
+- Require mdex_core 0.3.0 in [\#244](https://github.com/leandrocp/mdex_native/pull/244)
+
 ## [0.5.0](https://github.com/leandrocp/mdex_native/compare/v0.4.1...v0.5.0) (2026-12-23)
 
 ### Breaking Changes
