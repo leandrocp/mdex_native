@@ -677,9 +677,15 @@ defmodule MDExNative.Comrak.Math do
   Inline math span.
   """
 
-  @type t :: %__MODULE__{dollar_math: boolean(), display_math: boolean(), literal: String.t()}
+  @type t :: %__MODULE__{
+          dollar_math: boolean(),
+          display_math: boolean(),
+          latex: boolean(),
+          literal: String.t()
+        }
   defstruct dollar_math: false,
             display_math: false,
+            latex: false,
             literal: "",
             sourcepos: %MDExNative.Comrak.Sourcepos{}
 end
@@ -699,9 +705,14 @@ defmodule MDExNative.Comrak.MathBlock do
   @type t :: %__MODULE__{
           fence_offset: non_neg_integer(),
           literal: String.t(),
-          closed: boolean()
+          closed: boolean(),
+          latex: boolean()
         }
-  defstruct fence_offset: 0, literal: "", closed: true, sourcepos: %MDExNative.Comrak.Sourcepos{}
+  defstruct fence_offset: 0,
+            literal: "",
+            closed: true,
+            latex: false,
+            sourcepos: %MDExNative.Comrak.Sourcepos{}
 end
 
 defmodule MDExNative.Comrak.MultilineBlockQuote do

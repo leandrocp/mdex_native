@@ -1111,6 +1111,7 @@ impl From<ExShortCode> for NodeValue {
 pub struct ExMath {
     pub dollar_math: bool,
     pub display_math: bool,
+    pub latex: bool,
     pub literal: String,
     pub sourcepos: ExSourcepos,
 }
@@ -1119,6 +1120,7 @@ impl From<ExMath> for NodeValue {
     fn from(node: ExMath) -> Self {
         let mut math = NodeMath::new(node.literal, node.display_math);
         math.dollar_math = node.dollar_math;
+        math.latex = node.latex;
         NodeValue::Math(math)
     }
 }
@@ -1129,6 +1131,7 @@ pub struct ExMathBlock {
     pub fence_offset: usize,
     pub literal: String,
     pub closed: bool,
+    pub latex: bool,
     pub sourcepos: ExSourcepos,
 }
 
@@ -1137,6 +1140,7 @@ impl From<ExMathBlock> for NodeValue {
         let mut math = NodeMathBlock::new(node.literal);
         math.fence_offset = node.fence_offset;
         math.closed = node.closed;
+        math.latex = node.latex;
         NodeValue::MathBlock(Box::new(math))
     }
 }
@@ -1737,6 +1741,7 @@ fn comrak_ast_to_ex_document_with_children<'a>(
         NodeValue::Math(ref attrs) => NewNode::Math(ExMath {
             dollar_math: attrs.dollar_math,
             display_math: attrs.display_math,
+            latex: attrs.latex,
             literal: attrs.literal.to_string(),
             sourcepos,
         }),
@@ -1745,6 +1750,7 @@ fn comrak_ast_to_ex_document_with_children<'a>(
             fence_offset: attrs.fence_offset,
             literal: attrs.literal.clone(),
             closed: attrs.closed,
+            latex: attrs.latex,
             sourcepos,
         }),
 

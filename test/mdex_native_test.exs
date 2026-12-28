@@ -21,6 +21,7 @@ defmodule MDExNativeTest do
   alias MDEx.Link
   alias MDEx.LinkReferenceDefinition
   alias MDEx.ListItem
+  alias MDEx.Math
   alias MDEx.MathBlock
   alias MDEx.MultilineComment
   alias MDEx.Paragraph
@@ -611,6 +612,26 @@ defmodule MDExNativeTest do
                MDExNative.parse_document!("$$\nx\n$$\n",
                  extension: [math_dollars_block: true]
                )
+    end
+  end
+
+  describe "LaTeX math" do
+    @latex_options [extension: [math_dollars: true, math_latex: true]]
+
+    test "mark inline math in \\( \\) delimiters as latex" do
+      assert %{nodes: [%Paragraph{nodes: [%Math{literal: "y", latex: true}]}]} =
+               MDExNative.parse_document!("\\(y\\)", @latex_options)
+    end
+
+    test "leave inline math in dollar delimiters as not latex" do
+      assert %{nodes: [%Paragraph{nodes: [%Math{literal: "y", latex: false}]}]} =
+               MDExNative.parse_document!("$y$", @latex_options)
+    end
+
+    test "are written back in \\( \\) delimiters by to_markdown" do
+      document = MDExNative.parse_document!("\\(y\\)", @latex_options)
+
+      assert MDExNative.to_markdown!(document, @latex_options) == "\\(y\\)"
     end
   end
 
