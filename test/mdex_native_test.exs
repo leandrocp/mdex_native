@@ -615,6 +615,22 @@ defmodule MDExNativeTest do
     end
   end
 
+  describe "ignore_empty_links" do
+    @empty_link "[](https://example.com)"
+
+    test "leave an empty link as text with parse: [ignore_empty_links: true]" do
+      refute MDExNative.to_html!(@empty_link, parse: [ignore_empty_links: true]) =~ "<a "
+    end
+
+    test "leave an empty link as text with the deprecated render: [ignore_empty_links: true]" do
+      refute MDExNative.to_html!(@empty_link, render: [ignore_empty_links: true]) =~ "<a "
+    end
+
+    test "render an empty link by default" do
+      assert MDExNative.to_html!(@empty_link) =~ "<a "
+    end
+  end
+
   describe "LaTeX math" do
     @latex_options [extension: [math_dollars: true, math_latex: true]]
 

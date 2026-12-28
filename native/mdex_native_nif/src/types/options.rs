@@ -369,6 +369,7 @@ pub struct ExParseOptions {
     pub leave_link_reference_definitions: Option<bool>,
     pub escaped_char_spans: Option<bool>,
     pub sourcepos_chars: Option<bool>,
+    pub ignore_empty_links: Option<bool>,
 }
 
 impl<'a> Decoder<'a> for ExParseOptions {
@@ -387,6 +388,7 @@ impl<'a> Decoder<'a> for ExParseOptions {
             )?,
             escaped_char_spans: optional_field(term, atoms::escaped_char_spans())?,
             sourcepos_chars: optional_field(term, atoms::sourcepos_chars())?,
+            ignore_empty_links: optional_field(term, atoms::ignore_empty_links())?,
         })
     }
 }
@@ -412,6 +414,7 @@ impl ExParseOptions {
         );
         overwrite(&mut parse.escaped_char_spans, self.escaped_char_spans);
         overwrite(&mut parse.sourcepos_chars, self.sourcepos_chars);
+        overwrite(&mut parse.ignore_empty_links, self.ignore_empty_links);
     }
 }
 
@@ -522,6 +525,7 @@ impl<'a> Decoder<'a> for ExRenderOptions {
 }
 
 impl ExRenderOptions {
+    #[allow(deprecated)]
     pub fn apply(self, render: &mut Render) {
         overwrite(&mut render.hardbreaks, self.hardbreaks);
         overwrite(&mut render.github_pre_lang, self.github_pre_lang);
@@ -650,6 +654,7 @@ impl ExOptions {
 /// Elixir sends them. `%{}` gives comrak's defaults, so a test can compare
 /// them with `MDExNative.Options`, and options with every value changed show
 /// that each one is decoded and applied.
+#[allow(deprecated)]
 pub fn decoded_options<'a>(env: Env<'a>, ex: &ExOptions) -> NifResult<Term<'a>> {
     let options = ex.comrak_options();
     let extension = &options.extension;
@@ -795,6 +800,10 @@ pub fn decoded_options<'a>(env: Env<'a>, ex: &ExOptions) -> NifResult<Term<'a>> 
                 parse.escaped_char_spans.encode(env),
             ),
             (atoms::sourcepos_chars(), parse.sourcepos_chars.encode(env)),
+            (
+                atoms::ignore_empty_links(),
+                parse.ignore_empty_links.encode(env),
+            ),
         ],
     )?;
 
