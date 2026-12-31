@@ -81,6 +81,26 @@ defmodule MDExNativeE2E.LumisRegressionTest do
       assert html =~ ~s(<span style="">x</span>)
     end
 
+    test "a highlighted line sets the background variable of each theme" do
+      assert highlighted_line_style(css_variable_prefix: "--code") ==
+               "--code-dark-bg:#3b4252; --code-light-bg:#e7eaf0;"
+    end
+
+    test "a highlighted line has the background of the default theme's appearance" do
+      assert highlighted_line_style(default_theme: "light") ==
+               "background-color: #e7eaf0; --lumis-dark-bg:#3b4252;"
+    end
+
+    test "a highlighted line has a light-dark() background with that default theme" do
+      assert highlighted_line_style(default_theme: "light-dark()") ==
+               "background-color: #e7eaf0; background-color: light-dark(#e7eaf0, #3b4252);"
+    end
+
+    test "a highlighted line keeps the style the formatter sets with several themes" do
+      assert highlighted_line_style(highlight_lines: %{lines: [1], style: "color: red;"}) ==
+               "color: red;"
+    end
+
     test "word_diff marks changed words only when enabled" do
       source = "@@ -1 +1 @@\n-x = foo(1)\n+x = foo(2)"
       markdown = "```diff\n#{source}\n```"
@@ -440,6 +460,14 @@ defmodule MDExNativeE2E.LumisRegressionTest do
         render: [unsafe: true],
         syntax_highlight: [engine: :lumis, opts: opts]
       )
+    end
+
+    defp highlighted_line_style(options) do
+      themes = [light: "catppuccin_latte", dark: "catppuccin_mocha"]
+      options = Keyword.merge([themes: themes, highlight_lines: %{lines: [1]}], options)
+      html = render("```elixir\n:ok\n```", formatter: {:html_multi_themes, options})
+      [_, style] = Regex.run(~r/class="l-line" style="[^"]*vertical-align: top; ([^"]*)"/, html)
+      style
     end
 
     # The text in a rendered line that no span with `class` encloses.

@@ -6,11 +6,14 @@
 //! which formatter option, and what an unset one defaults to. Reading the
 //! options out of the info string is `lumis_core::code_fence`'s job.
 
+use std::collections::HashMap;
 use std::ops::RangeInclusive;
 
 use lumis_core::code_fence::CodeFenceMeta;
 use lumis_core::events::HighlightEvent;
-use lumis_core::formatter::html::{multi_themes_pre_attrs, open_tag, pre_attrs, AttrValue};
+use lumis_core::formatter::html::{
+    css_variable_names, multi_themes_pre_attrs, open_tag, pre_attrs, AttrValue,
+};
 use lumis_core::formatter::BudgetExhausted;
 use lumis_core::languages::Language;
 
@@ -18,7 +21,7 @@ use crate::types::options::ExBudget;
 use lumis_core::elixir::{
     ExAppearance, ExAttrValue, ExFormatterOption, ExHtmlElement, ExHtmlInlineHighlightLines,
     ExHtmlInlineHighlightLinesStyle, ExHtmlLinkedHighlightLines, ExHtmlStructure, ExLineSpec,
-    ThemeOrString,
+    ExTheme, ThemeOrString,
 };
 use lumis_core::formatter::html_inline::HighlightLinesStyle;
 
@@ -281,6 +284,13 @@ fn with_mdex_attributes(formatter: ExFormatterOption, meta: &CodeFenceMeta) -> E
             header,
         } => F::HtmlMultiThemes {
             structure: ExHtmlStructure::Block,
+            highlight_lines: multi_theme_highlight_lines(
+                highlight_lines,
+                &themes,
+                default_theme.as_deref(),
+                css_variable_prefix.as_deref(),
+                meta,
+            ),
             themes,
             default_theme,
             css_variable_prefix,
@@ -289,7 +299,6 @@ fn with_mdex_attributes(formatter: ExFormatterOption, meta: &CodeFenceMeta) -> E
             code_attrs,
             italic,
             include_highlights: meta.include_highlights.unwrap_or(include_highlights),
-            highlight_lines: multi_theme_highlight_lines(highlight_lines, meta),
             line_numbers,
             header,
         },
@@ -387,12 +396,18 @@ fn html_inline_with_attributes(
 }
 
 /// A multi-theme block resolves `style: :theme` against the decorator's theme,
-/// which the formatter itself cannot see.
+/// which the formatter itself cannot see, or else against every theme.
 fn multi_theme_highlight_lines(
     highlight_lines: Option<ExHtmlInlineHighlightLines>,
+    themes: &HashMap<String, ExTheme>,
+    default_theme: Option<&str>,
+    css_variable_prefix: Option<&str>,
     meta: &CodeFenceMeta,
 ) -> Option<ExHtmlInlineHighlightLines> {
-    let background = line_background_from_name(meta.theme.as_ref());
+    let background = match &meta.theme {
+        Some(name) => line_background(&Some(ThemeOrString::String(name.clone()))),
+        None => multi_theme_line_background(themes, default_theme, css_variable_prefix),
+    };
 
     let mut lines = inline_highlight_lines(meta, Some(background.clone())).or(highlight_lines)?;
 
@@ -436,16 +451,50 @@ fn line_background(theme: &Option<ThemeOrString>) -> String {
         None => false,
     };
 
-    if is_light {
-        "background-color: #e7eaf0;".to_string()
-    } else {
-        "background-color: #3b4252;".to_string()
-    }
+    format!("background-color: {};", line_color(is_light))
 }
 
-fn line_background_from_name(theme: Option<&String>) -> String {
-    let theme = theme.map(|name| ThemeOrString::String(name.clone()));
-    line_background(&theme)
+/// The default theme's background is inline and every other theme's is the
+/// `-bg` variable Lumis gives that theme, so the page's rule for
+/// `.lumis span` picks the line's color together with the code's.
+fn multi_theme_line_background(
+    themes: &HashMap<String, ExTheme>,
+    default_theme: Option<&str>,
+    css_variable_prefix: Option<&str>,
+) -> String {
+    let (light, dark) = (line_color(true), line_color(false));
+
+    if default_theme == Some("light-dark()") {
+        return format!(
+            "background-color: {light}; background-color: light-dark({light}, {dark});"
+        );
+    }
+
+    let prefix = css_variable_prefix
+        .unwrap_or(lumis_core::formatter::HtmlMultiThemes::DEFAULT_CSS_VARIABLE_PREFIX);
+    let mut themes: Vec<_> = themes.iter().collect();
+    themes.sort_by_key(|(name, _)| (Some(name.as_str()) != default_theme, *name));
+
+    themes
+        .into_iter()
+        .map(|(name, theme)| {
+            let color = line_color(theme.appearance == ExAppearance::Light);
+            if Some(name.as_str()) == default_theme {
+                format!("background-color: {color};")
+            } else {
+                format!("{}:{color};", css_variable_names(prefix, name)[1])
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn line_color(is_light: bool) -> &'static str {
+    if is_light {
+        "#e7eaf0"
+    } else {
+        "#3b4252"
+    }
 }
 
 fn linked_highlight_lines(meta: &CodeFenceMeta) -> Option<ExHtmlLinkedHighlightLines> {
@@ -776,7 +825,8 @@ mod tests {
             ("highlight_lines_style", "theme"),
         ]);
 
-        let lines = multi_theme_highlight_lines(None, &attributes).unwrap();
+        let lines =
+            multi_theme_highlight_lines(None, &HashMap::new(), None, None, &attributes).unwrap();
 
         // `:theme` has no meaning to a multi-theme formatter, so the decorator's
         // own theme has to be resolved into a colour here.
