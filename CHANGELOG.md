@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.5.2](https://github.com/leandrocp/mdex_native/compare/v0.5.1...v0.5.2) (2026-12-31)
+
+### Bug Fixes
+
+- Apply a fence theme with html_multi_themes in [\#254](https://github.com/leandrocp/mdex_native/pull/254)
+- Give highlighted lines a color for each theme in [\#255](https://github.com/leandrocp/mdex_native/pull/255)
+- Write the light color before each light-dark() color in [\#256](https://github.com/leandrocp/mdex_native/pull/256)
+
+### Documentation
+
+- Install the common bundle of Lumis parsers in [\#245](https://github.com/leandrocp/mdex_native/pull/245)
+
+### Dependencies
+
+- Update lumis to 6.8.0 in [\#248](https://github.com/leandrocp/mdex_native/pull/248)
+- Update lumis to 6.8.0 in [\#249](https://github.com/leandrocp/mdex_native/pull/249)
+- Update lumis-wasm-runtime to 0.7.1 in [\#257](https://github.com/leandrocp/mdex_native/pull/257)
+
 ## [0.5.1](https://github.com/leandrocp/mdex_native/compare/v0.5.0...v0.5.1) (2026-12-28)
 
 ### Features
