@@ -51,7 +51,7 @@ defmodule MDExNativeE2E.LumisRegressionTest do
       html = render("```elixir\nIO.puts(:hello)\n```", formatter: @multi_themes)
 
       assert html =~
-               "style=\"color: light-dark(#4c4f69, #cdd6f4); background-color: light-dark(#eff1f5, #1e1e2e);\""
+               "style=\"color: #4c4f69; color: light-dark(#4c4f69, #cdd6f4); background-color: #eff1f5; background-color: light-dark(#eff1f5, #1e1e2e);\""
 
       assert Enum.sort(pre_classes(html)) ==
                Enum.sort(["lumis", "lumis-themes", "catppuccin_latte", "catppuccin_mocha"])
