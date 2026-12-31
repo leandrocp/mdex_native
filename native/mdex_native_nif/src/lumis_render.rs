@@ -266,6 +266,31 @@ fn with_mdex_attributes(formatter: ExFormatterOption, meta: &CodeFenceMeta) -> E
             line_numbers,
             header,
         },
+        // A fence that names a theme renders with that one alone.
+        F::HtmlMultiThemes {
+            pre_class,
+            pre_attrs,
+            code_attrs,
+            italic,
+            include_highlights,
+            highlight_lines,
+            line_numbers,
+            header,
+            ..
+        } if meta.theme.is_some() => html_inline_with_attributes(
+            InlineFormatter {
+                theme: None,
+                pre_class,
+                pre_attrs,
+                code_attrs,
+                italic,
+                include_highlights,
+                highlight_lines,
+                line_numbers,
+                header,
+            },
+            meta,
+        ),
         F::HtmlMultiThemes {
             structure: _,
             themes,
@@ -364,8 +389,8 @@ fn html_inline_with_attributes(
 ) -> ExFormatterOption {
     let theme = meta
         .theme
-        .clone()
-        .map(ThemeOrString::String)
+        .as_ref()
+        .map(|name| ThemeOrString::String(name.to_lowercase().replace(' ', "")))
         .or(formatter.theme)
         .or_else(|| Some(ThemeOrString::String("onedark".to_string())));
 
@@ -639,6 +664,13 @@ mod tests {
     }
 
     #[test]
+    fn a_theme_decorator_ignores_the_case_of_the_name() {
+        let html = render("hello\n", Some("plaintext"), None, &[("theme", "Dracula")]);
+
+        assert!(html.contains("background-color: #282a36;"), "{html}");
+    }
+
+    #[test]
     fn escapes_decorator_attributes_in_the_rendered_html() {
         let injection = "x\" onmouseover=\"alert(1)";
         let html = render(
@@ -784,6 +816,53 @@ mod tests {
             lines.style,
             Some(ExHtmlInlineHighlightLinesStyle::Style { .. })
         ));
+    }
+
+    #[test]
+    fn a_theme_decorator_renders_a_multi_theme_block_as_inline() {
+        let pre_class = Some("snippet".to_string());
+        let pre_attrs = vec![("id".to_string(), ExAttrValue::Value("a".to_string()))];
+        let code_attrs = vec![("id".to_string(), ExAttrValue::Value("b".to_string()))];
+        let highlight_lines = Some(ExHtmlInlineHighlightLines {
+            lines: vec![ExLineSpec::Single(1)],
+            style: Some(ExHtmlInlineHighlightLinesStyle::Theme),
+            class: Some("selected".to_string()),
+        });
+        let multi_themes = ExFormatterOption::HtmlMultiThemes {
+            structure: ExHtmlStructure::Block,
+            themes: Default::default(),
+            default_theme: Some("light-dark()".to_string()),
+            css_variable_prefix: None,
+            pre_class: pre_class.clone(),
+            pre_attrs: pre_attrs.clone(),
+            code_attrs: code_attrs.clone(),
+            italic: true,
+            include_highlights: true,
+            highlight_lines: highlight_lines.clone(),
+            line_numbers: true,
+            header: header(),
+        };
+        let inline = ExFormatterOption::HtmlInline {
+            structure: ExHtmlStructure::Block,
+            theme: None,
+            pre_class,
+            pre_attrs,
+            code_attrs,
+            italic: true,
+            include_highlights: true,
+            highlight_lines,
+            line_numbers: true,
+            header: header(),
+        };
+        let theme = [("theme", "dracula")];
+
+        let html = render("hello\n", Some("plaintext"), Some(multi_themes), &theme);
+
+        assert!(html.contains("background-color: #282a36;"), "{html}");
+        assert_eq!(
+            html,
+            render("hello\n", Some("plaintext"), Some(inline), &theme)
+        );
     }
 
     #[test]
