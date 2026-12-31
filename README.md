@@ -1,6 +1,6 @@
 # MDExNative
 
-Markdown Elixir Native.
+Markdown parser powered by NIFs.
 
 Used by:
 - [MDEx](https://github.com/leandrocp/mdex)
@@ -11,6 +11,8 @@ It uses the following Rust crates:
 - [`comrak`](https://github.com/kivikakk/comrak) for Markdown parsing and rendering
 - [`ammonia`](https://github.com/rust-ammonia/ammonia) for HTML sanitization
 - [`lumis`](https://lumis.sh) or [`syntect`](https://crates.io/crates/syntect)/[`two-face`](https://crates.io/crates/two-face) for syntax highlighting
+
+It can also highlight with [`makeup`](https://hex.pm/packages/makeup), an Elixir library.
 
 Most applications should use `MDEx` directly to benefit from plugins, Document AST, Phoenix LiveView integration, streaming, additional syntax highlighting features, extra formats, MD sigil, and more.
 
@@ -29,6 +31,17 @@ end
 ```
 
 ## Quickstart
+
+```elixir
+MDExNative.to_html!("# Hello **world**")
+#=> "<h1>Hello <strong>world</strong></h1>"
+
+MDExNative.to_html!("- [x] done", extension: [tasklist: true])
+#=> "<ul>\n<li><input type=\"checkbox\" checked=\"\" disabled=\"\" /> done</li>\n</ul>"
+
+MDExNative.safe_html(~s|<script>alert("xss")</script><p>Hi</p>|, escape: [content: false])
+#=> "<p>Hi</p>"
+```
 
 See all [examples](https://github.com/leandrocp/mdex_native/tree/main/examples).
 
@@ -60,31 +73,18 @@ Defaults to `:github`.
 Artifacts target the NIF ABI rather than individual OTP releases. The NIF 2.15
 artifacts support OTP 22 and newer.
 
-## Packages
+## Compile from Source
 
-### [MDExNative.Comrak](https://mdex-native.hexdocs.pm/MDExNative.Comrak.html)
-
-Markdown parsing and rendering.
+Install [Rust](https://www.rust-lang.org/tools/install) and a C compiler, and add `:rustler` to your deps:
 
 ```elixir
-html = MDExNative.Comrak.markdown_to_html!("# Hello")
+{:rustler, ">= 0.0.0", optional: true}
 ```
 
-Comrak options are accepted as keyword lists. See [`comrak::Options`](https://docs.rs/comrak/latest/comrak/struct.Options.html). MDExNative also accepts `:sanitize` and `:syntax_highlight`.
+Then force the build in `config/config.exs`:
 
 ```elixir
-html = MDExNative.Comrak.markdown_to_html!("- [x] done", extension: [tasklist: true])
+config :rustler_precompiled, :force_build, mdex_native: true
 ```
 
-It also exposes XML, CommonMark, AST parsing, and heading anchor helpers. See the moduledoc.
-
-### [MDExNative.Ammonia](https://mdex-native.hexdocs.pm/MDExNative.Ammonia.html)
-
-HTML sanitization.
-
-```elixir
-html = ~s|<script>alert("xss")</script><p>Hello <strong>MDEx</strong></p>|
-
-MDExNative.Ammonia.safe_html(html)
-#=> "<p>Hello <strong>MDEx</strong></p>"
-```
+Or set `MDEX_NATIVE_BUILD=1` when compiling.

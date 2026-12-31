@@ -7,9 +7,13 @@ concurrency:
 on:
   push:
     tags: ["v*"]
+  # On pull requests, build the full NIF matrix only when something that decides
+  # how the NIFs are built changes. The Rust workflow covers source changes.
   pull_request:
     paths:
-      - "native/**"
+      - "native/mdex_native_nif/Cargo.toml"
+      - "native/mdex_native_nif/Cross.toml"
+      - "native/mdex_native_nif/.cargo/config.toml"
       - "test/precompiled_smoke.exs"
       - ".github/workflows/publish.yml"
   workflow_dispatch:
@@ -25,7 +29,7 @@ jobs:
 
   release-nifs:
     needs: wasmtime-cache
-    uses: leandrocp/github-actions/.github/workflows/nif-release.yml@dc799bb3b5cc127472568015f8c747f439e1c4cb
+    uses: leandrocp/github-actions/.github/workflows/nif-release.yml@9e99891eb342dca723816d5604f564cf2c3b5bdc
     with:
       locked: true
       project-name: mdex_native_nif

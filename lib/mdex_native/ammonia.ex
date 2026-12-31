@@ -6,62 +6,13 @@ defmodule MDExNative.Ammonia do
   raw HTML behavior.
   """
 
-  @typedoc """
-  HTML sanitizer mode.
+  @typedoc "See `t:MDExNative.sanitize_option/0`."
+  @type sanitize_option :: MDExNative.sanitize_option()
 
-  - `nil` - disables sanitization.
-  - `:clean` - uses [`ammonia::clean/1`](https://docs.rs/ammonia/latest/ammonia/fn.clean.html).
-  - `t:sanitize_options/0` - keyword options for Ammonia's builder,
-    for example `[rm_tags: ["h1"]]`.
-  """
-  @type sanitize_option :: nil | :clean | sanitize_options()
+  @typedoc "See `t:MDExNative.sanitize_options/0`."
+  @type sanitize_options :: MDExNative.sanitize_options()
 
-  @typedoc """
-  Keyword options for Ammonia's builder.
-
-  Keys map to Ammonia builder operations. For keys with `set`, `add`, and `rm`
-  variants, the base key replaces the default set, `add_*` appends to it, and
-  `rm_*` removes from it.
-  """
-  @type sanitize_options :: [
-          tags: [String.t()],
-          add_tags: [String.t()],
-          rm_tags: [String.t()],
-          clean_content_tags: [String.t()],
-          add_clean_content_tags: [String.t()],
-          rm_clean_content_tags: [String.t()],
-          tag_attributes: %{String.t() => [String.t()]},
-          add_tag_attributes: %{String.t() => [String.t()]},
-          rm_tag_attributes: %{String.t() => [String.t()]},
-          tag_attribute_values: %{String.t() => %{String.t() => [String.t()]}},
-          add_tag_attribute_values: %{String.t() => %{String.t() => [String.t()]}},
-          rm_tag_attribute_values: %{String.t() => %{String.t() => [String.t()]}},
-          set_tag_attribute_values: %{String.t() => %{String.t() => String.t()}},
-          set_tag_attribute_value: %{String.t() => %{String.t() => String.t()}},
-          rm_set_tag_attribute_value: %{String.t() => String.t()},
-          generic_attribute_prefixes: [String.t()],
-          add_generic_attribute_prefixes: [String.t()],
-          rm_generic_attribute_prefixes: [String.t()],
-          generic_attributes: [String.t()],
-          add_generic_attributes: [String.t()],
-          rm_generic_attributes: [String.t()],
-          url_schemes: [String.t()],
-          add_url_schemes: [String.t()],
-          rm_url_schemes: [String.t()],
-          url_relative:
-            :deny
-            | :passthrough
-            | {:rewrite_with_base, String.t()}
-            | {:rewrite_with_root, {String.t(), String.t()}},
-          link_rel: String.t() | nil,
-          allowed_classes: %{String.t() => [String.t()]},
-          add_allowed_classes: %{String.t() => [String.t()]},
-          rm_allowed_classes: %{String.t() => [String.t()]},
-          strip_comments: boolean(),
-          id_prefix: String.t() | nil,
-          filter_style_properties: [String.t()]
-        ]
-
+  @typedoc "Options for `safe_html/2`."
   @type options :: [
           sanitize: sanitize_option(),
           escape_content: boolean(),
@@ -102,6 +53,7 @@ defmodule MDExNative.Ammonia do
       ~s|Title<section data-kind="note">Content</section>|
 
   """
+  @deprecated "Use MDExNative.safe_html/2 instead."
   @spec safe_html(String.t(), options()) :: String.t()
   def safe_html(html, opts \\ []) when is_binary(html) and is_list(opts) do
     opts =

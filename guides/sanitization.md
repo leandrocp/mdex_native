@@ -25,8 +25,8 @@ md = ~S"""
 ## Changes
 """
 
-MDExNative.Comrak.markdown_to_html!(md)
-#=> "<h1>Release notes</h1>\n<!-- raw HTML omitted -->\n<h2>Changes</h2>\n"
+MDExNative.to_html!(md)
+#=> "<h1>Release notes</h1>\n<!-- raw HTML omitted -->\n<h2>Changes</h2>"
 ```
 
 ## Escape raw HTML
@@ -34,8 +34,8 @@ MDExNative.Comrak.markdown_to_html!(md)
 `render: [escape: true]` emits the raw HTML as escaped text:
 
 ```elixir
-MDExNative.Comrak.markdown_to_html!("<h1>Hello</h1>", render: [escape: true])
-#=> "&lt;h1&gt;Hello&lt;/h1&gt;\n"
+MDExNative.to_html!("<h1>Hello</h1>", render: [escape: true])
+#=> "&lt;h1&gt;Hello&lt;/h1&gt;"
 ```
 
 ## Sanitize raw HTML
@@ -43,13 +43,13 @@ MDExNative.Comrak.markdown_to_html!("<h1>Hello</h1>", render: [escape: true])
 To sanitize raw HTML in Markdown, render it first with `render: [unsafe: true]`:
 
 ```elixir
-MDExNative.Comrak.markdown_to_html!(
+MDExNative.to_html!(
   ~s|<p>Hello</p><script>trackPageView()</script>|,
   render: [unsafe: true],
   sanitize: :clean
 )
 
-#=> "<p>Hello</p>\n"
+#=> "<p>Hello</p>"
 ```
 
 `:clean` calls [`ammonia::clean`](https://docs.rs/ammonia/latest/ammonia/fn.clean.html).
@@ -57,16 +57,18 @@ MDExNative.Comrak.markdown_to_html!(
 This also works with custom sanitizer options:
 
 ```elixir
-MDExNative.Comrak.markdown_to_html!(
+MDExNative.to_html!(
   "<h1>Title</h1><p>Content</p>",
   render: [unsafe: true],
   sanitize: [rm_tags: ["h1"]]
 )
 
-#=> "Title<p>Content</p>\n"
+#=> "Title<p>Content</p>"
 ```
 
 ## Custom sanitizer options
+
+`escape: [content: false]` keeps the sanitized tags; without it, `MDExNative.safe_html/2` escapes the whole string, as `MDEx.safe_html/2` does.
 
 Sanitizer options map to Ammonia builder operations. The base key replaces a set,
 `add_*` appends to it, and `rm_*` removes from it.
@@ -74,9 +76,10 @@ Sanitizer options map to Ammonia builder operations. The base key replaces a set
 Set allowed tags:
 
 ```elixir
-MDExNative.Ammonia.safe_html(
+MDExNative.safe_html(
   "<h1>Title</h1><p>Content</p>",
-  sanitize: [tags: ["p"]]
+  sanitize: [tags: ["p"]],
+  escape: [content: false]
 )
 
 #=> "Title<p>Content</p>"
@@ -85,9 +88,10 @@ MDExNative.Ammonia.safe_html(
 Add a tag:
 
 ```elixir
-MDExNative.Ammonia.safe_html(
+MDExNative.safe_html(
   "<custom>Intro</custom>",
-  sanitize: [add_tags: ["custom"]]
+  sanitize: [add_tags: ["custom"]],
+  escape: [content: false]
 )
 
 #=> "<custom>Intro</custom>"
@@ -96,9 +100,10 @@ MDExNative.Ammonia.safe_html(
 Remove a tag:
 
 ```elixir
-MDExNative.Ammonia.safe_html(
+MDExNative.safe_html(
   "<h1>Title</h1><p>Content</p>",
-  sanitize: [rm_tags: ["h1"]]
+  sanitize: [rm_tags: ["h1"]],
+  escape: [content: false]
 )
 
 #=> "Title<p>Content</p>"
@@ -107,13 +112,14 @@ MDExNative.Ammonia.safe_html(
 Combine operations:
 
 ```elixir
-MDExNative.Ammonia.safe_html(
+MDExNative.safe_html(
   ~s|<h1>Title</h1><section data-kind="note" onclick="x">Content</section>|,
   sanitize: [
     add_tags: ["section"],
     add_tag_attributes: %{"section" => ["data-kind"]},
     rm_tags: ["h1"]
-  ]
+  ],
+  escape: [content: false]
 )
 
 #=> ~s|Title<section data-kind="note">Content</section>|
@@ -124,6 +130,6 @@ MDExNative.Ammonia.safe_html(
 If the input is trusted, render raw HTML without sanitizing:
 
 ```elixir
-MDExNative.Comrak.markdown_to_html!("<script>hello</script>", render: [unsafe: true])
-#=> "<script>hello</script>\n"
+MDExNative.to_html!("<script>hello</script>", render: [unsafe: true])
+#=> "<script>hello</script>"
 ```

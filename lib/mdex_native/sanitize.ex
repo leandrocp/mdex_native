@@ -13,11 +13,20 @@ defmodule MDExNative.Sanitize do
     :allowed_classes
   ]
 
+  @spec normalize(
+          nil
+          | :default
+          | :clean
+          | {:custom, map()}
+          | keyword()
+          | MDEx.Options.sanitize_options()
+        ) ::
+          nil | :clean | {:custom, map()}
   def normalize(nil), do: nil
   def normalize(:default), do: :clean
   def normalize(:clean), do: :clean
   def normalize({:custom, custom}), do: {:custom, normalize_custom(custom)}
-  def normalize(options) when is_list(options), do: adapt_options(options)
+  def normalize(options) when is_list(options) or is_map(options), do: adapt_options(options)
 
   defp normalize_custom(custom) do
     Map.merge(default_custom(), custom, fn

@@ -35,3 +35,5 @@ comrak-*.tar
 /native/mdex_native_nif/target/
 checksum-*.exs
 /.amp/portals/*
+
+__pycache__/

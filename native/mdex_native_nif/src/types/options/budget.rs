@@ -1,6 +1,7 @@
+#[cfg(target_os = "wasi")]
+use lumis::highlight::{DEFAULT_MATCH_LIMIT, DEFAULT_TIME_LIMIT};
 #[cfg(not(target_os = "wasi"))]
-use lumis_wasm_runtime::HighlightOptions;
-use lumis_wasm_runtime::{DEFAULT_MATCH_LIMIT, DEFAULT_TIME_LIMIT};
+use lumis_wasm_runtime::{HighlightOptions, DEFAULT_MATCH_LIMIT, DEFAULT_TIME_LIMIT};
 
 /// The shared Lumis decoder supplies the limits. Missing or nil fields use defaults;
 /// only an explicit zero disables the time limit.

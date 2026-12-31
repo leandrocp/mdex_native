@@ -2,21 +2,21 @@ defmodule MDExNative.MixProject do
   use Mix.Project
 
   @source_url "https://github.com/leandrocp/mdex_native"
-  @version "0.3.5"
+  @version "0.5.1"
   @force_build? System.get_env("MDEX_NATIVE_BUILD") in ["1", "true"]
 
   def project do
     [
       app: :mdex_native,
       version: @version,
-      elixir: "~> 1.15",
+      elixir: "~> 1.16",
       start_permanent: Mix.env() == :prod,
       package: package(),
       deps: deps(),
       aliases: aliases(),
       name: "MDExNative",
       homepage_url: @source_url,
-      description: "Markdown Elixir Native: Comrak, Ammonia, Lumis, and Syntect",
+      description: "Markdown parser powered by NIFs",
       test_coverage: [
         summary: [threshold: 80],
         ignore_modules: [MDExNative.ComptimeUtils, MDExNative.Native]
@@ -39,7 +39,8 @@ defmodule MDExNative.MixProject do
         GitHub: @source_url
       },
       files: ~w[
-        lib
+        lib/mdex_native.ex
+        lib/mdex_native
         examples
         guides
         native/mdex_native_nif/src
@@ -60,8 +61,21 @@ defmodule MDExNative.MixProject do
     [
       {:rustler, "~> 0.32", optional: not @force_build?},
       {:rustler_precompiled, "~> 0.8"},
-      {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
+      {:nimble_options, "~> 1.0"},
+      mdex_core_dep(),
+      {:makeup, "~> 1.2", optional: true},
+      {:makeup_elixir, "~> 1.0", only: :test},
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
+      {:stream_data, "~> 1.0", only: :test}
     ]
+  end
+
+  defp mdex_core_dep do
+    if path = System.get_env("MDEX_CORE_PATH") do
+      {:mdex_core, path: path}
+    else
+      {:mdex_core, "~> 0.3.0"}
+    end
   end
 
   defp aliases do
@@ -92,6 +106,9 @@ defmodule MDExNative.MixProject do
     opts =
       ~w[--main MDExNative --source-ref v#{@version} --source-url #{@source_url} --config docs.exs]
 
-    System.cmd(ex_doc, args ++ opts)
+    case System.cmd(ex_doc, args ++ opts, into: IO.stream()) do
+      {_, 0} -> :ok
+      {_, status} -> Mix.raise("ex_doc failed with exit status #{status}")
+    end
   end
 end

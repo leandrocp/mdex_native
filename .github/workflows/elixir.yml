@@ -11,6 +11,7 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || github.head_ref != 'release/elixir' }}
     uses: leandrocp/github-actions/.github/workflows/elixir-test.yml@main
     with:
+      pairs: '[{"name": "OTP 25.1, Elixir 1.16.0", "elixir": "1.16.0", "otp": "25.1"}, {"name": "OTP 29.x, Elixir 1.20.x", "elixir": "1.20.x", "otp": "29.x"}, {"name": "OTP 29, Elixir main", "elixir": "main-otp-29", "otp": "maint-29"}]'
       env_vars: '{"MDEX_NATIVE_BUILD": "1"}'
 
   coverage:
@@ -64,10 +65,9 @@ jobs:
         uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: |
-            native/mdex_native_nif -> integration_test/tmp/cargo_target/default
-            native/mdex_native_nif -> integration_test/tmp/cargo_target/lumis
-            native/mdex_native_nif -> integration_test/tmp/cargo_target/lumis_standalone
-            native/mdex_native_nif -> integration_test/tmp/cargo_target/syntect
+            native/mdex_native_nif -> ../../integration_test/tmp/cargo_target/default
+            native/mdex_native_nif -> ../../integration_test/tmp/cargo_target/lumis
+            native/mdex_native_nif -> ../../integration_test/tmp/cargo_target/syntect
           shared-key: e2e
 
       - name: Run integration tests

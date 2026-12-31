@@ -3,8 +3,7 @@
 Rustler 0.39 refuses targets that are neither unix nor windows. Ampoule copies
 it, makes WASI take the Windows path (the enif_* API arrives at load time,
 not through dlsym), and points the crate at the copy with [patch.crates-io].
-These are the edits of `patch_rustler` in ampoule's runner/src/nif.rs, on the
-rustler-0.39 branch of leandrocp/ampoule.
+These are the edits of `patch_rustler` in ampoule's runner/src/nif.rs.
 
 Usage: patch-rustler-wasi.py CRATE_DIR PATCH_DIR
 """

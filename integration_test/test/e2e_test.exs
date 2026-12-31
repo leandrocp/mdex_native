@@ -12,8 +12,13 @@ defmodule MDExNative.Integration.E2ETest do
   end
 
   test "syntax highlighter compile-time options" do
-    for e2e_case <- ~w(default lumis lumis_standalone syntect) do
-      native_checkout_path = prepare_native_checkout!("native/#{e2e_case}")
+    for {e2e_case, native_build} <- [
+          {"default", "default"},
+          {"lumis", "lumis"},
+          {"lumis_standalone", "lumis"},
+          {"syntect", "syntect"}
+        ] do
+      native_checkout_path = prepare_native_checkout!("native/#{native_build}")
       dummy_app_path = prepare_dummy_app!(e2e_case, native_checkout_path)
       env = e2e_env(e2e_case, native_checkout_path, build_path: "dummy_app/#{e2e_case}")
 
@@ -21,6 +26,22 @@ defmodule MDExNative.Integration.E2ETest do
       run_mix!(dummy_app_path, ["compile"], env, label: "dummy_app/#{e2e_case}")
       run_mix!(dummy_app_path, ["test"], env, label: "dummy_app/#{e2e_case}")
     end
+  end
+
+  test "rustler_precompiled force_build config compiles the NIF from source" do
+    native_checkout_path = prepare_native_checkout!("native/default")
+    dummy_app_path = prepare_dummy_app!("force_build", native_checkout_path)
+
+    env =
+      e2e_env("force_build", native_checkout_path,
+        build_path: "dummy_app/force_build",
+        force_build: false
+      )
+
+    run_mix!(dummy_app_path, ["deps.get"], env, label: "dummy_app/force_build")
+    output = run_mix!(dummy_app_path, ["compile"], env, label: "dummy_app/force_build")
+
+    assert output =~ "Compiling crate mdex_native_nif"
   end
 
   test "mdex test suite passes against this checkout" do
@@ -154,11 +175,13 @@ defmodule MDExNative.Integration.E2ETest do
     end
   end
 
+  # Cases that share a native checkout compile the same crate with the same
+  # features, so they share its Cargo target directory and build the NIF once.
   defp e2e_env(e2e_case, native_checkout_path, opts) do
     env = [
       {"MDEX_NATIVE_E2E_CASE", e2e_case},
       {"MDEX_NATIVE_PATH", native_checkout_path},
-      {"CARGO_TARGET_DIR", Path.join(cargo_target_path(), e2e_case)},
+      {"CARGO_TARGET_DIR", Path.join(cargo_target_path(), Path.basename(native_checkout_path))},
       {"MIX_BUILD_PATH", Path.join([workspace_path(), "_build", opts[:build_path]])},
       {"MIX_DEPS_PATH", Path.join([workspace_path(), "deps", opts[:build_path]])}
     ]
@@ -166,7 +189,7 @@ defmodule MDExNative.Integration.E2ETest do
     if Keyword.get(opts, :force_build, true) do
       [{"MDEX_NATIVE_BUILD", "1"} | env]
     else
-      env
+      [{"MDEX_NATIVE_BUILD", nil} | env]
     end
   end
 

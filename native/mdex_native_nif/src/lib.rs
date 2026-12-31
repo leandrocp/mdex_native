@@ -14,7 +14,9 @@ mod lumis_runtime;
 #[cfg(all(feature = "lumis", target_os = "wasi"))]
 #[path = "lumis_runtime_wasi.rs"]
 mod lumis_runtime;
+mod makeup_adapter;
 mod memory;
+mod shape;
 mod types;
 
 use comrak::adapters::{SyntaxHighlightMeta, SyntaxHighlighterAdapter};
@@ -30,9 +32,9 @@ use lol_html::html_content::ContentType;
 use lol_html::{rewrite_str, text, RewriteStrSettings};
 #[cfg(feature = "lumis")]
 use lumis_adapter::LumisAdapter;
+use makeup_adapter::MakeupAdapter;
 use rustler::types::list::ListIterator;
-use rustler::{Encoder, Env, NifResult, Term};
-#[cfg(any(feature = "lumis", feature = "syntect"))]
+use rustler::{Binary, Encoder, Env, NifResult, Term};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use types::{document::*, options::*};
@@ -48,6 +50,10 @@ static ALLOCATOR: memory::CountingAllocator = memory::CountingAllocator;
 mod atoms {
     rustler::atoms! {
         nodes,
+        __struct__,
+        mdex_document = "Elixir.MDEx.Document",
+        invalid_document,
+        invalid_utf8,
         lumis_error,
         parse_memory_exceeded,
         parse_time_exceeded
@@ -66,13 +72,41 @@ fn document_term_to_comrak_ast<'a>(
     arena: &'a Arena<'a>,
     document: Term<'_>,
 ) -> NifResult<&'a AstNode<'a>> {
+    decode_document_tree(arena, document)
+        .map_err(|_| rustler::Error::Term(Box::new(atoms::invalid_document())))
+}
+
+fn check_renderable<'a>(
+    root: &'a AstNode<'a>,
+    format: shape::Format,
+    options: &Options,
+) -> NifResult<()> {
+    if shape::renderable(root, format, options) {
+        if matches!(format, shape::Format::Html | shape::Format::Xml) {
+            shape::pad_table_alignments(root);
+        }
+        Ok(())
+    } else {
+        Err(rustler::Error::Term(Box::new(atoms::invalid_document())))
+    }
+}
+
+fn utf8<'a>(md: &'a Binary) -> NifResult<&'a str> {
+    std::str::from_utf8(md.as_slice())
+        .map_err(|_| rustler::Error::Term(Box::new(atoms::invalid_utf8())))
+}
+
+fn decode_document_tree<'a>(
+    arena: &'a Arena<'a>,
+    document: Term<'_>,
+) -> NifResult<&'a AstNode<'a>> {
     let mut root = None;
     let mut stack: Vec<(Term, Option<&'a AstNode<'a>>)> = Vec::new();
     stack.try_reserve(1).map_err(|_| rustler::Error::BadArg)?;
     stack.push((document, None));
 
     while let Some((term, parent)) = stack.pop() {
-        let (node, children) = decode_document_node(term)?;
+        let (node, children) = decode_document_node(term, parent.is_none())?;
         let node = ex_document_to_comrak_ast(arena, node);
 
         if let Some(parent) = parent {
@@ -95,7 +129,7 @@ fn document_term_to_comrak_ast<'a>(
     root.ok_or(rustler::Error::BadArg)
 }
 
-fn decode_document_node(term: Term) -> NifResult<(NewNode, Vec<Term>)> {
+fn decode_document_node(term: Term, root: bool) -> NifResult<(NewNode, Vec<Term>)> {
     let children = document_children_terms(term)?;
     let term = if children.is_empty() {
         term
@@ -103,12 +137,27 @@ fn decode_document_node(term: Term) -> NifResult<(NewNode, Vec<Term>)> {
         document_term_with_empty_children(term)?
     };
 
-    Ok((term.decode()?, children))
+    let node = if root || nested_document(term) {
+        NewNode::Document(term.decode()?)
+    } else {
+        match term.decode()? {
+            NewNode::Document(_) => return Err(rustler::Error::BadArg),
+            node => node,
+        }
+    };
+
+    Ok((node, children))
+}
+
+fn nested_document(term: Term) -> bool {
+    term.map_get(atoms::__struct__())
+        .is_ok_and(|module| atoms::mdex_document() == module)
 }
 
 fn document_children_terms(term: Term) -> NifResult<Vec<Term>> {
     match term.map_get(atoms::nodes()) {
         Ok(nodes) => {
+            nodes.list_length()?;
             let iter: ListIterator = nodes.decode()?;
             let mut children = Vec::new();
 
@@ -246,7 +295,8 @@ fn parse<'a>(
 }
 
 #[cfg_attr(not(test), rustler::nif(schedule = "DirtyCpu"))]
-fn parse_document<'a>(env: Env<'a>, md: &str, options: ExOptions) -> NifResult<Term<'a>> {
+fn parse_document<'a>(env: Env<'a>, md: Binary<'a>, options: ExOptions) -> NifResult<Term<'a>> {
+    let md = utf8(&md)?;
     let comrak_options = options.comrak_options();
     let arena = Arena::new();
     let root = parse(
@@ -259,12 +309,39 @@ fn parse_document<'a>(env: Env<'a>, md: &str, options: ExOptions) -> NifResult<T
     comrak_ast_to_document_term(env, root)
 }
 
+/// The `(language, code)` pairs `MDExNative.Render` highlights with makeup
+/// before it renders the same source.
+#[cfg_attr(not(test), rustler::nif(schedule = "DirtyCpu"))]
+fn code_spans<'a>(env: Env<'a>, source: Term<'a>, options: ExOptions) -> NifResult<Term<'a>> {
+    let arena = Arena::new();
+    let root = match source.decode::<Binary>() {
+        Ok(md) => parse(
+            &arena,
+            utf8(&md)?,
+            &options.comrak_options(),
+            options.parse_time_limit(),
+            options.parse_memory_limit(),
+        )?,
+        Err(_) => document_term_to_comrak_ast(&arena, source)?,
+    };
+    let inline_code = options
+        .syntax_highlight
+        .is_some_and(|syntax_highlight| syntax_highlight.inline_code);
+    Ok(makeup_adapter::code_spans(root, inline_code).encode(env))
+}
+
+#[cfg_attr(not(test), rustler::nif)]
+fn decoded_options<'a>(env: Env<'a>, options: Term<'a>) -> NifResult<Term<'a>> {
+    types::options::decoded_options(env, &options.decode()?)
+}
+
 #[cfg_attr(not(test), rustler::nif(schedule = "DirtyCpu"))]
 fn markdown_to_html_with_options<'a>(
     env: Env<'a>,
-    md: &str,
+    md: Binary<'a>,
     options: ExOptions,
 ) -> NifResult<Term<'a>> {
+    let md = utf8(&md)?;
     let tagfilter = options.tagfilter();
     let time_limit = options.parse_time_limit();
     let memory_limit = options.parse_memory_limit();
@@ -292,9 +369,10 @@ fn markdown_to_html_with_options<'a>(
 #[cfg_attr(not(test), rustler::nif(schedule = "DirtyCpu"))]
 fn markdown_to_xml_with_options<'a>(
     env: Env<'a>,
-    md: &str,
+    md: Binary<'a>,
     options: ExOptions,
 ) -> NifResult<Term<'a>> {
+    let md = utf8(&md)?;
     let time_limit = options.parse_time_limit();
     let memory_limit = options.parse_memory_limit();
     let (comrak_options, lumis_adapter, _highlighters, _sanitize) = render_parts(options)?;
@@ -315,6 +393,7 @@ fn markdown_to_xml_with_options<'a>(
 fn document_to_commonmark<'a>(env: Env<'a>, ex_document: Term<'a>) -> NifResult<Term<'a>> {
     let arena = Arena::new();
     let comrak_ast = document_term_to_comrak_ast(&arena, ex_document)?;
+    check_renderable(comrak_ast, shape::Format::CommonMark, &Options::default())?;
     let mut buffer = String::new();
     let plugins = Plugins::default();
     comrak::format_commonmark_with_plugins(comrak_ast, &Options::default(), &mut buffer, &plugins)
@@ -332,6 +411,7 @@ fn document_to_commonmark_with_options<'a>(
     let arena = Arena::new();
     let comrak_ast = document_term_to_comrak_ast(&arena, ex_document)?;
     let (comrak_options, lumis_adapter, _highlighters, _sanitize) = render_parts(options)?;
+    check_renderable(comrak_ast, shape::Format::CommonMark, &comrak_options)?;
     let mut buffer = String::new();
     let plugins = plugins(&lumis_adapter);
 
@@ -347,6 +427,7 @@ fn document_to_commonmark_with_options<'a>(
 fn document_to_html<'a>(env: Env<'a>, ex_document: Term<'a>) -> NifResult<Term<'a>> {
     let arena = Arena::new();
     let comrak_ast = document_term_to_comrak_ast(&arena, ex_document)?;
+    check_renderable(comrak_ast, shape::Format::Html, &Options::default())?;
     let mut buffer = String::new();
     let options = Options::default();
     MdexFormatter::format_document_with_plugins(
@@ -370,6 +451,7 @@ fn document_to_html_with_options<'a>(
     let arena = Arena::new();
     let comrak_ast = document_term_to_comrak_ast(&arena, ex_document)?;
     let (comrak_options, lumis_adapter, highlighters, sanitize) = render_parts(options)?;
+    check_renderable(comrak_ast, shape::Format::Html, &comrak_options)?;
     let escape_curly_braces_in_code = comrak_options.extension.phoenix_heex;
     let mut buffer = String::new();
     let plugins = plugins(&lumis_adapter);
@@ -392,6 +474,7 @@ fn document_to_html_with_options<'a>(
 fn document_to_xml<'a>(env: Env<'a>, ex_document: Term<'a>) -> NifResult<Term<'a>> {
     let arena = Arena::new();
     let comrak_ast = document_term_to_comrak_ast(&arena, ex_document)?;
+    check_renderable(comrak_ast, shape::Format::Xml, &Options::default())?;
     let mut buffer = String::new();
     let plugins = Plugins::default();
     comrak::format_xml_with_plugins(comrak_ast, &Options::default(), &mut buffer, &plugins)
@@ -409,6 +492,7 @@ fn document_to_xml_with_options<'a>(
     let arena = Arena::new();
     let comrak_ast = document_term_to_comrak_ast(&arena, ex_document)?;
     let (comrak_options, lumis_adapter, _highlighters, _sanitize) = render_parts(options)?;
+    check_renderable(comrak_ast, shape::Format::Xml, &comrak_options)?;
     let mut buffer = String::new();
     let plugins = plugins(&lumis_adapter);
 
@@ -421,13 +505,13 @@ fn document_to_xml_with_options<'a>(
 }
 
 #[cfg_attr(not(test), rustler::nif(schedule = "DirtyCpu"))]
-pub fn text_to_anchor(text: &str) -> String {
-    Anchorizer::new().anchorize(text)
+pub fn text_to_anchor(text: Binary) -> String {
+    Anchorizer::new().anchorize(&String::from_utf8_lossy(text.as_slice()))
 }
 
 #[cfg_attr(not(test), rustler::nif)]
-pub fn dangerous_url(url: &str) -> bool {
-    comrak::html::dangerous_url(url)
+pub fn dangerous_url(url: Binary) -> bool {
+    comrak::html::dangerous_url(&String::from_utf8_lossy(url.as_slice()))
 }
 
 #[cfg_attr(not(test), rustler::nif(schedule = "DirtyCpu"))]
@@ -456,8 +540,12 @@ fn render_parts(
     Option<ExSanitizeOption>,
 )> {
     let comrak_options = options.comrak_options();
+    #[cfg_attr(not(feature = "lumis"), allow(unused_mut))]
+    let mut sanitize = options.sanitize;
     let (syntax_highlighter, highlighters) = match options.syntax_highlight {
         Some(syntax_highlight) => {
+            #[cfg(feature = "lumis")]
+            allow_lumis_css_variables(&mut sanitize, &syntax_highlight.opts);
             let enabled = syntax_highlight.inline_code;
             let highlighter = syntax_highlighter(syntax_highlight)?;
             let highlighters = highlighter
@@ -469,12 +557,43 @@ fn render_parts(
         None => (None, Highlighters::default()),
     };
 
-    Ok((
-        comrak_options,
-        syntax_highlighter,
-        highlighters,
-        options.sanitize,
-    ))
+    Ok((comrak_options, syntax_highlighter, highlighters, sanitize))
+}
+
+/// Multi-theme output keeps its colors in CSS custom properties, which a
+/// `filter_style_properties` allowlist strips unless it names each one.
+#[cfg(feature = "lumis")]
+fn allow_lumis_css_variables(
+    sanitize: &mut Option<ExSanitizeOption>,
+    engine: &ExSyntaxHighlightEngineOptions,
+) {
+    use lumis_core::elixir::ExFormatterOption;
+
+    let (Some(ExSanitizeOption::Custom(custom)), ExSyntaxHighlightEngineOptions::Lumis(lumis)) =
+        (sanitize, engine)
+    else {
+        return;
+    };
+    let (
+        Some(properties),
+        ExFormatterOption::HtmlMultiThemes {
+            themes,
+            css_variable_prefix,
+            ..
+        },
+    ) = (&mut custom.filter_style_properties, &lumis.formatter)
+    else {
+        return;
+    };
+
+    let prefix = css_variable_prefix
+        .as_deref()
+        .unwrap_or(lumis_core::formatter::HtmlMultiThemes::DEFAULT_CSS_VARIABLE_PREFIX);
+    properties.extend(
+        themes
+            .keys()
+            .flat_map(|name| lumis_core::formatter::html::css_variable_names(prefix, name)),
+    );
 }
 
 fn syntax_highlighter(
@@ -549,6 +668,9 @@ fn syntax_highlighter(
                 Err(rustler::Error::Atom("syntect_not_enabled"))
             }
         }
+        ExSyntaxHighlightEngineOptions::Makeup(adapter) => {
+            Ok(Some(CodeFenceSyntaxHighlighter::Makeup(Arc::new(adapter))))
+        }
     }
 }
 
@@ -577,8 +699,7 @@ impl CodeFenceSyntaxHighlighter {
             Self::Lumis(adapter) => adapter.take_failure(),
             #[cfg(feature = "syntect")]
             Self::Syntect(_) => None,
-            #[cfg(not(any(feature = "lumis", feature = "syntect")))]
-            _ => None,
+            Self::Makeup(_) => None,
         }
     }
 }
@@ -588,11 +709,11 @@ enum CodeFenceSyntaxHighlighter {
     Lumis(Arc<LumisAdapter>),
     #[cfg(feature = "syntect")]
     Syntect(Arc<SyntectAdapter>),
+    Makeup(Arc<MakeupAdapter>),
 }
 
 type TagAttributes<'a> = std::collections::BTreeMap<&'a str, std::borrow::Cow<'a, str>>;
 
-#[cfg(any(feature = "lumis", feature = "syntect"))]
 impl SyntaxHighlighterAdapter for CodeFenceSyntaxHighlighter {
     fn write_highlighted(
         &self,
@@ -604,6 +725,7 @@ impl SyntaxHighlighterAdapter for CodeFenceSyntaxHighlighter {
             Self::Lumis(adapter) => adapter.write_highlighted(output, highlight),
             #[cfg(feature = "syntect")]
             Self::Syntect(adapter) => adapter.write_highlighted(output, highlight),
+            Self::Makeup(adapter) => adapter.write_highlighted(output, highlight),
         }
     }
 
@@ -618,6 +740,7 @@ impl SyntaxHighlighterAdapter for CodeFenceSyntaxHighlighter {
             Self::Lumis(adapter) => adapter.write_pre_tag(output, highlight, attributes),
             #[cfg(feature = "syntect")]
             Self::Syntect(adapter) => adapter.write_pre_tag(output, highlight, attributes),
+            Self::Makeup(adapter) => adapter.write_pre_tag(output, highlight, attributes),
         }
     }
 
@@ -632,36 +755,8 @@ impl SyntaxHighlighterAdapter for CodeFenceSyntaxHighlighter {
             Self::Lumis(adapter) => adapter.write_code_tag(output, highlight, attributes),
             #[cfg(feature = "syntect")]
             Self::Syntect(adapter) => adapter.write_code_tag(output, highlight, attributes),
+            Self::Makeup(adapter) => adapter.write_code_tag(output, highlight, attributes),
         }
-    }
-}
-
-#[cfg(not(any(feature = "lumis", feature = "syntect")))]
-impl SyntaxHighlighterAdapter for CodeFenceSyntaxHighlighter {
-    fn write_highlighted(
-        &self,
-        _output: &mut dyn std::fmt::Write,
-        _highlight: &SyntaxHighlightMeta<'_>,
-    ) -> std::fmt::Result {
-        match *self {}
-    }
-
-    fn write_pre_tag(
-        &self,
-        _output: &mut dyn std::fmt::Write,
-        _highlight: &SyntaxHighlightMeta<'_>,
-        _attributes: TagAttributes<'_>,
-    ) -> std::fmt::Result {
-        match *self {}
-    }
-
-    fn write_code_tag(
-        &self,
-        _output: &mut dyn std::fmt::Write,
-        _highlight: &SyntaxHighlightMeta<'_>,
-        _attributes: TagAttributes<'_>,
-    ) -> std::fmt::Result {
-        match *self {}
     }
 }
 
@@ -680,11 +775,10 @@ impl CodeFenceSyntaxHighlighter {
                 inline_code: inline_code.then(|| adapter.clone() as _),
                 code_block: None,
             },
-            #[cfg(not(any(feature = "lumis", feature = "syntect")))]
-            _ => {
-                let _ = inline_code;
-                Highlighters::default()
-            }
+            Self::Makeup(adapter) => Highlighters {
+                inline_code: inline_code.then(|| adapter.clone() as _),
+                code_block: None,
+            },
         }
     }
 }

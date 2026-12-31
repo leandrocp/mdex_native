@@ -4,8 +4,124 @@
 
 - Build the NIF for wasm32-wasip1-threads in [\#164](https://github.com/leandrocp/mdex_native/pull/164)
 
+## [0.5.1](https://github.com/leandrocp/mdex_native/compare/v0.5.0...v0.5.1) (2026-12-28)
+
+### Features
+
+- Add latex to MDEx.Math and MDEx.MathBlock in [\#240](https://github.com/leandrocp/mdex_native/pull/240)
+- Add parse.ignore_empty_links in [\#241](https://github.com/leandrocp/mdex_native/pull/241)
+- Add extension.math_latex_block in [\#242](https://github.com/leandrocp/mdex_native/pull/242)
+
+### Bug Fixes
+
+- Build from source with the rustler_precompiled force_build config in [\#236](https://github.com/leandrocp/mdex_native/pull/236)
+
+### Documentation
+
+- Install Lumis parsers with the full bundle first in [\#238](https://github.com/leandrocp/mdex_native/pull/238)
+
 ### Dependencies
 
+- Update comrak to 1.5.0 in [\#239](https://github.com/leandrocp/mdex_native/pull/239)
+- Update finl_unicode to 1.5.0 in [\#243](https://github.com/leandrocp/mdex_native/pull/243)
+- Require mdex_core 0.3.0 in [\#244](https://github.com/leandrocp/mdex_native/pull/244)
+
+## [0.5.0](https://github.com/leandrocp/mdex_native/compare/v0.4.1...v0.5.0) (2026-12-23)
+
+### Breaking Changes
+
+- Use this release with MDEx 0.16.0 or later.
+- Requires Elixir 1.16 or later.
+
+### Features
+
+- Highlight code with makeup through `syntax_highlight: [engine: :makeup]` in [\#220](https://github.com/leandrocp/mdex_native/pull/220)
+- Implement `MDEx.Parser` and deprecate `MDExNative.Comrak` in [\#193](https://github.com/leandrocp/mdex_native/pull/193). To migrate, call the function of the same name on `MDExNative`, and match on the `MDEx` structs and exceptions.
+- Add `MDExNative.safe_html/2` and deprecate `MDExNative.Ammonia.safe_html/2` in [\#194](https://github.com/leandrocp/mdex_native/pull/194)
+- Add `to_html/2`, `to_xml/2` and `to_markdown/2` in [\#195](https://github.com/leandrocp/mdex_native/pull/195)
+- `safe_html/2` takes the options and defaults of `MDEx.safe_html/2`, so it escapes the content by default, in [\#196](https://github.com/leandrocp/mdex_native/pull/196). To migrate from `MDExNative.Ammonia.safe_html/2`, pass `sanitize: :clean, escape: [content: false]`, and move `escape_content:` and `escape_curly_braces_in_code:` into `escape: [content: ..., curly_braces_in_code: ...]`.
+- `to_html/2`, `to_xml/2` and `to_markdown/2` don't end with a newline in [\#197](https://github.com/leandrocp/mdex_native/pull/197)
+- Return `MDEx.InvalidInputError` for a source of the wrong type in [\#198](https://github.com/leandrocp/mdex_native/pull/198)
+- Render a node or a list of nodes as a document in [\#199](https://github.com/leandrocp/mdex_native/pull/199)
+- Take `MDEx.Options` and deprecate `MDExNative.Options` in [\#207](https://github.com/leandrocp/mdex_native/pull/207). To migrate, call `MDEx.Options.validate!/1` instead of `MDExNative.Options.validate!/1`.
+- Take MDEx sanitize options in [\#208](https://github.com/leandrocp/mdex_native/pull/208). A keyword list now merges over `MDEx.Options.default_sanitize_options/0`, as in MDEx. To migrate, replace `:default` with `:clean`, and pass `Keyword.merge(MDEx.Options.clean_sanitize_options() ++ [link_rel: nil], opts)` to keep the 0.4.0 output.
+
+### Bug Fixes
+
+- `safe_html/2` uses the default for `escape: nil` and for `nil` inside `escape:`, as `MDEx.safe_html/2` does, in [\#202](https://github.com/leandrocp/mdex_native/pull/202)
+- `anchorize/1` and `dangerous_url?/1` no longer raise for input that is not valid UTF-8 in [\#203](https://github.com/leandrocp/mdex_native/pull/203)
+- Return `MDEx.DecodeError` instead of crashing for a hand-built document with a node under the wrong parent in [\#204](https://github.com/leandrocp/mdex_native/pull/204)
+- `to_markdown/2` returns `MDEx.DecodeError` for a grid table that comrak cannot lay out in [\#205](https://github.com/leandrocp/mdex_native/pull/205)
+- `safe_html/2` turns sanitizing off for `sanitize: nil`, as `MDEx.safe_html/2` does, in [\#221](https://github.com/leandrocp/mdex_native/pull/221)
+- Start a makeup lexer application again after it fails to start in [\#231](https://github.com/leandrocp/mdex_native/pull/231)
+- Give identical makeup code blocks their own `data-group-id` values in [\#231](https://github.com/leandrocp/mdex_native/pull/231)
+- Return an error instead of raising for an invalid list in `syntax_highlight: [opts: ...]` in [\#232](https://github.com/leandrocp/mdex_native/pull/232)
+
+### Code Refactoring
+
+- Read options from mdex_core in [\#192](https://github.com/leandrocp/mdex_native/pull/192)
+- Use MDEx.Fragment for nodes rendered alone in [\#210](https://github.com/leandrocp/mdex_native/pull/210)
+- Use MDEx.Root for a document's root map in [\#211](https://github.com/leandrocp/mdex_native/pull/211)
+
+### Dependencies
+
+- Update lumis to 6.7.0 in [\#233](https://github.com/leandrocp/mdex_native/pull/233)
+
+## [0.4.1](https://github.com/leandrocp/mdex_native/compare/v0.4.0...v0.4.1) (2026-12-22)
+
+### Bug Fixes
+
+- Keep the NIF file out of deps in [\#222](https://github.com/leandrocp/mdex_native/pull/222)
+
+## [0.4.0](https://github.com/leandrocp/mdex_native/compare/v0.3.8...v0.4.0) (2026-12-16)
+
+### Features
+
+- **Breaking:** Introduce MDExNative.Options in [\#186](https://github.com/leandrocp/mdex_native/pull/186)
+- `MDExNative.Options.validate!/1` returns a struct that every `MDExNative.Comrak` function takes without validating it again.
+
+### Breaking Changes
+
+- Invalid options now return `{:error, %NimbleOptions.ValidationError{}}`. To migrate, fix the option based on the error message.
+- `nil` is refused except for string options and `budget` limits. To migrate, leave the option out.
+- `MDExNative.Comrak.options/0` is removed. To migrate, use `MDExNative.options()`.
+
+## [0.3.8](https://github.com/leandrocp/mdex_native/compare/v0.3.7...v0.3.8) (2026-12-13)
+
+### Features
+
+- Keep Lumis CSS variables through filter_style_properties in [\#183](https://github.com/leandrocp/mdex_native/pull/183)
+
+### Bug Fixes
+
+- Return errors for invalid input in [\#180](https://github.com/leandrocp/mdex_native/pull/180)
+- Reject heading levels outside 1 to 6 in [\#179](https://github.com/leandrocp/mdex_native/pull/179)
+
+### Dependencies
+
+- Update lumis to 6.6.0 in [\#184](https://github.com/leandrocp/mdex_native/pull/184)
+
+## [0.3.7](https://github.com/leandrocp/mdex_native/compare/v0.3.6...v0.3.7) (2026-12-09)
+
+### Features
+
+- Add render grid_table_width_unit option in [\#175](https://github.com/leandrocp/mdex_native/pull/175)
+- Add parse leave_link_reference_definitions option in [\#176](https://github.com/leandrocp/mdex_native/pull/176)
+
+### Dependencies
+
+- Update comrak to 1.4.0 in [\#173](https://github.com/leandrocp/mdex_native/pull/173)
+
+## [0.3.6](https://github.com/leandrocp/mdex_native/compare/v0.3.5...v0.3.6) (2026-12-04)
+
+### Features
+
+- Read code fence decorators with lumis-core in [\#149](https://github.com/leandrocp/mdex_native/pull/149)
+
+### Dependencies
+
+- Upgrade Comrak to 1.3 in [\#167](https://github.com/leandrocp/mdex_native/pull/167)
+- Update Lumis to lumis-core 6.5.0 in [\#172](https://github.com/leandrocp/mdex_native/pull/172)
 
 ## [0.3.5](https://github.com/leandrocp/mdex_native/compare/v0.3.4...v0.3.5) (2026-11-27)
 

@@ -5,13 +5,18 @@ mod sanitize;
 #[cfg(feature = "lumis")]
 pub use budget::ExBudget;
 
-use comrak::options::{AlertStyleType, Extension, ListStyleType, Options, Parse, Render};
+use crate::makeup_adapter::MakeupAdapter;
+use comrak::options::{
+    AlertStyleType, Extension, GridTableWidthUnit, ListStyleType, Options, Parse, Render,
+    URLRewriter,
+};
 #[cfg(feature = "lumis")]
 use lumis_core::elixir::ExFormatterOption;
 use rustler::types::atom::{self, Atom};
-use rustler::{Decoder, NifResult, NifUnitEnum, Term};
+use rustler::{Decoder, Encoder, Env, NifResult, NifUnitEnum, Term};
 pub use sanitize::*;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 /// Every option key is read on every call, so they are interned once when the
 /// NIF loads instead of being looked up from a string each time.
@@ -42,12 +47,14 @@ mod atoms {
         github_pre_lang,
         greentext,
         grid_table,
+        grid_table_width_unit,
         grid_table_widths,
         hardbreaks,
         header_attributes,
         header_id_prefix,
         header_id_prefix_in_href,
         highlight,
+        highlighted,
         ignore_empty_links,
         ignore_setext,
         image_url_rewriter,
@@ -56,6 +63,7 @@ mod atoms {
         inline_footnotes,
         insert,
         leave_footnote_definitions,
+        leave_link_reference_definitions,
         link_attributes,
         link_url_rewriter,
         list_style,
@@ -63,6 +71,7 @@ mod atoms {
         math_dollars,
         math_dollars_block,
         math_latex,
+        math_latex_block,
         multiline_block_quotes,
         ofm_block_ids,
         ofm_callouts,
@@ -180,6 +189,7 @@ pub struct ExExtensionOptions {
     pub math_dollars: Option<bool>,
     pub math_dollars_block: Option<bool>,
     pub math_latex: Option<bool>,
+    pub math_latex_block: Option<bool>,
     pub math_code: Option<bool>,
     pub shortcodes: Option<bool>,
     pub wikilinks_ignore_embeds: Option<bool>,
@@ -227,6 +237,7 @@ impl<'a> Decoder<'a> for ExExtensionOptions {
             math_dollars: optional_field(term, atoms::math_dollars())?,
             math_dollars_block: optional_field(term, atoms::math_dollars_block())?,
             math_latex: optional_field(term, atoms::math_latex())?,
+            math_latex_block: optional_field(term, atoms::math_latex_block())?,
             math_code: optional_field(term, atoms::math_code())?,
             shortcodes: optional_field(term, atoms::shortcodes())?,
             wikilinks_ignore_embeds: optional_field(term, atoms::wikilinks_ignore_embeds())?,
@@ -298,6 +309,7 @@ impl ExExtensionOptions {
         overwrite(&mut extension.math_dollars, self.math_dollars);
         overwrite(&mut extension.math_dollars_block, self.math_dollars_block);
         overwrite(&mut extension.math_latex, self.math_latex);
+        overwrite(&mut extension.math_latex_block, self.math_latex_block);
         overwrite(&mut extension.math_code, self.math_code);
         overwrite(&mut extension.shortcodes, self.shortcodes);
         overwrite(
@@ -358,8 +370,10 @@ pub struct ExParseOptions {
     pub ignore_setext: Option<bool>,
     pub tasklist_in_table: Option<bool>,
     pub leave_footnote_definitions: Option<bool>,
+    pub leave_link_reference_definitions: Option<bool>,
     pub escaped_char_spans: Option<bool>,
     pub sourcepos_chars: Option<bool>,
+    pub ignore_empty_links: Option<bool>,
 }
 
 impl<'a> Decoder<'a> for ExParseOptions {
@@ -372,8 +386,13 @@ impl<'a> Decoder<'a> for ExParseOptions {
             ignore_setext: optional_field(term, atoms::ignore_setext())?,
             tasklist_in_table: optional_field(term, atoms::tasklist_in_table())?,
             leave_footnote_definitions: optional_field(term, atoms::leave_footnote_definitions())?,
+            leave_link_reference_definitions: optional_field(
+                term,
+                atoms::leave_link_reference_definitions(),
+            )?,
             escaped_char_spans: optional_field(term, atoms::escaped_char_spans())?,
             sourcepos_chars: optional_field(term, atoms::sourcepos_chars())?,
+            ignore_empty_links: optional_field(term, atoms::ignore_empty_links())?,
         })
     }
 }
@@ -393,8 +412,13 @@ impl ExParseOptions {
             &mut parse.leave_footnote_definitions,
             self.leave_footnote_definitions,
         );
+        overwrite(
+            &mut parse.leave_link_reference_definitions,
+            self.leave_link_reference_definitions,
+        );
         overwrite(&mut parse.escaped_char_spans, self.escaped_char_spans);
         overwrite(&mut parse.sourcepos_chars, self.sourcepos_chars);
+        overwrite(&mut parse.ignore_empty_links, self.ignore_empty_links);
     }
 }
 
@@ -432,6 +456,22 @@ impl From<ExAlertStyleType> for AlertStyleType {
     }
 }
 
+#[derive(Clone, Debug, Default, NifUnitEnum)]
+pub enum ExGridTableWidthUnit {
+    #[default]
+    Percent,
+    Ch,
+}
+
+impl From<ExGridTableWidthUnit> for GridTableWidthUnit {
+    fn from(unit: ExGridTableWidthUnit) -> Self {
+        match unit {
+            ExGridTableWidthUnit::Percent => GridTableWidthUnit::Percent,
+            ExGridTableWidthUnit::Ch => GridTableWidthUnit::Ch,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct ExRenderOptions {
     pub hardbreaks: Option<bool>,
@@ -454,6 +494,7 @@ pub struct ExRenderOptions {
     pub compact_html: Option<bool>,
     pub alert_style: Option<ExAlertStyleType>,
     pub grid_table_widths: Option<bool>,
+    pub grid_table_width_unit: Option<ExGridTableWidthUnit>,
 }
 
 impl<'a> Decoder<'a> for ExRenderOptions {
@@ -482,11 +523,13 @@ impl<'a> Decoder<'a> for ExRenderOptions {
             compact_html: optional_field(term, atoms::compact_html())?,
             alert_style: optional_field(term, atoms::alert_style())?,
             grid_table_widths: optional_field(term, atoms::grid_table_widths())?,
+            grid_table_width_unit: optional_field(term, atoms::grid_table_width_unit())?,
         })
     }
 }
 
 impl ExRenderOptions {
+    #[allow(deprecated)]
     pub fn apply(self, render: &mut Render) {
         overwrite(&mut render.hardbreaks, self.hardbreaks);
         overwrite(&mut render.github_pre_lang, self.github_pre_lang);
@@ -517,6 +560,10 @@ impl ExRenderOptions {
             self.alert_style.map(AlertStyleType::from),
         );
         overwrite(&mut render.grid_table_widths, self.grid_table_widths);
+        overwrite(
+            &mut render.grid_table_width_unit,
+            self.grid_table_width_unit.map(GridTableWidthUnit::from),
+        );
     }
 }
 
@@ -607,6 +654,269 @@ impl ExOptions {
     }
 }
 
+/// The comrak options `ex` turns into, after decoding and `apply`, keyed as
+/// Elixir sends them. `%{}` gives comrak's defaults, so a test can compare
+/// them with `MDExNative.Options`, and options with every value changed show
+/// that each one is decoded and applied.
+#[allow(deprecated)]
+pub fn decoded_options<'a>(env: Env<'a>, ex: &ExOptions) -> NifResult<Term<'a>> {
+    let options = ex.comrak_options();
+    let extension = &options.extension;
+    let parse = &options.parse;
+    let render = &options.render;
+    let template = |rewriter: &Option<Arc<dyn URLRewriter + 'static>>| {
+        rewriter.as_ref().map(|rewriter| rewriter.to_html("{@url}"))
+    };
+
+    let extension = Term::map_from_pairs(
+        env,
+        &[
+            (atoms::strikethrough(), extension.strikethrough.encode(env)),
+            (atoms::table(), extension.table.encode(env)),
+            (atoms::grid_table(), extension.grid_table.encode(env)),
+            (atoms::autolink(), extension.autolink.encode(env)),
+            (atoms::tasklist(), extension.tasklist.encode(env)),
+            (atoms::superscript(), extension.superscript.encode(env)),
+            (
+                atoms::header_id_prefix(),
+                extension.header_id_prefix.encode(env),
+            ),
+            (
+                atoms::header_id_prefix_in_href(),
+                extension.header_id_prefix_in_href.encode(env),
+            ),
+            (atoms::footnotes(), extension.footnotes.encode(env)),
+            (
+                atoms::inline_footnotes(),
+                extension.inline_footnotes.encode(env),
+            ),
+            (
+                atoms::description_lists(),
+                extension.description_lists.encode(env),
+            ),
+            (
+                atoms::front_matter_delimiter(),
+                extension.front_matter_delimiter.encode(env),
+            ),
+            (
+                atoms::multiline_block_quotes(),
+                extension.multiline_block_quotes.encode(env),
+            ),
+            (atoms::alerts(), extension.alerts.encode(env)),
+            (atoms::ofm_callouts(), extension.ofm_callouts.encode(env)),
+            (atoms::ofm_comments(), extension.ofm_comments.encode(env)),
+            (atoms::ofm_block_ids(), extension.ofm_block_ids.encode(env)),
+            (atoms::math_dollars(), extension.math_dollars.encode(env)),
+            (
+                atoms::math_dollars_block(),
+                extension.math_dollars_block.encode(env),
+            ),
+            (atoms::math_latex(), extension.math_latex.encode(env)),
+            (
+                atoms::math_latex_block(),
+                extension.math_latex_block.encode(env),
+            ),
+            (atoms::math_code(), extension.math_code.encode(env)),
+            (atoms::shortcodes(), extension.shortcodes.encode(env)),
+            (
+                atoms::wikilinks_ignore_embeds(),
+                extension.wikilinks_ignore_embeds.encode(env),
+            ),
+            (
+                atoms::wikilinks_title_after_pipe(),
+                extension.wikilinks_title_after_pipe.encode(env),
+            ),
+            (
+                atoms::wikilinks_title_before_pipe(),
+                extension.wikilinks_title_before_pipe.encode(env),
+            ),
+            (atoms::underline(), extension.underline.encode(env)),
+            (atoms::subscript(), extension.subscript.encode(env)),
+            (atoms::spoiler(), extension.spoiler.encode(env)),
+            (atoms::greentext(), extension.greentext.encode(env)),
+            (atoms::subtext(), extension.subtext.encode(env)),
+            (atoms::highlight(), extension.highlight.encode(env)),
+            (atoms::insert(), extension.insert.encode(env)),
+            (
+                atoms::cjk_friendly_emphasis(),
+                extension.cjk_friendly_emphasis.encode(env),
+            ),
+            (atoms::phoenix_heex(), extension.phoenix_heex.encode(env)),
+            (
+                atoms::block_directive(),
+                extension.block_directive.encode(env),
+            ),
+            (
+                atoms::header_attributes(),
+                extension.header_attributes.encode(env),
+            ),
+            (
+                atoms::fenced_code_attributes(),
+                extension.fenced_code_attributes.encode(env),
+            ),
+            (
+                atoms::inline_code_attributes(),
+                extension.inline_code_attributes.encode(env),
+            ),
+            (
+                atoms::link_attributes(),
+                extension.link_attributes.encode(env),
+            ),
+            (atoms::tagfilter(), ex.tagfilter().encode(env)),
+            (
+                atoms::image_url_rewriter(),
+                template(&extension.image_url_rewriter).encode(env),
+            ),
+            (
+                atoms::link_url_rewriter(),
+                template(&extension.link_url_rewriter).encode(env),
+            ),
+        ],
+    )?;
+
+    let parse = Term::map_from_pairs(
+        env,
+        &[
+            (atoms::smart(), parse.smart.encode(env)),
+            (
+                atoms::default_info_string(),
+                parse.default_info_string.encode(env),
+            ),
+            (
+                atoms::relaxed_tasklist_matching(),
+                parse.relaxed_tasklist_matching.encode(env),
+            ),
+            (
+                atoms::relaxed_autolinks(),
+                parse.relaxed_autolinks.encode(env),
+            ),
+            (atoms::ignore_setext(), parse.ignore_setext.encode(env)),
+            (
+                atoms::tasklist_in_table(),
+                parse.tasklist_in_table.encode(env),
+            ),
+            (
+                atoms::leave_footnote_definitions(),
+                parse.leave_footnote_definitions.encode(env),
+            ),
+            (
+                atoms::leave_link_reference_definitions(),
+                parse.leave_link_reference_definitions.encode(env),
+            ),
+            (
+                atoms::escaped_char_spans(),
+                parse.escaped_char_spans.encode(env),
+            ),
+            (atoms::sourcepos_chars(), parse.sourcepos_chars.encode(env)),
+            (
+                atoms::ignore_empty_links(),
+                parse.ignore_empty_links.encode(env),
+            ),
+        ],
+    )?;
+
+    let render = Term::map_from_pairs(
+        env,
+        &[
+            (atoms::hardbreaks(), render.hardbreaks.encode(env)),
+            (atoms::github_pre_lang(), render.github_pre_lang.encode(env)),
+            (
+                atoms::full_info_string(),
+                render.full_info_string.encode(env),
+            ),
+            (atoms::width(), render.width.encode(env)),
+            (atoms::escape(), render.escape.encode(env)),
+            (atoms::sourcepos(), render.sourcepos.encode(env)),
+            (atoms::attributes(), render.attributes.encode(env)),
+            (
+                atoms::escaped_char_spans(),
+                render.escaped_char_spans.encode(env),
+            ),
+            (
+                atoms::ignore_empty_links(),
+                render.ignore_empty_links.encode(env),
+            ),
+            (atoms::gfm_quirks(), render.gfm_quirks.encode(env)),
+            (atoms::prefer_fenced(), render.prefer_fenced.encode(env)),
+            (
+                atoms::figure_with_caption(),
+                render.figure_with_caption.encode(env),
+            ),
+            (
+                atoms::tasklist_classes(),
+                render.tasklist_classes.encode(env),
+            ),
+            (atoms::ol_width(), render.ol_width.encode(env)),
+            (
+                atoms::experimental_minimize_commonmark(),
+                render.experimental_minimize_commonmark.encode(env),
+            ),
+            (atoms::compact_html(), render.compact_html.encode(env)),
+            (
+                atoms::grid_table_widths(),
+                render.grid_table_widths.encode(env),
+            ),
+            (atoms::unsafe_(), render.r#unsafe.encode(env)),
+            (atoms::list_style(), list_style(env, render.list_style)),
+            (atoms::alert_style(), alert_style(env, render.alert_style)),
+            (
+                atoms::grid_table_width_unit(),
+                grid_table_width_unit(env, render.grid_table_width_unit),
+            ),
+        ],
+    )?;
+
+    let budget = ex.budget.as_ref();
+    let budget = Term::map_from_pairs(
+        env,
+        &[
+            (
+                atoms::parse_time(),
+                budget.and_then(|budget| budget.parse_time).encode(env),
+            ),
+            (
+                atoms::parse_memory(),
+                budget.and_then(|budget| budget.parse_memory).encode(env),
+            ),
+        ],
+    )?;
+
+    Term::map_from_pairs(
+        env,
+        &[
+            (atoms::extension(), extension),
+            (atoms::parse(), parse),
+            (atoms::render(), render),
+            (atoms::budget(), budget),
+        ],
+    )
+}
+
+fn list_style(env: Env<'_>, style: ListStyleType) -> Term<'_> {
+    match style {
+        ListStyleType::Dash => ExListStyleType::Dash,
+        ListStyleType::Plus => ExListStyleType::Plus,
+        ListStyleType::Star => ExListStyleType::Star,
+    }
+    .encode(env)
+}
+
+fn alert_style(env: Env<'_>, style: AlertStyleType) -> Term<'_> {
+    match style {
+        AlertStyleType::Specific => ExAlertStyleType::Specific.encode(env),
+        AlertStyleType::Semantic => ExAlertStyleType::Semantic.encode(env),
+        _ => "unknown".encode(env),
+    }
+}
+
+fn grid_table_width_unit(env: Env<'_>, unit: GridTableWidthUnit) -> Term<'_> {
+    match unit {
+        GridTableWidthUnit::Percent => ExGridTableWidthUnit::Percent.encode(env),
+        GridTableWidthUnit::Ch => ExGridTableWidthUnit::Ch.encode(env),
+        _ => "unknown".encode(env),
+    }
+}
+
 #[derive(Debug, Default, NifTaggedEnum)]
 pub enum ExSanitizeOption {
     #[default]
@@ -628,6 +938,7 @@ pub enum ExSyntaxHighlightEngine {
     #[default]
     Lumis,
     Syntect,
+    Makeup,
 }
 
 #[derive(Debug, Default)]
@@ -669,6 +980,28 @@ impl<'a> Decoder<'a> for ExSyntectOptions {
 pub enum ExSyntaxHighlightEngineOptions {
     Lumis(Box<ExLumisOptions>),
     Syntect(ExSyntectOptions),
+    Makeup(MakeupAdapter),
+}
+
+/// `MDExNative.Render` replaces the caller's `:opts` with these for the render.
+/// `code_spans` and the functions that write no HTML get the caller's own,
+/// whose keys are read as missing.
+impl<'a> Decoder<'a> for MakeupAdapter {
+    fn decode(term: Term<'a>) -> NifResult<Self> {
+        Ok(Self {
+            attributes: optional_field(term, atoms::attributes())?.unwrap_or_default(),
+            highlighted: Mutex::new(
+                optional_field::<HashMap<(String, String), Vec<String>>>(
+                    term,
+                    atoms::highlighted(),
+                )?
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(span, htmls)| (span, htmls.into()))
+                .collect(),
+            ),
+        })
+    }
 }
 
 /// Every option `Lumis.highlight/2` takes is accepted, decoded by the same
@@ -704,8 +1037,7 @@ impl ExLumisOptions {
 #[derive(Debug)]
 pub struct ExSyntaxHighlightOptions {
     pub opts: ExSyntaxHighlightEngineOptions,
-    /// Also highlight inline code that names its language. Lumis only.
-    #[cfg_attr(not(feature = "lumis"), allow(dead_code))]
+    /// Also highlight inline code that names its language.
     pub inline_code: bool,
 }
 
@@ -728,6 +1060,10 @@ impl<'a> Decoder<'a> for ExSyntaxHighlightOptions {
                 ExSyntaxHighlightEngine::Syntect => {
                     let opts = optional_field(term, atoms::opts())?.unwrap_or_default();
                     ExSyntaxHighlightEngineOptions::Syntect(opts)
+                }
+                ExSyntaxHighlightEngine::Makeup => {
+                    let opts = optional_field(term, atoms::opts())?.unwrap_or_default();
+                    ExSyntaxHighlightEngineOptions::Makeup(opts)
                 }
             };
 

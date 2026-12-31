@@ -1,4 +1,5 @@
 defmodule MDExNative.ParseMemoryExceededError do
+  @moduledoc deprecated: "Use MDEx.ParseMemoryExceededError instead."
   @moduledoc """
   Markdown parsing held more memory than the `budget: [parse_memory: bytes]` option allows.
 
