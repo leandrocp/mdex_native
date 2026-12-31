@@ -420,8 +420,8 @@ fn html_inline_with_attributes(
     }
 }
 
-/// A multi-theme block resolves `style: :theme` against the decorator's theme,
-/// which the formatter itself cannot see, or else against every theme.
+/// A multi-theme block resolves `style: :theme` against every theme, which the
+/// formatter itself does not do.
 fn multi_theme_highlight_lines(
     highlight_lines: Option<ExHtmlInlineHighlightLines>,
     themes: &HashMap<String, ExTheme>,
@@ -429,10 +429,7 @@ fn multi_theme_highlight_lines(
     css_variable_prefix: Option<&str>,
     meta: &CodeFenceMeta,
 ) -> Option<ExHtmlInlineHighlightLines> {
-    let background = match &meta.theme {
-        Some(name) => line_background(&Some(ThemeOrString::String(name.clone()))),
-        None => multi_theme_line_background(themes, default_theme, css_variable_prefix),
-    };
+    let background = multi_theme_line_background(themes, default_theme, css_variable_prefix);
 
     let mut lines = inline_highlight_lines(meta, Some(background.clone())).or(highlight_lines)?;
 
@@ -851,17 +848,13 @@ mod tests {
 
     #[test]
     fn a_multi_theme_block_resolves_a_decorator_theme_style() {
-        let attributes = meta(&[
-            ("theme", "github_light"),
-            ("highlight_lines", "1"),
-            ("highlight_lines_style", "theme"),
-        ]);
+        let attributes = meta(&[("highlight_lines", "1"), ("highlight_lines_style", "theme")]);
 
         let lines =
             multi_theme_highlight_lines(None, &HashMap::new(), None, None, &attributes).unwrap();
 
-        // `:theme` has no meaning to a multi-theme formatter, so the decorator's
-        // own theme has to be resolved into a colour here.
+        // `:theme` has no meaning to a multi-theme formatter, so every theme has
+        // to be resolved into a colour here.
         assert!(matches!(
             lines.style,
             Some(ExHtmlInlineHighlightLinesStyle::Style { .. })
