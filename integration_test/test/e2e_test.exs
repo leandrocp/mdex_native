@@ -53,7 +53,7 @@ defmodule MDExNative.Integration.E2ETest do
     clone = ["clone", "--depth", "1"] ++ mdex_ref_args() ++ [mdex_repo(), mdex_path]
     run!("git", clone, native_path(), [], label: "mdex")
 
-    env = e2e_env("lumis", native_checkout_path, build_path: "mdex")
+    env = [{"LUMIS_BUILD", "1"} | e2e_env("lumis", native_checkout_path, build_path: "mdex")]
 
     run_mix!(mdex_path, ["deps.get"], env, label: "mdex")
     run_mix!(mdex_path, ["compile"], env, label: "mdex")
